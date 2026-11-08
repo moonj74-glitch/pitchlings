@@ -503,7 +503,10 @@ export function startChallenge(creature, ctx) {
       assisted = true;
       if (!res.pcOk) ruledOutPcs.add(pickedPc);
       if (!res.octOk) ruledOutOcts.add(octavePicked);
-      const keep = new Set(narrowChoices(res.actualPc, hintSizeAfterMisses(attempt), Math.random, [...ruledOutPcs]));
+      // Distractors come only from choices still on screen, so each hint
+      // really leaves 4, then 2, live choices.
+      const notLive = BOTH_NAMES.map((_, i) => i).filter((i) => !pcLive(i));
+      const keep = new Set(narrowChoices(res.actualPc, hintSizeAfterMisses(attempt), Math.random, notLive));
       pcButtons.forEach((x, i) => {
         if (!keep.has(i)) hiddenPcs.add(i);
         x.classList.toggle('dimmed', !pcLive(i));

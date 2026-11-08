@@ -4,6 +4,9 @@
 import * as THREE from 'three';
 import { buildCreatureMesh } from './creatureMesh.js';
 import { catchableCreatures } from '../game/data/creatures.js';
+import {
+  buildTrailGraph, onTrailCorridor, inPlot, shrinePosition, trailStones, FOUNTAIN, PLOT, PLOT_ENTRANCE, SHRINE_CORE_RADIUS,
+} from './navigation.js';
 
 export const ISLAND_RADIUS = 46;      // playable radius (m)
 const WATER_RADIUS = 400;
@@ -137,6 +140,15 @@ export function buildWorld(scene) {
   // ---------- Vegetation (instanced for performance) ----------
   const rng = (() => { let s = 42; return () => { s = (s * 16807) % 2147483647; return s / 2147483647; }; })();
   const place = (n, fn) => { for (let i = 0; i < n; i++) fn(rng); };
+  // Trails and the Home Plot are laid out first so trees and rocks can be kept
+  // off the walking routes and out of the building area.
+  const nav = buildTrailGraph({ shrineCount: catchableCreatures().length });
+  const blocksTravel = (x, z, r) => onTrailCorridor(nav, x, z, r) || inPlot(x, z, -(r + 0.8));
+  const clearSpot = (draw) => {
+    let spot = draw();
+    for (let tries = 0; tries < 40 && blocksTravel(spot.x, spot.z, spot.r); tries++) spot = draw();
+    return spot;
+  };
 
   const trunkGeo = new THREE.CylinderGeometry(0.12, 0.18, 1.1, 6);
   const leafGeo = new THREE.ConeGeometry(0.9, 2.2, 7);
@@ -148,11 +160,13 @@ export function buildWorld(scene) {
   const m4 = new THREE.Matrix4();
   let ti = 0;
   place(N_TREES, () => {
-    const a = rng() * Math.PI * 2;
-    const r = 10 + rng() * (ISLAND_RADIUS - 14);
-    const x = Math.cos(a) * r, z = Math.sin(a) * r;
+    const { x, z, s } = clearSpot(() => {
+      const a = rng() * Math.PI * 2;
+      const r = 10 + rng() * (ISLAND_RADIUS - 14);
+      const s = 0.8 + rng() * 0.9;
+      return { x: Math.cos(a) * r, z: Math.sin(a) * r, s, r: 0.5 * s };
+    });
     const y = groundHeight(x, z);
-    const s = 0.8 + rng() * 0.9;
     m4.makeScale(s, s, s).setPosition(x, y + 0.55 * s, z);
     trunks.setMatrixAt(ti, m4);
     m4.makeScale(s, s, s).setPosition(x, y + (1.1 + 1.0) * s, z);
@@ -185,10 +199,12 @@ export function buildWorld(scene) {
   const rocks = new THREE.InstancedMesh(rockGeo, lambert(0x9aa3b2), 14);
   let ri = 0;
   place(14, () => {
-    const a = rng() * Math.PI * 2;
-    const r = 8 + rng() * (ISLAND_RADIUS - 12);
-    const x = Math.cos(a) * r, z = Math.sin(a) * r;
-    const s = 0.5 + rng() * 1.1;
+    const { x, z, s } = clearSpot(() => {
+      const a = rng() * Math.PI * 2;
+      const r = 8 + rng() * (ISLAND_RADIUS - 12);
+      const s = 0.5 + rng() * 1.1;
+      return { x: Math.cos(a) * r, z: Math.sin(a) * r, s, r: s * 0.7 };
+    });
     m4.makeScale(s, s * 0.7, s).setPosition(x, groundHeight(x, z) + 0.15, z);
     rocks.setMatrixAt(ri, m4);
     obstacles.push({ x, z, r: s * 0.7 });
@@ -267,12 +283,8 @@ export function buildWorld(scene) {
 
   // ---------- Shrines (one per catchable creature) ----------
   const shrineDefs = catchableCreatures();
-  const shrineAngles = [-0.5, Math.PI / 2 - 0.5, Math.PI - 0.5, -Math.PI / 2 - 0.5];
-  const shrineRadius = 26;
   shrineDefs.forEach((def, i) => {
-    const a = shrineAngles[i] ?? i * (Math.PI / 2);
-    const x = Math.cos(a) * shrineRadius;
-    const z = Math.sin(a) * shrineRadius;
+    const { x, z } = shrinePosition(i);
     const y = groundHeight(x, z);
 
     const shrine = new THREE.Group();
@@ -298,7 +310,7 @@ export function buildWorld(scene) {
       shrine.add(orb);
       obstacles.push({ x: x + px, z: z + pz, r: 0.4 });
     }
-    obstacles.push({ x, z, r: 3.2 }); // don't walk through the shrine center
+    obstacles.push({ x, z, r: SHRINE_CORE_RADIUS }); // don't walk through the shrine center
 
     // Creature floating above
     const { group: cg, update: cu } = buildCreatureMesh(def);
@@ -341,7 +353,7 @@ export function buildWorld(scene) {
   });
 
   // ---------- Central fountain ("Tonic home") ----------
-  const fx = 0, fz = 0, fy = groundHeight(0, 0);
+  const fx = FOUNTAIN.x, fz = FOUNTAIN.z, fy = groundHeight(fx, fz);
   const fountain = new THREE.Group();
   const basin = new THREE.Mesh(new THREE.CylinderGeometry(3.2, 3.6, 0.7, 20), lambert(0xcfc4f5));
   basin.position.y = 0.35;
@@ -356,7 +368,7 @@ export function buildWorld(scene) {
   fountain.add(basin, waterTop, pillar, star);
   fountain.position.set(fx, fy, fz);
   scene.add(fountain);
-  obstacles.push({ x: fx, z: fz, r: 3.8 });
+  obstacles.push({ x: fx, z: fz, r: FOUNTAIN.r });
   dynamic.push((t) => {
     star.rotation.y = t * 1.5;
     star.position.y = 3.0 + Math.sin(t * 2) * 0.15;
@@ -364,7 +376,7 @@ export function buildWorld(scene) {
   });
 
   // ---------- Home plot (building area) ----------
-  const plot = { x: -18, z: 20, w: 16, d: 14 };
+  const plot = { ...PLOT };
   const plotY = groundHeight(plot.x, plot.z);
   const fenceMat = lambert(0xffe9a8);
   const fence = new THREE.Group();
@@ -380,34 +392,37 @@ export function buildWorld(scene) {
   fence.add(sign);
   scene.add(fence);
 
-  // ---------- Glowing trails from the fountain to each shrine ----------
+  // ---------- Glowing trails from the fountain to each shrine and the Home Plot ----------
+  // Each stone sits on a soft coloured glow so the trail reads from a distance.
   const stoneGeo = new THREE.CircleGeometry(0.5, 10).rotateX(-Math.PI / 2);
   const stoneMat = lambert(0xf3ecff);
   const trailGeo = new THREE.CircleGeometry(0.95, 12).rotateX(-Math.PI / 2);
-  for (const s of shrines) {
+  const hidden = [{ x: fx, z: fz, r: FOUNTAIN.r }, ...shrines.map((s) => ({ x: s.x, z: s.z, r: SHRINE_CORE_RADIUS }))];
+  const trailTargets = [
+    ...shrines.map((s) => ({ x: s.x, z: s.z, color: s.def.colors.accent })),
+    { x: PLOT_ENTRANCE.x, z: PLOT_ENTRANCE.z, color: 0xffd166 },
+  ];
+  trailTargets.forEach((target, ti) => {
     const trailMat = new THREE.MeshLambertMaterial({
-      color: 0xfff6c9, emissive: s.def.colors.accent, emissiveIntensity: 0.55,
+      color: 0xfff6c9, emissive: target.color, emissiveIntensity: 0.55, polygonOffset: true, polygonOffsetFactor: -1,
     });
-    const steps = 14;
-    for (let k = 1; k < steps; k++) {
-      const t = k / steps;
-      const x = fx + (s.x - fx) * t + Math.sin(k * 3.3) * 1.2;
-      const z = fz + (s.z - fz) * t + Math.cos(k * 2.7) * 1.2;
+    trailStones(target.x, target.z).forEach(({ x, z }, k) => {
+      if (hidden.some((o) => Math.hypot(x - o.x, z - o.z) < o.r)) return; // under a basin or shrine
       const glow = new THREE.Mesh(trailGeo, trailMat);
-      glow.position.set(x, groundHeight(x, z) + 0.045, z);
+      glow.position.set(x, groundHeight(x, z) + 0.035, z);
       scene.add(glow);
       const st = new THREE.Mesh(stoneGeo, stoneMat);
-      st.position.set(x, groundHeight(x, z) + 0.03, z);
-      st.scale.setScalar(0.7 + hash(k, s.x) * 0.5);
+      st.position.set(x, groundHeight(x, z) + 0.06, z);
+      st.scale.setScalar(0.7 + hash(k + 1, target.x) * 0.5);
       scene.add(st);
-    }
-  }
+    });
+  });
 
   function update(t, dt) {
     for (const fn of dynamic) fn(t, dt);
   }
 
-  return { scene, terrain, obstacles, shrines, plot, groundHeight, update, islandRadius: ISLAND_RADIUS };
+  return { scene, terrain, obstacles, shrines, plot, nav, groundHeight, update, islandRadius: ISLAND_RADIUS };
 }
 
 function makeTextSprite(text, color = 0xffffff) {

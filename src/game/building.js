@@ -145,17 +145,26 @@ export class BuildingSystem {
     this.onChange?.();
   }
 
-  #canPlace(x, z) {
+  // Why a spot is not buildable (null = OK). New items and moves stay inside
+  // the Home Plot fence when the world has one: a small, manageable area that
+  // keeps the trails clear. Items saved elsewhere earlier stay where they are.
+  #placeProblem(x, z) {
     const r = Math.hypot(x, z);
-    if (r > this.world.islandRadius - 2) return false;
+    if (r > this.world.islandRadius - 2) return 'Too close to the water';
+    const plot = this.world.plot;
+    if (plot && !(Math.abs(x - plot.x) <= plot.w / 2 - 0.6 && Math.abs(z - plot.z) <= plot.d / 2 - 0.6)) {
+      return 'Build inside the 🏠 Home Plot fence';
+    }
     for (const o of this.world.obstacles) {
-      if (Math.hypot(x - o.x, z - o.z) < o.r + 0.9) return false;
+      if (Math.hypot(x - o.x, z - o.z) < o.r + 0.9) return 'Too close to a tree, rock or shrine';
     }
     for (const s of this.world.shrines) {
-      if (Math.hypot(x - s.x, z - s.z) < 4.5) return false;
+      if (Math.hypot(x - s.x, z - s.z) < 4.5) return 'Too close to a shrine';
     }
-    return true;
+    return null;
   }
+
+  #canPlace(x, z) { return this.#placeProblem(x, z) === null; }
 
   setActive(active, ui) {
     this.active = active;
@@ -264,10 +273,11 @@ export class BuildingSystem {
     // If we are carrying a previously placed object (move mode), drop it here.
     if (this.ghost && this.movingPlacedId) {
       const hit = this.#groundPoint();
-      if (hit && this.#canPlace(hit.x, hit.z)) {
+      const problem = hit ? this.#placeProblem(hit.x, hit.z) : "Can't drop it there";
+      if (!problem) {
         this.ghost.position.set(hit.x, this.world.groundHeight(hit.x, hit.z), hit.z);
       } else {
-        this.toast("Can't drop it there");
+        this.toast(problem);
         return true;
       }
       this.confirmMove();
@@ -293,8 +303,9 @@ export class BuildingSystem {
     if (!this.ghost || !this.selectedItem) return true;
     const hit = this.#groundPoint();
     if (!hit) return true;
-    if (!this.#canPlace(hit.x, hit.z)) {
-      this.toast('Can\'t build there — too close to a shrine or object');
+    const problem = this.#placeProblem(hit.x, hit.z);
+    if (problem) {
+      this.toast(problem);
       return true;
     }
     const id = `b${Date.now().toString(36)}-${Math.floor(Math.random() * 1e5).toString(36)}`;

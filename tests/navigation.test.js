@@ -93,14 +93,54 @@ test('setTravelTarget clamps to the island and out of obstacles', (t) => {
   assert.ok(d >= 3.8 + 0.9 - 1e-6, `pushed out of the fountain (d=${d.toFixed(2)})`);
 });
 
-test('camera settles behind the avatar when the player stops dragging', (t) => {
-  const { player, input } = setupPlayer(t);
-  player.pos.set(0, 0, 14);
-  player.heading = 0; // facing +z
-  player.camYaw = 0; // camera misaligned (should ease to heading+PI = PI)
-  step(player, input, 3);
+const yawError = (player) => {
   let dy = player.camYaw - (player.heading + Math.PI);
   while (dy > Math.PI) dy -= Math.PI * 2;
   while (dy < -Math.PI) dy += Math.PI * 2;
-  assert.ok(Math.abs(dy) < 0.2, `camera settled behind (dy=${dy.toFixed(3)})`);
+  return Math.abs(dy);
+};
+
+test('standing still, the camera stays where the player looked (no pull-back)', (t) => {
+  const { player, input } = setupPlayer(t);
+  player.pos.set(0, 0, 14);
+  player.heading = 0;
+  player.camYaw = 1.0; // the player deliberately looked sideways
+  step(player, input, 3);
+  assert.ok(Math.abs(player.camYaw - 1.0) < 1e-9);
+});
+
+test('while travelling the camera eases behind the avatar, pausing briefly after a drag', (t) => {
+  const { player, input } = setupPlayer(t);
+  player.pos.set(0, 0, 14);
+  player.camYaw = 0;
+  player.setTravelTarget(20, 14);
+  let drag = { dx: 40, dy: 0 };
+  input.consumeCamDrag = () => { const d = drag; drag = { dx: 0, dy: 0 }; return d; };
+  step(player, input, 0.5);
+  const held = player.camYaw;
+  step(player, input, 0.4);
+  assert.ok(Math.abs(player.camYaw - held) < 1e-9, 'camera waits after a manual look-around');
+  step(player, input, 1.5);
+  assert.ok(yawError(player) < 0.25, `then follows behind (err=${yawError(player).toFixed(3)})`);
+});
+
+test('travel route: walks through each point in order and reports arrival', (t) => {
+  const { player, input } = setupPlayer(t);
+  player.pos.set(0, 0, 14);
+  player.setTravelRoute([{ x: 8, z: 14 }, { x: 8, z: 22 }]);
+  step(player, input, 0.6);
+  assert.ok(player.pos.z < 15, 'first leg first');
+  step(player, input, 4);
+  assert.ok(Math.hypot(player.pos.x - 8, player.pos.z - 22) < 1);
+  assert.equal(player.travelArrived, true);
+  assert.equal(player.marker.visible, false);
+});
+
+test('travel pauses while a challenge/overlay freezes the world', (t) => {
+  const { player, input, world } = setupPlayer(t);
+  player.pos.set(0, 0, 14);
+  player.setTravelTarget(20, 14);
+  world.frozen = true;
+  step(player, input, 2);
+  assert.ok(Math.abs(player.pos.x) < 1e-9, 'no walking behind a challenge panel');
 });

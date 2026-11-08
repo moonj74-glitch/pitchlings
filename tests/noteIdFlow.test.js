@@ -170,6 +170,24 @@ test('finished note-ID round waits for Next: no timed auto-advance, scored exact
   assert.equal(state.stats.noteId.rounds, 1);
 });
 
+test('hints leave exactly 4 then 2 live choices for many random sequences (browser-found regression)', (t) => {
+  for (let seed = 1; seed <= 40; seed++) {
+    const { body, doc } = setup(t, { rounds: 1 });
+    let x = seed;
+    Math.random.mock.mockImplementation(() => { x = (x * 16807) % 2147483647; return x / 2147483647; });
+    grid(body).children[11].click(); octRow(body).children[0].click(); // B4 wrong
+    let live = enabledPcs(body).filter((p) => !p.disabled).map((p) => p.i);
+    assert.equal(live.length, 4, `seed ${seed}: 4 after first miss`);
+    const second = live.find((i) => i !== 0);
+    grid(body).children[second].click(); octRow(body).children[1].click(); // wrong name and octave
+    live = enabledPcs(body).filter((p) => !p.disabled).map((p) => p.i);
+    assert.equal(live.length, 2, `seed ${seed}: 2 after second miss`);
+    assert.ok(live.includes(0));
+    Math.random.mock.mockImplementation(() => 0);
+    doc.getElementById('ch-close').onclick();
+  }
+});
+
 test('guided hints never re-offer a pitch class already answered wrongly', (t) => {
   const { body } = setup(t, { rounds: 2 });
   grid(body).children[5].click(); octRow(body).children[0].click(); // F wrong

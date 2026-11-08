@@ -28,7 +28,8 @@
         <button class="hud-btn hidden" id="btn-mic" title="Microphone">🎙️</button>
       </div>
       <div id="objective-banner" class="hidden"></div>
-      <div id="compass" class="hidden"><span id="compass-arrow">➤</span><span id="compass-label"></span></div>
+      <button id="compass" class="hidden" aria-haspopup="true" aria-expanded="false" aria-label="Where to go"><span id="compass-arrow" aria-hidden="true">➤</span><span id="compass-label"></span></button>
+      <div id="travel-menu" class="hidden" role="menu" aria-label="Go to"></div>
       <div id="toast-area"></div>
 
       <!-- touch controls -->

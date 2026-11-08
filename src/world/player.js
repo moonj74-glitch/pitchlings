@@ -66,23 +66,24 @@ export class Player {
     this.marker.visible = false;
     scene.add(this.marker);
     this.travelTarget = null;
+    this.travelRoute = null;
     this.travelBlocked = false;
+    this.travelArrived = false;
     this._stuckTime = 0;
     this._lastTravelDist = null;
-    this._camIdle = 0;
+    this._camHold = 0; // seconds the camera waits after a manual look-around
 
     this.camera = new THREE.PerspectiveCamera(62, 1, 0.1, 900);
     this.updateCamera(1);
   }
 
-  // Tap-to-travel: walk straight to a ground point. Manual input cancels it.
-  setTravelTarget(x, z) {
+  // Keep a destination on the island and outside obstacles.
+  reachablePoint(x, z) {
     const islandRadius = this.world.islandRadius ?? 46;
-    const obstacles = this.world.obstacles ?? [];
     const r = Math.hypot(x, z);
     const maxR = islandRadius - 1.5;
     if (r > maxR) { x *= maxR / r; z *= maxR / r; }
-    for (const o of obstacles) {
+    for (const o of this.world.obstacles ?? []) {
       const dx = x - o.x, dz = z - o.z;
       const d = Math.hypot(dx, dz);
       const minD = o.r + 0.9;
@@ -91,15 +92,33 @@ export class Player {
         else { x = o.x; z = o.z + minD; } // tapped the obstacle's center: pick an edge point
       }
     }
-    this.travelTarget = { x, z };
+    return { x, z };
+  }
+
+  // Tap-to-travel: walk straight to a ground point. Manual input cancels it.
+  setTravelTarget(x, z) {
+    const p = this.reachablePoint(x, z);
+    this.setTravelRoute([p]);
+  }
+
+  // Walk through a list of points (e.g. along a trail). The last point is the
+  // destination and gets the ground marker. Manual input cancels it.
+  setTravelRoute(points) {
+    const route = (points ?? []).filter((p) => Number.isFinite(p?.x) && Number.isFinite(p?.z)).map((p) => ({ x: p.x, z: p.z }));
+    if (route.length === 0) { this.clearTravel(); return; }
+    const last = route[route.length - 1];
+    this.travelRoute = route;
+    this.travelTarget = route[0];
     this.travelBlocked = false;
+    this.travelArrived = false;
     this._stuckTime = 0;
     this._lastTravelDist = null;
     this.marker.visible = true;
-    this.marker.position.set(x, this.world.groundHeight(x, z) + 0.06, z);
+    this.marker.position.set(last.x, this.world.groundHeight(last.x, last.z) + 0.06, last.z);
   }
 
   clearTravel() {
+    this.travelRoute = null;
     this.travelTarget = null;
     this.travelBlocked = false;
     this._stuckTime = 0;
@@ -120,18 +139,26 @@ export class Player {
       // Camera sits at player + (sin, cos)*D, so forward (away from camera) is -(sin, cos).
       wx = (mv.x * cos - mv.y * sin) * SPEED;
       wz = (-mv.x * sin - mv.y * cos) * SPEED;
-    } else if (this.travelTarget) {
-      // Tap-to-travel: walk straight toward the tapped point.
+    } else if (this.travelTarget && !this.world.frozen) {
+      // Tap-to-travel / trail travel: walk toward the next route point.
       const dx = this.travelTarget.x - this.pos.x;
       const dz = this.travelTarget.z - this.pos.z;
       const d = Math.hypot(dx, dz);
-      if (d < 0.9) {
-        this.clearTravel();
+      const finalLeg = (this.travelRoute?.length ?? 1) <= 1;
+      if (d < (finalLeg ? 0.9 : 1.4)) {
+        if (finalLeg) { this.clearTravel(); this.travelArrived = true; }
+        else {
+          this.travelRoute.shift();
+          this.travelTarget = this.travelRoute[0];
+          this._stuckTime = 0;
+          this._lastTravelDist = null;
+        }
       } else {
         wx = (dx / d) * SPEED;
         wz = (dz / d) * SPEED;
         wantMove = true;
-        if (this._lastTravelDist != null && d > this._lastTravelDist - 0.05) this._stuckTime += dt;
+        // Frame-rate independent: "stuck" = covering under 30% of normal speed.
+        if (this._lastTravelDist != null && d > this._lastTravelDist - SPEED * dt * 0.3) this._stuckTime += dt;
         else this._stuckTime = 0;
         this._lastTravelDist = d;
         if (this._stuckTime > 1.5) { this.clearTravel(); this.travelBlocked = true; } // e.g. blocked by a shrine
@@ -168,29 +195,23 @@ export class Player {
       this.heading += dh * Math.min(1, dt * 12);
       this.walkPhase += dt * 11;
 
-      // Camera follows more eagerly behind movement so travel feels guided.
-      let dy = this.camYaw - (this.heading + Math.PI);
-      while (dy > Math.PI) dy -= Math.PI * 2;
-      while (dy < -Math.PI) dy += Math.PI * 2;
-      this.camYaw -= dy * Math.min(1, dt * 2.2);
+      // Camera follows behind movement so travel feels guided; after a manual
+      // look-around it waits a moment before resuming.
+      if (this._camHold <= 0) {
+        let dy = this.camYaw - (this.heading + Math.PI);
+        while (dy > Math.PI) dy -= Math.PI * 2;
+        while (dy < -Math.PI) dy += Math.PI * 2;
+        this.camYaw -= dy * Math.min(1, dt * 2.2);
+      }
     }
+    this._camHold = Math.max(0, this._camHold - dt);
 
     // Camera drag orbit.
     const drag = input.consumeCamDrag();
     if (Math.abs(drag.dx) > 0.01 || Math.abs(drag.dy) > 0.01) {
-      this._camIdle = 0;
+      this._camHold = 1.2;
       this.camYaw -= drag.dx * 0.0075;
       this.camPitch = Math.max(0.12, Math.min(1.15, this.camPitch + drag.dy * 0.005));
-    } else {
-      this._camIdle += dt;
-      // When not dragging, gently settle the camera behind the avatar so the
-      // view never stays stuck sideways after turning.
-      if (this._camIdle > 1.2) {
-        let dy = this.camYaw - (this.heading + Math.PI);
-        while (dy > Math.PI) dy -= Math.PI * 2;
-        while (dy < -Math.PI) dy += Math.PI * 2;
-        this.camYaw -= dy * Math.min(1, dt * 2.5);
-      }
     }
 
     // Avatar pose.

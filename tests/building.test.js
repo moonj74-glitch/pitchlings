@@ -146,3 +146,27 @@ test('placement rays hit the drawn terrain rather than an invisible zero-height 
   const placed = building.placedGroups.get(state.placed[0].id);
   assert.ok(Math.abs(placed.position.y - terrainWorld.groundHeight(placed.position.x, placed.position.z)) < 1e-6);
 });
+
+test('with a Home Plot, new items go inside the fence; old saved items elsewhere are kept', (t) => {
+  const outside = { id: 'old1', itemId: 'note-tree', x: 30, z: -5, rotY: 0 };
+  const toasts = [];
+  const { building, state, elements, scene } = fixture(t, [outside], { plot: { x: 0, z: 0, w: 8, d: 8 } });
+  building.toast = (m) => toasts.push(m);
+  scene.updateMatrixWorld(true); // the renderer does this every frame
+  assert.ok(building.placedGroups.has('old1'), 'existing save outside the plot still loads');
+  const camera = new THREE.PerspectiveCamera(60, 1, 0.1, 200);
+  const canvas = { getBoundingClientRect: () => ({ left: 0, top: 0, width: 100, height: 100 }) };
+  building.setCamera(camera);
+  building.setActive(true);
+  // aim at x=20 (outside the 8x8 plot at the origin)
+  camera.position.set(20, 10, 10); camera.lookAt(20, 0, 0); camera.updateMatrixWorld(true);
+  elements.get('build-palette').children[0].onclick();
+  building.onPointerDown(50, 50, canvas);
+  assert.equal(state.placed.length, 1, 'nothing new outside the plot');
+  assert.match(toasts.at(-1), /Home Plot/);
+  // aim inside the plot
+  camera.position.set(0, 10, 10); camera.lookAt(0, 0, 0); camera.updateMatrixWorld(true);
+  building.onPointerDown(50, 50, canvas);
+  assert.equal(state.placed.length, 2, `placed inside the plot (${toasts.join(' / ')})`);
+  assert.ok(state.placed.some((p) => p.id === 'old1'));
+});

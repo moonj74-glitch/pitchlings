@@ -6,6 +6,7 @@ import { catchableCreatures, creatureById } from './game/data/creatures.js';
 import { CHORDS, midiToName } from './core/notes.js';
 import { buildWorld } from './world/world.js';
 import { Player, compassAngleDeg } from './world/player.js';
+import { planRoute, destinationPoint } from './world/navigation.js';
 import { Input } from './world/input.js';
 import { BuildingSystem } from './game/building.js';
 import { startChallenge } from './game/challenges.js';
@@ -134,11 +135,16 @@ function stopMic() { ui.stopMic(); }
 let buildMode = false;
 function toggleBuild() {
   buildMode = !buildMode;
+  closeTravelMenu();
+  player.clearTravel();
+  if (buildMode && Math.hypot(player.pos.x - world.plot.x, player.pos.z - world.plot.z) > 12) {
+    travelTo(destinationPoint(world.nav, 'plot'), '🏠 Home Plot');
+  }
   input.buildMode = buildMode;
   $('#btn-build').classList.toggle('active', buildMode);
   $('#build-bar').classList.toggle('hidden', !buildMode);
   building.setActive(buildMode);
-  ui.banner(buildMode ? '🔨 Build mode: pick an item, tap the ground to place. Tap a placed item to move/remove.' : 'Exploring…', buildMode ? 0 : 4000);
+  ui.banner(buildMode ? '🔨 Build mode: pick an item, then tap inside the 🏠 Home Plot fence. Tap a placed item to move/remove.' : 'Exploring…', buildMode ? 0 : 4000);
 }
 
 function resetCamera() { player.resetCamera(); }
@@ -157,18 +163,37 @@ renderer.domElement.addEventListener('pointerdown', (e) => {
   if (buildMode && !frozen) building.onPointerDown(e.clientX, e.clientY, renderer.domElement);
 });
 
-// ---------- tap-to-travel: a short tap on the ground walks the avatar there ----------
+// ---------- travel: tap the ground, or pick a place from the compass menu ----------
+// A walk goes straight when nothing is in the way, otherwise along the trails.
+// Joystick / keys take over at any time.
+function travelTo(target, label = null) {
+  const goal = player.reachablePoint(target.x, target.z);
+  const route = planRoute(world.nav, player.pos, goal, world.obstacles);
+  player.setTravelRoute(route.points);
+  travelLabel = label;
+  closeTravelMenu();
+}
+let travelLabel = null;
+// A tap on or right next to a shrine means "take me to that shrine".
+function shrineNear(x, z) {
+  return world.shrines.find((s) => Math.hypot(x - s.x, z - s.z) < s.radius + 1.5) ?? null;
+}
+const shrineTarget = (s) => destinationPoint(world.nav, `shrine-${world.shrines.indexOf(s)}`) ?? { x: s.x, z: s.z };
+
 const raycaster = new THREE.Raycaster();
 let tapStart = null;
 renderer.domElement.addEventListener('pointerdown', (e) => {
-  tapStart = (buildMode || frozen) ? null : { x: e.clientX, y: e.clientY, t: performance.now(), id: e.pointerId };
+  if (e.pointerType === 'mouse' && e.button !== 0) { tapStart = null; return; }
+  tapStart = (buildMode || frozen || tapStart) ? null : { x: e.clientX, y: e.clientY, t: performance.now(), id: e.pointerId };
 });
+renderer.domElement.addEventListener('pointercancel', () => { tapStart = null; });
 renderer.domElement.addEventListener('pointerup', (e) => {
   if (!tapStart || e.pointerId !== tapStart.id) return;
   const start = tapStart;
   tapStart = null;
   if (buildMode || frozen) return;
   if (Math.hypot(e.clientX - start.x, e.clientY - start.y) > 14 || performance.now() - start.t > 600) return; // was a camera drag
+  if (!travelMenu.classList.contains('hidden')) { closeTravelMenu(); return; } // first tap just closes the menu
   const rect = renderer.domElement.getBoundingClientRect();
   const ndc = new THREE.Vector2(
     ((e.clientX - rect.left) / rect.width) * 2 - 1,
@@ -177,11 +202,42 @@ renderer.domElement.addEventListener('pointerup', (e) => {
   raycaster.setFromCamera(ndc, player.camera);
   const hits = raycaster.intersectObject(world.terrain);
   if (hits.length > 0 && Math.hypot(hits[0].point.x, hits[0].point.z) < world.islandRadius - 1) {
-    player.setTravelTarget(hits[0].point.x, hits[0].point.z);
-    ui.toast('🚶 Walking there… (joystick / keys take over anytime)');
+    const { x, z } = hits[0].point;
+    const shrine = shrineNear(x, z);
+    if (shrine) travelTo(shrineTarget(shrine), `${shrine.def.emoji} ${shrine.def.name}`);
+    else travelTo({ x, z });
     try { navigator.vibrate?.(8); } catch { /* vibration is optional */ }
   }
 });
+
+// Compass "Go to" menu: the four shrines, the Home Plot and the fountain.
+const travelMenu = $('#travel-menu');
+function closeTravelMenu() { travelMenu.classList.add('hidden'); $('#compass').setAttribute('aria-expanded', 'false'); }
+function openTravelMenu() {
+  if (frozen) return;
+  const caught = new Set(state.collection.map((c) => c.speciesId));
+  const dist = (p) => `${Math.max(1, Math.round(Math.hypot(player.pos.x - p.x, player.pos.z - p.z)))}m`;
+  travelMenu.innerHTML = '';
+  const add = (text, go) => {
+    const b = document.createElement('button');
+    b.className = 'travel-item';
+    b.textContent = text;
+    b.onclick = (ev) => { ev.stopPropagation(); go(); };
+    travelMenu.appendChild(b);
+  };
+  world.shrines.forEach((s) => {
+    const p = shrineTarget(s);
+    add(`${s.def.emoji} ${s.def.name}${caught.has(s.def.id) ? ' ✓' : ''} · ${dist(p)}`, () => travelTo(p, `${s.def.emoji} ${s.def.name}`));
+  });
+  const plot = destinationPoint(world.nav, 'plot');
+  add(`🏠 Home Plot · ${dist(plot)}`, () => travelTo(plot, '🏠 Home Plot'));
+  const fountain = destinationPoint(world.nav, 'fountain');
+  add(`⛲ Fountain · ${dist(fountain)}`, () => travelTo(fountain, '⛲ Fountain'));
+  travelMenu.classList.remove('hidden');
+  $('#compass').setAttribute('aria-expanded', 'true');
+}
+$('#compass').onclick = () => { if (travelMenu.classList.contains('hidden')) openTravelMenu(); else closeTravelMenu(); };
+
 $('#build-exit').onclick = () => { if (buildMode) toggleBuild(); };
 $('#build-move').onclick = () => building.moveSelected();
 $('#build-remove').onclick = () => building.removeSelected();
@@ -203,19 +259,27 @@ function checkShrines() {
 }
 
 // HUD compass: points to the nearest shrine while exploring.
+// Points to the nearest shrine whose creature is not yet in the collection
+// (or the nearest shrine once all are caught). Tap it for the Go-to menu.
 function updateCompass() {
-  if (frozen || buildMode || nearShrine) { ui.setCompass(0, '', false); return; }
+  if (frozen || buildMode) { ui.setCompass(0, '', false); closeTravelMenu(); return; }
+  const caught = new Set(state.collection.map((c) => c.speciesId));
+  const pool = world.shrines.filter((s) => !caught.has(s.def.id));
   let best = null, bestD = Infinity;
-  for (const s of world.shrines) {
+  for (const s of pool.length ? pool : world.shrines) {
     const d = Math.hypot(player.pos.x - s.x, player.pos.z - s.z);
     if (d < bestD) { bestD = d; best = s; }
   }
   if (!best) { ui.setCompass(0, '', false); return; }
   const deg = compassAngleDeg(player.pos.x, player.pos.z, best.x, best.z, player.camYaw);
-  ui.setCompass(deg, `${best.def.emoji} ${Math.max(1, Math.round(bestD))}m`, true);
+  ui.setCompass(deg, `${best.def.emoji} ${Math.max(1, Math.round(bestD))}m · Go ▾`, true);
 }
 $('#btn-interact').onclick = () => {
-  if (nearShrine && !frozen) cancelChallenge = startChallenge(nearShrine.def, challengeCtx);
+  if (nearShrine && !frozen) {
+    player.clearTravel();
+    closeTravelMenu();
+    cancelChallenge = startChallenge(nearShrine.def, challengeCtx);
+  }
 };
 
 const challengeCtx = {
@@ -234,7 +298,7 @@ const challengeCtx = {
 // ---------- objective hints ----------
 const HINTS = [
   '✨ Find a glowing shrine and tap the button to meet a creature!',
-  '👆 Tip: tap the ground to walk there automatically — the arrow at the top points to the nearest shrine.',
+  '👆 Tip: tap the ground to walk there, or tap the ➤ compass to choose a shrine or your Home Plot.',
   '👂 Note challenges: no reference note — trust your ears!',
   '🎙️ Singing challenges need the mic — enable it from the 🎙️ button.',
   '🥁 Rhythm challenges: listen, then tap it back.',
@@ -274,7 +338,7 @@ $('#btn-start').onclick = async () => {
       `<p>Explore the island, find the <b>glowing shrines</b> ✨, and meet musical creatures.</p>
        <p>• Move: <b>WASD / arrow keys</b>, the <b>joystick</b> (bottom-left) 📱, or <b>tap the ground</b> to walk there automatically 👆<br/>
        • Camera: <b>drag</b> the screen, or tap 🎥 to reset — it also settles behind you on its own<br/>
-       • The ➤ arrow at the top points to the nearest shrine<br/>
+       • The ➤ compass points to the next shrine — tap it to pick where to go and walk there along the trail<br/>
        • Near a shrine, tap the big <b>✨ button</b> to start its musical challenge</p>
        <p>🎙️ Singing challenges use your microphone (processed only on this device — never recorded or sent anywhere).
        If you skip the mic, the 🎹 piano playground is always there.</p>
@@ -322,7 +386,13 @@ function loop() {
   checkShrines();
   if (player.travelBlocked) {
     player.travelBlocked = false;
-    ui.toast("Can't reach exactly there — try a spot a little closer", 'bad');
+    travelLabel = null;
+    ui.toast("Can't get any closer that way — try the 🧭 Go menu", 'bad');
+  }
+  if (player.travelArrived) {
+    player.travelArrived = false;
+    if (travelLabel) ui.toast(`Arrived: ${travelLabel}`, 'good');
+    travelLabel = null;
   }
   if (started && !document.hidden) saveAccum += dt;
   if (saveAccum > 10) {
