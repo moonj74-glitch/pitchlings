@@ -85,3 +85,55 @@ export function patternForLevel(level, rng) {
 export function bpmForLevel(level) {
   return [92, 100, 108, 120, 132][Math.max(1, Math.min(5, level)) - 1];
 }
+
+// Token patterns: like patternForLevel but events can be rests (note: false),
+// so the notation view can show real rests and measures. Always sums to exactly
+// 4 beats (one 4/4 measure) and always contains at least 2 played notes.
+const TOKEN_POOLS = {
+  1: [[{ beats: 1, note: true }]],
+  2: [
+    [{ beats: 1, note: true }],
+    [{ beats: 0.5, note: true }, { beats: 0.5, note: true }],
+    [{ beats: 1, note: false }],
+  ],
+  3: [
+    [{ beats: 0.5, note: true }, { beats: 0.5, note: true }],
+    [{ beats: 1, note: false }],
+    [{ beats: 0.5, note: true }, { beats: 0.5, note: false }],
+    [{ beats: 1, note: true }],
+  ],
+  4: [
+    [{ beats: 0.5, note: false }, { beats: 0.5, note: true }],
+    [{ beats: 0.25, note: true }, { beats: 0.25, note: true }, { beats: 0.5, note: false }],
+    [{ beats: 1, note: true }],
+    [{ beats: 0.5, note: true }, { beats: 0.5, note: true }],
+  ],
+  5: [
+    [{ beats: 0.25, note: true }, { beats: 0.75, note: false }],
+    [{ beats: 0.5, note: true }, { beats: 0.5, note: false }],
+    [{ beats: 1, note: false }],
+    [{ beats: 0.25, note: true }, { beats: 0.25, note: true }, { beats: 0.5, note: true }],
+  ],
+};
+
+export function patternTokensForLevel(level, rng) {
+  const lvl = Math.max(1, Math.min(5, level));
+  const pool = TOKEN_POOLS[lvl];
+  const tokens = [];
+  let beats = 0;
+  while (beats < 4 - 1e-9) {
+    const remaining = 4 - beats;
+    const options = pool.filter((c) => c.reduce((a, t) => a + t.beats, 0) <= remaining + 1e-9);
+    const cell = options.length > 0 ? rng.pick(options) : [{ beats: 1, note: true }];
+    tokens.push(...cell);
+    beats += cell.reduce((a, t) => a + t.beats, 0);
+  }
+  const noteCount = () => tokens.filter((t) => t.note).length;
+  if (noteCount() < 2) {
+    const restIdx = tokens.findIndex((t) => !t.note);
+    if (restIdx >= 0) tokens[restIdx] = { ...tokens[restIdx], note: true };
+    if (noteCount() < 2) tokens[0] = { ...tokens[0], note: true };
+    if (noteCount() < 2 && tokens.length > 1) tokens[1] = { ...tokens[1], note: true };
+  }
+  return tokens;
+}
