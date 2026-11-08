@@ -1,7 +1,6 @@
 // Pitchlings entry point: renderer, world, player, input, audio, state, UI.
 import * as THREE from 'three';
 import { AudioEngine } from './audio/engine.js';
-import { MicPitchTracker } from './audio/pitchDetect.js';
 import { loadState, saveState } from './core/storage.js';
 import { catchableCreatures, creatureById } from './game/data/creatures.js';
 import { CHORDS, midiToName } from './core/notes.js';
@@ -33,17 +32,38 @@ const engine = new AudioEngine();
 const state = loadState();
 engine.muted = state.settings.muted;
 
-let frozen = false;
+let started = false;
+let challengeFrozen = false;
+let uiBlocked = false;
+let frozen = true;
+let ui;
+world.frozen = true;
+input.setEnabled?.(false);
+function refreshPause() {
+  frozen = !started || challengeFrozen || uiBlocked || document.hidden;
+  world.frozen = frozen;
+  input.setEnabled?.(!frozen);
+  if (frozen) { input.reset?.(); ui?.setInteract(false); }
+}
 const setFrozen = (v) => {
-  frozen = v;
-  world.frozen = v;
-  if (v) ui.setInteract(false);
+  challengeFrozen = v;
+  refreshPause();
 };
+const setUIBlocked = (v) => { uiBlocked = v; refreshPause(); };
 
 let saveTimer = null;
+let warnedAboutSave = false;
+function persist() {
+  const ok = saveState(state);
+  if (!ok && !warnedAboutSave) {
+    warnedAboutSave = true;
+    ui.toast('Saving is unavailable in this browser. Keep this tab open; progress may not survive reload.', 'bad');
+  }
+  return ok;
+}
 function save() {
   clearTimeout(saveTimer);
-  saveTimer = setTimeout(() => saveState(state), 150);
+  saveTimer = setTimeout(persist, 150);
 }
 
 const building = new BuildingSystem({
@@ -53,12 +73,12 @@ const building = new BuildingSystem({
 });
 building.setCamera(player.camera);
 
-const ui = new UI({
+ui = new UI({
   engine, state, save,
   toast: (m, c) => ui.toast(m, c),
   playCreatureDemo,
   onRewards: () => ui.updateResources(),
-  toggleBuild, resetCamera, toggleSound,
+  toggleBuild, resetCamera, toggleSound, setUIBlocked,
 });
 ui.updateResources();
 ui.updateSoundBtn();
@@ -106,13 +126,9 @@ function playCreatureDemo(def) {
 
 // ---------- microphone context for challenges ----------
 async function ensureMic() {
-  if (ui.micTracker) return ui.micTracker;
-  ui.showMicDialog();
-  const body = $('#mic-body');
-  await ui.enableMic(body);
-  return ui.micTracker; // null if denied/unsupported (fallback piano shown in dialog)
+  return ui.ensureTracker({ forChallenge: true });
 }
-function stopMic() { /* mic stays available between challenges; user can see status via 🎙️ button */ }
+function stopMic() { ui.stopMic(); }
 
 // ---------- build mode ----------
 let buildMode = false;
@@ -135,10 +151,10 @@ function toggleSound() {
 
 // ---------- canvas pointer → building ----------
 renderer.domElement.addEventListener('pointermove', (e) => {
-  if (buildMode) building.onPointerMove(e.clientX, e.clientY, renderer.domElement);
+  if (buildMode && !frozen) building.onPointerMove(e.clientX, e.clientY, renderer.domElement);
 });
 renderer.domElement.addEventListener('pointerdown', (e) => {
-  if (buildMode) building.onPointerDown(e.clientX, e.clientY, renderer.domElement);
+  if (buildMode && !frozen) building.onPointerDown(e.clientX, e.clientY, renderer.domElement);
 });
 $('#build-exit').onclick = () => { if (buildMode) toggleBuild(); };
 $('#build-move').onclick = () => building.moveSelected();
@@ -147,6 +163,7 @@ $('#build-cancel').onclick = () => { building.selectedPlaced = null; document.ge
 
 // ---------- shrine interaction ----------
 let nearShrine = null;
+let cancelChallenge = null;
 function checkShrines() {
   if (frozen || buildMode) { nearShrine = null; ui.setInteract(false); return; }
   nearShrine = null;
@@ -158,7 +175,7 @@ function checkShrines() {
   ui.setInteract(!!nearShrine, nearShrine ? `${nearShrine.def.emoji}` : '✨');
 }
 $('#btn-interact').onclick = () => {
-  if (nearShrine) startChallenge(nearShrine.def, challengeCtx);
+  if (nearShrine && !frozen) cancelChallenge = startChallenge(nearShrine.def, challengeCtx);
 };
 
 const challengeCtx = {
@@ -166,8 +183,10 @@ const challengeCtx = {
   toast: (m, c) => ui.toast(m, c),
   setFrozen,
   ensureMic, stopMic,
+  openMicDialog: () => ui.showMicDialog(),
   onRewards: () => ui.updateResources(),
-  onChallengeEnd: () => {},
+  onChallengeStart: (cancel) => { cancelChallenge = cancel; },
+  onChallengeEnd: () => { cancelChallenge = null; },
   playCreatureDemo,
   allSpeciesCount: () => catchableCreatures().length,
 };
@@ -190,7 +209,19 @@ function rotateHints() {
 
 // ---------- title screen ----------
 $('#btn-start').onclick = async () => {
-  await engine.start();
+  if (started) return;
+  const startButton = $('#btn-start');
+  startButton.disabled = true;
+  try {
+    const audioReady = await engine.start();
+    if (!audioReady) throw new Error('Audio could not start');
+  } catch {
+    startButton.disabled = false;
+    $('#start-status').textContent = 'Sound could not start. Tap Play to retry, or open this link directly in Safari or Chrome.';
+    return;
+  }
+  started = true;
+  refreshPause();
   $('#title-screen').classList.add('hidden');
   ui.show();
   rotateHints();
@@ -211,11 +242,24 @@ $('#btn-start').onclick = async () => {
 };
 
 // ---------- persistence ----------
-window.addEventListener('pagehide', () => saveState(state));
+function suspendSession() {
+  cancelChallenge?.();
+  ui.stopMic();
+  engine.stopAll();
+  input.reset?.();
+  persist();
+}
+window.addEventListener('pagehide', suspendSession);
 document.addEventListener('visibilitychange', () => {
-  if (document.hidden) saveState(state);
-  else if (engine.ctx && engine.ctx.state === 'suspended') engine.ctx.resume().catch(() => {});
+  if (document.hidden) suspendSession();
+  else if (started) engine.start().catch(() => {});
+  refreshPause();
 });
+// iOS may suspend playback after a microphone/audio-route interruption. Retry
+// from the next actual gesture, which also satisfies autoplay restrictions.
+document.addEventListener('pointerdown', () => {
+  if (started && engine.ctx?.state !== 'running') engine.start().catch(() => {});
+}, { capture: true, passive: true });
 
 // ---------- resize ----------
 window.addEventListener('resize', () => {
@@ -234,15 +278,15 @@ function loop() {
   player.update(dt, input, renderer);
   world.update(elapsed, dt);
   checkShrines();
-  saveAccum += dt;
+  if (started && !document.hidden) saveAccum += dt;
   if (saveAccum > 10) {
     saveAccum = 0;
     state.playTimeMs += 10000;
-    saveState(state);
+    persist();
   }
   renderer.render(scene, player.camera);
 }
 loop();
 
 // Expose a tiny debug handle (handy for development; no secrets).
-window.__pitchlings = { state, engine, world, player, version: '0.1.0' };
+window.__pitchlings = { state, engine, world, player, version: '0.1.1' };

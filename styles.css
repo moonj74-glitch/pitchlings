@@ -132,6 +132,8 @@ html, body {
 }
 .big-btn:active { transform: translateY(4px); box-shadow: 0 2px 0 #b8860b; }
 .hint { margin-top: 22px; font-size: 13px; opacity: 0.75; line-height: 1.5; }
+#start-status { max-width: 440px; margin: 18px auto 0; line-height: 1.5; }
+#start-status:empty { display: none; }
 
 /* ---------- Overlays / panels ---------- */
 .overlay {
@@ -154,7 +156,7 @@ html, body {
   background: rgba(255,255,255,0.12); border: none; color: var(--text);
   width: 38px; height: 38px; border-radius: 10px; font-size: 16px; cursor: pointer;
 }
-.panel > div:not(.panel-header) { padding: 14px 18px; overflow-y: auto; }
+.panel > div:not(.panel-header) { padding: 14px 18px; overflow-y: auto; min-height: 0; touch-action: pan-y; overscroll-behavior: contain; }
 
 /* ---------- Challenge ---------- */
 .challenge-panel { width: min(520px, 94vw); }
@@ -181,7 +183,7 @@ html, body {
 .note-btn:active { background: var(--accent2); }
 .note-btn.correct { background: var(--good); color: var(--ink); }
 .note-btn.wrong { background: var(--bad); color: var(--ink); }
-.octave-row { display: flex; gap: 8px; }
+.octave-row { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; }
 .octave-btn {
   padding: 10px 16px; font-size: 16px; font-weight: bold; border-radius: 12px; cursor: pointer;
   background: rgba(255,255,255,0.1); color: var(--text); border: 2px solid rgba(255,255,255,0.3);
@@ -275,6 +277,8 @@ html, body {
 .piano-key:active { filter: brightness(0.8); }
 
 @media (max-width: 520px) {
+  #hud-top-right { top: calc(57px + env(safe-area-inset-top)); left: 10px; right: 10px; justify-content: flex-end; gap: 7px; }
+  #objective-banner { top: calc(112px + env(safe-area-inset-top)); width: max-content; max-width: 92vw; border-radius: 16px; font-size: 13px; }
   .note-grid { grid-template-columns: repeat(4, 1fr); gap: 6px; }
   .note-btn { font-size: 15px; padding: 12px 2px; }
   .panel > div:not(.panel-header) { padding: 12px; }

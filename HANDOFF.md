@@ -1,4 +1,69 @@
-# Pitchlings — Build v1 Handoff (for Claude Code)
+# Pitchlings — v0.1.1 repair handoff
+
+## Current scope and source
+
+- Authoritative repository: `https://github.com/moonj74-glitch/pitchlings`, branch `main`.
+- Original Vibe baseline: `45aa207532b1c72eeba80fc9c75ebcad8a3f0b0a`. All 34 source files
+  were fetched at that commit and verified against their Git blob hashes before editing.
+- ChatGPT repaired this existing build at Jason's request. No rebuild, new region,
+  new theory creature, new minigame, composition suite, or review-driven curriculum change.
+- The independent Pitchlings ideas are **on hold for discussion**, not a build queue.
+- `.openai/hosting.json` identifies the same private playtest Site for future deployments.
+  Its source repository is a hosting mirror, not a competing development source.
+- Claude Code remains the primary continuing developer after this bounded repair pass.
+
+## Repairs made
+
+- AudioWorklet now accumulates contiguous 2048-sample windows instead of sending 128-sample
+  render quanta directly to YIN. Ordinary sung notes failed under the original short-window path.
+- Microphone start/stop/retry is cancellation-safe. Captures release resources; ended/muted
+  tracks, stalled callbacks and interrupted contexts are reported as capture problems.
+- Challenge and round lifetimes own their timers and pitch handlers. Closing/backgrounding
+  cancels unfinished work and scheduled synth audio; delayed callbacks cannot award hidden rewards.
+- Silence and unavailable capture produce a no-score retry. Reference playback cannot remain
+  active while singing is scored. Calibration has independent timeouts and does not invent range.
+- Rhythm input begins after the full count-in and reference pattern; incomplete patterns cannot
+  pass simply by supplying a few accurate intervals.
+- Building moves use a separate preview. Confirm/cancel preserves the actual saved object.
+  Placement rays and the player now follow the rendered terrain rather than a different height.
+- Blueprints remain reusable. Free placed copies no longer generate shards when removed.
+- Touch input resets on interruption, begins on the initial joystick touch, and respects overlays.
+  Initial camera/height are corrected; narrow-screen toolbar and octave buttons no longer overlap.
+- Blocked storage cannot crash startup; malformed entries are handled without discarding valid
+  progress. Saving failure is visibly reported. A failed graphics/module boot offers Reload,
+  not an inert Play button.
+
+## Verification boundary
+
+Executed on November 8, 2026: original 49 tests; expanded `npm test` **114/114 passing**;
+production Vite build; syntax/diff checks. The expanded suite covers synthetic DSP, mocked
+microphone/UI/output-playback lifecycles, input/storage and headless Three.js scene-graph/raycasts.
+Audio readiness also has explicit retry gates: a suspended output cannot silently count as
+having played a reference, and a stalled audio clock cannot enable singing/tapping early.
+
+The actual managed Chrome browser loaded the title and exposed a graphics limitation:
+`WebGL context could not be created`, with `GL_VENDOR/GL_RENDERER = Disabled`.
+The new visible startup-error/reload state was verified in that browser. **This is not a
+successful 3D playthrough.** No renderer substitution or fake gameplay result was used.
+
+Still unverified: real iPhone Safari rendering/touch/camera feel/frame rate, live sung-pitch
+accuracy, real device permission prompts, output sound quality and a full playable save/reload cycle.
+Synthetic audio and mock browser lifecycles must not be described as real-device passes.
+
+## Next acceptance check — existing game only
+
+Open the private HTTPS playtest directly in Safari while signed in as its owner. Tap Play,
+close the welcome panel, move toward a glowing shrine, and check the four existing challenge
+types. For singing, choose comfortable calibration notes first; never push to match a target.
+Complete two singing challenges without refreshing, try a denial/retry or background/return,
+then verify the microphone stops when Done/close is tapped. Catch a creature, place/move/cancel
+a building, reload, and verify collection/buildings remain. Report device and actual outcomes.
+
+Do not start the historical enhancement recommendations below without Jason's next approval.
+
+---
+
+# Original Vibe Build v1 Handoff (historical report, preserved)
 
 ## What this build is
 

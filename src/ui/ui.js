@@ -18,20 +18,34 @@ export class UI {
     this.micTracker = null;
     this.micStatus = 'off'; // off | starting | on | denied | unsupported
     this.pianoNotesPlayed = 0;
+    this._micRequest = 0;
+    this._micStart = null;
+    this._pendingTracker = null;
+    this._micMessage = '';
+    this._micDialogGeneration = 0;
+    this._calibrating = false;
+    this._cancelCalibration = null;
 
     $('#btn-collection').onclick = () => this.showCollection();
-    $('#col-close').onclick = () => $('#collection-overlay').classList.add('hidden');
+    $('#col-close').onclick = () => this.setOverlayVisible('collection-overlay', false);
     $('#btn-build').onclick = () => ctx.toggleBuild();
     $('#btn-cam-reset').onclick = () => ctx.resetCamera();
     $('#btn-sound').onclick = () => ctx.toggleSound();
     $('#btn-mic').onclick = () => this.showMicDialog();
-    $('#mic-overlay').addEventListener('click', (e) => { if (e.target.id === 'mic-overlay') e.currentTarget.classList.add('hidden'); });
-    $('#modal-close').onclick = () => $('#modal-overlay').classList.add('hidden');
-    $('#modal-overlay').addEventListener('click', (e) => { if (e.target.id === 'modal-overlay') e.currentTarget.classList.add('hidden'); });
+    $('#mic-overlay').addEventListener('click', (e) => { if (e.target.id === 'mic-overlay') this.closeMicDialog(); });
+    $('#modal-close').onclick = () => this.setOverlayVisible('modal-overlay', false);
+    $('#modal-overlay').addEventListener('click', (e) => { if (e.target.id === 'modal-overlay') this.setOverlayVisible('modal-overlay', false); });
   }
 
   show() { $('#hud').classList.remove('hidden'); }
   hide() { $('#hud').classList.add('hidden'); }
+
+  setOverlayVisible(id, visible) {
+    document.getElementById(id).classList.toggle('hidden', !visible);
+    const blocked = ['collection-overlay', 'mic-overlay', 'modal-overlay']
+      .some((name) => !document.getElementById(name).classList.contains('hidden'));
+    this.ctx.setUIBlocked?.(blocked);
+  }
 
   updateResources() {
     $('#res-shards').textContent = this.ctx.state.resources.shards;
@@ -77,7 +91,7 @@ export class UI {
     const overlay = $('#collection-overlay');
     const grid = $('#collection-grid');
     const detail = $('#creature-detail');
-    overlay.classList.remove('hidden');
+    this.setOverlayVisible('collection-overlay', true);
     detail.classList.add('hidden');
     grid.innerHTML = '';
     const caught = this.ctx.state.collection;
@@ -147,119 +161,236 @@ export class UI {
 
   // ---------------- Microphone dialog ----------------
   showMicDialog() {
-    const overlay = $('#mic-overlay');
+    this._cancelCalibration?.();
+    this._calibrating = false;
+    this._micDialogGeneration++;
     const body = $('#mic-body');
-    overlay.classList.remove('hidden');
+    this.setOverlayVisible('mic-overlay', true);
     this.renderMicDialog(body);
+  }
+
+  closeMicDialog() {
+    this._micDialogGeneration++;
+    this.stopMic();
+    this.setOverlayVisible('mic-overlay', false);
   }
 
   renderMicDialog(body) {
     const { state } = this.ctx;
     const range = state.settings.vocalRange;
     body.innerHTML = `
+      <div class="kbd-row"><button class="ch-btn" id="mic-close">Done</button></div>
       <p>🎙️ Singing challenges use your microphone to measure pitch in real time.</p>
       <p style="font-size:13px;opacity:.8">🔒 Privacy: your voice is analyzed locally on this device only.
       It is never recorded, stored, uploaded, or shared.</p>
       <p>Status: <b id="mic-status-text">${this.micStatus}</b></p>
-      <p>Singing range: <b>${midiToName(range.low)} – ${midiToName(range.high)}</b>
+      <p>Singing range: <b id="mic-range">${midiToName(range.low)} – ${midiToName(range.high)}</b>
         ${state.settings.micCalibrated ? '(calibrated ✅)' : '(default — calibrate for your voice!)'}</p>
       <div class="kbd-row">
         <button class="ch-btn primary" id="mic-enable">🎙️ Enable microphone</button>
+        <button class="ch-btn" id="mic-stop">Stop microphone</button>
         <button class="ch-btn" id="mic-calibrate">🎚️ Calibrate my singing range</button>
       </div>
+      <p id="mic-calibration-feedback" style="min-height:24px">Choose comfortable notes only. Never strain or push your range.</p>
       <div id="mic-live" style="margin-top:10px;font-size:20px;font-weight:bold;min-height:28px"></div>
       <hr style="border-color:rgba(255,255,255,.15)"/>
       <p style="font-size:14px">🎹 No microphone? Use the <b>Piano Playground</b> to practice notes (earns 🎵):</p>
       <div class="piano" id="piano"></div>`;
     body.querySelector('#mic-enable').onclick = () => this.enableMic(body);
+    body.querySelector('#mic-stop').onclick = () => this.stopMic();
+    body.querySelector('#mic-close').onclick = () => this.closeMicDialog();
     body.querySelector('#mic-calibrate').onclick = () => this.calibrate(body);
     this.renderPiano(body.querySelector('#piano'));
+    this.refreshMicStatus();
     if (this.micTracker) this.attachLiveReadout(body.querySelector('#mic-live'));
   }
 
   async enableMic(body) {
-    const statusEl = body.querySelector('#mic-status-text');
-    statusEl.textContent = 'requesting permission…';
-    this.micStatus = 'starting';
-    this.updateMicBtn();
-    const tracker = new MicPitchTracker({
-      onError: (err) => {
-        this.micStatus = err?.name === 'NotAllowedError' ? 'denied' : 'unsupported';
-        this.updateMicBtn();
-        statusEl.textContent = this.micStatus === 'denied'
-          ? 'permission denied — tap "Enable microphone" to try again, or use the Piano Playground below 👇'
-          : `error: ${err?.message ?? err}`;
-        this.ctx.toast('🎙️ Microphone unavailable — piano playground is ready!', 'bad');
-      },
-      onLevel: () => {},
-    });
-    const ok = await tracker.start();
-    if (ok) {
-      this.micTracker = tracker;
-      this.micStatus = 'on';
-      this.updateMicBtn();
-      statusEl.textContent = 'on ✅ — sing any note!';
-      this.ctx.onMicReady?.(tracker);
+    const generation = this._micDialogGeneration;
+    const tracker = await this.ensureTracker();
+    if (tracker && generation === this._micDialogGeneration && !$('#mic-overlay').classList.contains('hidden')) {
       this.attachLiveReadout(body.querySelector('#mic-live'));
-      this.ctx.toast('🎙️ Microphone on!', 'good');
     }
+    return tracker;
+  }
+
+  refreshMicStatus() {
+    this.updateMicBtn();
+    const body = $('#mic-body');
+    const status = body.querySelector('#mic-status-text');
+    if (status) status.textContent = this._micMessage || this.micStatus;
+    const enable = body.querySelector('#mic-enable');
+    const calibrate = body.querySelector('#mic-calibrate');
+    const stop = body.querySelector('#mic-stop');
+    if (enable) enable.disabled = this.micStatus === 'starting' || this._calibrating;
+    if (calibrate) calibrate.disabled = this.micStatus === 'starting' || this._calibrating;
+    if (stop) stop.disabled = this.micStatus !== 'starting' && this.micStatus !== 'on';
+  }
+
+  stopMic() {
+    this._micRequest++;
+    this._micDialogGeneration++;
+    this._cancelCalibration?.();
+    this._calibrating = false;
+    const trackers = new Set([this.micTracker, this._pendingTracker]);
+    this.micTracker = null;
+    this._pendingTracker = null;
+    this._micStart = null;
+    for (const tracker of trackers) {
+      if (!tracker) continue;
+      tracker.onPitch = () => {};
+      tracker.stop();
+    }
+    this.micStatus = 'off';
+    this._micMessage = 'off — enable it when you are ready';
+    this.refreshMicStatus();
   }
 
   attachLiveReadout(elm) {
     if (!elm || !this.micTracker) return;
-    const prev = this.micTracker.onPitch;
+    // A readout is one consumer, not a chain of stale dialog/challenge callbacks.
     this.micTracker.onPitch = (p) => {
-      prev?.(p);
       if (p) elm.innerHTML = `${p.nameBoth} &nbsp;<span style="font-size:14px;opacity:.8">${Math.round(p.cents)}¢ ${Math.abs(p.cents) < 25 ? '✅' : p.cents > 0 ? 'sharp' : 'flat'}</span>`;
       else elm.textContent = '♪ …';
     };
   }
 
   async calibrate(body) {
+    if (this._calibrating) return;
+    this._calibrating = true;
+    const generation = this._micDialogGeneration;
     const live = body.querySelector('#mic-live');
-    const tracker = this.micTracker ?? (await this.ensureTracker());
-    if (!tracker) { this.renderMicDialog(body); return; }
+    const result = body.querySelector('#mic-calibration-feedback');
+    this.refreshMicStatus();
+    const tracker = await this.ensureTracker();
+    if (!tracker || generation !== this._micDialogGeneration) {
+      this._calibrating = false;
+      this.refreshMicStatus();
+      return;
+    }
     const { state, save } = this.ctx;
-    live.textContent = '🎶 Sing a comfortable LOW note…';
+    result.textContent = '🎶 Sing a comfortable LOW note…';
     const low = await this.#captureMedianNote(tracker, live);
-    if (low == null) { live.textContent = '😕 No pitch heard — try again'; return; }
-    live.textContent = '🎶 Now sing a comfortable HIGH note…';
+    if (generation !== this._micDialogGeneration) return;
+    if (low == null) {
+      result.textContent = 'No clear note was measured — your range was not changed. Try again when ready.';
+      this.finishCalibration(body);
+      return;
+    }
+    result.textContent = '🎶 Now sing a comfortable HIGH note — do not strain.';
     const high = await this.#captureMedianNote(tracker, live);
-    if (high == null) { live.textContent = '😕 No pitch heard — try again'; return; }
-    state.settings.vocalRange = {
-      low: Math.max(45, Math.min(low, high - 7)),
-      high: Math.min(100, Math.max(high, low + 7)),
-    };
+    if (generation !== this._micDialogGeneration) return;
+    if (high == null) {
+      result.textContent = 'No clear note was measured — your range was not changed. Try again when ready.';
+      this.finishCalibration(body);
+      return;
+    }
+    // Do not invent an extra seventh of range beyond the notes actually supplied.
+    const rangeLow = Math.max(45, Math.min(low, high));
+    const rangeHigh = Math.min(96, Math.max(low, high));
+    if (rangeLow > rangeHigh) {
+      result.textContent = 'Those notes are outside this version’s supported singing range. Your saved range was not changed; you can use the piano instead.';
+      this.finishCalibration(body);
+      return;
+    }
+    state.settings.vocalRange = { low: rangeLow, high: rangeHigh };
     state.settings.micCalibrated = true;
     save();
-    live.textContent = `✅ Range set: ${midiToName(state.settings.vocalRange.low)} – ${midiToName(state.settings.vocalRange.high)}`;
+    const rangeText = `${midiToName(state.settings.vocalRange.low)} – ${midiToName(state.settings.vocalRange.high)}`;
+    body.querySelector('#mic-range').textContent = rangeText;
+    result.textContent = `✅ Comfortable range saved: ${rangeText}`;
     this.ctx.toast('🎚️ Singing range calibrated!', 'good');
-    setTimeout(() => this.renderMicDialog(body), 1200);
+    this.finishCalibration(body);
   }
 
-  async ensureTracker() {
-    if (this.micTracker) return this.micTracker;
-    const b = document.createElement('div');
-    await this.enableMic(document.querySelector('#mic-body'));
-    return this.micTracker;
+  finishCalibration(body) {
+    this._calibrating = false;
+    this.refreshMicStatus();
+    this.attachLiveReadout(body.querySelector('#mic-live'));
+  }
+
+  async ensureTracker({ forChallenge = false } = {}) {
+    if (forChallenge) {
+      this._micDialogGeneration++;
+      this._cancelCalibration?.();
+      this._calibrating = false;
+      this.setOverlayVisible('mic-overlay', false);
+    }
+    if (this.micTracker?.isHealthy()) {
+      this.micTracker.onPitch = () => {};
+      return this.micTracker;
+    }
+    if (this._micStart) return this._micStart;
+    this.micTracker?.stop();
+    this.micTracker = null;
+    const request = ++this._micRequest;
+    this.micStatus = 'starting';
+    this._micMessage = 'requesting microphone access…';
+    this.refreshMicStatus();
+    const createTracker = this.ctx.createMicTracker ?? ((options) => new MicPitchTracker(options));
+    const tracker = createTracker({
+      onError: (err) => {
+        if (request !== this._micRequest) return;
+        this._cancelCalibration?.();
+        this.micStatus = err?.name === 'NotAllowedError' ? 'denied' : 'unavailable';
+        this._micMessage = this.micStatus === 'denied'
+          ? 'Permission denied — allow microphone access in your browser, then retry, or use the piano below.'
+          : 'Microphone unavailable or interrupted — retry when ready, or use the piano below.';
+        if (this.micTracker === tracker) this.micTracker = null;
+        this.refreshMicStatus();
+        this.ctx.toast('🎙️ Microphone unavailable — this is not a singing mistake.', 'bad');
+      },
+    });
+    this._pendingTracker = tracker;
+    const start = (async () => {
+      let ok = false;
+      try { ok = await tracker.start(); } catch { /* Retry UI below covers setup failure. */ }
+      if (request !== this._micRequest) { tracker.stop(); return null; }
+      this._pendingTracker = null;
+      this._micStart = null;
+      if (!ok || !tracker.isActive()) {
+        tracker.stop();
+        if (this.micStatus === 'starting') {
+          this.micStatus = 'unavailable';
+          this._micMessage = 'Microphone could not start. Retry, or use the piano below.';
+        }
+        this.refreshMicStatus();
+        return null;
+      }
+      this.micTracker = tracker;
+      this.micStatus = 'on';
+      this._micMessage = 'on ✅ — sing a comfortable note';
+      this.refreshMicStatus();
+      this.ctx.onMicReady?.(tracker);
+      return tracker;
+    })();
+    this._micStart = start;
+    return start;
   }
 
   #captureMedianNote(tracker, live) {
     return new Promise((resolve) => {
       const seen = [];
-      const prev = tracker.onPitch;
-      const t0 = performance.now();
-      tracker.onPitch = (p) => {
-        prev?.(p);
-        if (p && p.midi) seen.push(p.midi);
-        live.textContent = p ? `heard ${p.nameBoth}…` : '♪ sing…';
-        if (performance.now() - t0 > 2600) {
-          tracker.onPitch = prev;
-          if (seen.length < 3) return resolve(null);
-          seen.sort((a, b) => a - b);
-          resolve(seen[Math.floor(seen.length / 2)]);
-        }
+      let finished = false;
+      const finish = (value) => {
+        if (finished) return;
+        finished = true;
+        clearTimeout(timer);
+        if (tracker.onPitch === onPitch) tracker.onPitch = () => {};
+        if (this._cancelCalibration === cancel) this._cancelCalibration = null;
+        resolve(value);
       };
+      const cancel = () => finish(null);
+      const onPitch = (p) => {
+        if (p && Number.isFinite(p.midi)) seen.push(p.midi);
+        live.textContent = p ? `heard ${p.nameBoth}…` : '♪ sing…';
+      };
+      const timer = setTimeout(() => {
+        seen.sort((a, b) => a - b);
+        finish(seen.length >= 3 ? seen[Math.floor(seen.length / 2)] : null);
+      }, 2600);
+      this._cancelCalibration = cancel;
+      tracker.onPitch = onPitch;
     });
   }
 
@@ -274,6 +405,7 @@ export class UI {
       const key = el('div', `piano-key${isBlack ? ' black' : ''}`, isBlack ? '' : SHARP_NAME(pc) + (Math.floor(midi / 12) - 1));
       key.addEventListener('pointerdown', (e) => {
         e.preventDefault();
+        if (this._calibrating) return;
         this.ctx.engine.playNote(midi, { instrument: 'piano', dur: 0.8, gain: 0.5 });
         key.style.filter = 'brightness(0.75)';
         setTimeout(() => (key.style.filter = ''), 150);
@@ -292,7 +424,7 @@ export class UI {
   modal(title, html) {
     $('#modal-title').textContent = title;
     $('#modal-body').innerHTML = html;
-    $('#modal-overlay').classList.remove('hidden');
+    this.setOverlayVisible('modal-overlay', true);
   }
 }
 

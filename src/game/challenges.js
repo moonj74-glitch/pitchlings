@@ -26,8 +26,46 @@ const PAR_MS = [7000, 6000, 4500, 3200, 2400];
 const SING_TOL_CENTS = 50;
 const SING_HOLD_MS = [900, 900, 1000, 1100, 1200];
 
+// A closed challenge must not advance a round, keep the microphone, or award
+// something from a delayed callback. Each round/attempt owns its own scope.
+export function createChallengeScope() {
+  let active = true;
+  const timers = new Set();
+  const disposers = new Set();
+  return {
+    get active() { return active; },
+    later(fn, ms) {
+      if (!active) return null;
+      const timer = setTimeout(() => {
+        timers.delete(timer);
+        if (active) fn();
+      }, ms);
+      timers.add(timer);
+      return timer;
+    },
+    onCleanup(fn) {
+      if (active) disposers.add(fn);
+      else fn();
+    },
+    cancel() {
+      if (!active) return;
+      active = false;
+      for (const timer of timers) clearTimeout(timer);
+      timers.clear();
+      for (const dispose of disposers) dispose();
+      disposers.clear();
+    },
+  };
+}
+
+let activeChallenge = null;
+
 export function startChallenge(creature, ctx) {
+  activeChallenge?.cancel();
   const { engine, state, save, toast } = ctx;
+  const scope = createChallengeScope();
+  let roundScope = null;
+  let roundOpen = false;
   const overlay = $('#challenge-overlay');
   const body = $('#ch-body');
   const title = $('#ch-title');
@@ -44,11 +82,33 @@ export function startChallenge(creature, ctx) {
   let finished = false;
 
   const closeBtn = $('#ch-close');
-  const onClose = () => { cleanup(); overlay.classList.add('hidden'); ctx.setFrozen(false); ctx.onChallengeEnd?.(); };
+  const onClose = () => {
+    if (!scope.active) return;
+    cleanup();
+    overlay.classList.add('hidden');
+    ctx.setFrozen(false);
+    ctx.onChallengeEnd?.();
+    if (activeChallenge === controller) activeChallenge = null;
+  };
+  const controller = { cancel: onClose };
+  activeChallenge = controller;
   closeBtn.onclick = onClose;
+  ctx.onChallengeStart?.(onClose);
+
+  const onVisibility = () => {
+    if (!document.hidden || !scope.active) return;
+    onClose();
+    toast('Challenge paused. Any unfinished round was not scored. Try again when ready.');
+  };
+  document.addEventListener('visibilitychange', onVisibility);
+  scope.onCleanup(() => document.removeEventListener('visibilitychange', onVisibility));
 
   function cleanup() {
+    roundOpen = false;
+    roundScope?.cancel();
+    scope.cancel();
     ctx.stopMic?.();
+    engine.stopAll?.();
     closeBtn.onclick = null;
   }
 
@@ -68,8 +128,39 @@ export function startChallenge(creature, ctx) {
     if (f) { f.textContent = text; f.className = `ch-feedback ${cls}`; }
   }
 
+  function outputIsRunning() {
+    // Pure test engines have neither a context nor start(). Real playback must
+    // be running; queuing a note into a suspended context is not hearing it.
+    return engine.ctx ? engine.ctx.state === 'running' : typeof engine.start !== 'function';
+  }
+
+  function playbackStamp() {
+    return { context: engine.ctx, audioTime: engine.ctx?.currentTime ?? engine.now(), wallTime: performance.now() };
+  }
+
+  function outputAdvanced(stamp, seconds = 0) {
+    if (!stamp.context) return outputIsRunning();
+    return engine.ctx === stamp.context && outputIsRunning()
+      && stamp.context.currentTime - stamp.audioTime >= Math.max(0, seconds - 0.05);
+  }
+
+  function withPlaybackReady(lifetime, button, ready, unavailable, automatic = false) {
+    if (!lifetime.active) return;
+    if (outputIsRunning()) return ready();
+    if (automatic || typeof engine.start !== 'function') { unavailable(); return; }
+    button.disabled = true;
+    button.textContent = 'Starting audio…';
+    let start;
+    try { start = engine.start(); } catch { unavailable(); return; }
+    return Promise.resolve(start).then((ok) => {
+      if (!lifetime.active) return;
+      if (ok && outputIsRunning()) ready();
+      else unavailable();
+    }, () => { if (lifetime.active) unavailable(); });
+  }
+
   function endChallenge() {
-    if (finished) return;
+    if (!scope.active || finished) return;
     finished = true;
     const type = creature.challenge.type;
     const acc = rounds > 0 ? correct / rounds : 0;
@@ -79,6 +170,7 @@ export function startChallenge(creature, ctx) {
     const success = acc >= 0.6;
     recordAttempt(state, type, success);
     ctx.stopMic?.();
+    engine.stopAll?.();
 
     body.innerHTML = '';
     body.appendChild(el('div', 'ch-instructions', success
@@ -125,7 +217,7 @@ export function startChallenge(creature, ctx) {
 
     const actions = el('div', 'ch-actions');
     const again = el('button', 'ch-btn primary', success ? 'Play again' : 'Try again');
-    again.onclick = () => { cleanup(); overlay.classList.add('hidden'); startChallenge(creature, ctx); };
+    again.onclick = () => { if (scope.active) { onClose(); startChallenge(creature, ctx); } };
     const leave = el('button', 'ch-btn', 'Keep exploring');
     leave.onclick = onClose;
     actions.append(again, leave);
@@ -133,7 +225,11 @@ export function startChallenge(creature, ctx) {
   }
 
   function nextRound() {
+    if (!scope.active || finished) return;
+    roundScope?.cancel();
     if (roundIdx >= rounds) { endChallenge(); return; }
+    roundScope = createChallengeScope();
+    roundOpen = true;
     body.innerHTML = '';
     body.appendChild(dots());
     const instr = el('div', 'ch-instructions');
@@ -148,16 +244,22 @@ export function startChallenge(creature, ctx) {
   }
 
   function finishRound(ok, responseMs = null) {
+    if (!scope.active || finished || !roundOpen) return;
+    roundOpen = false;
+    roundScope?.cancel();
+    ctx.stopMic?.();
+    engine.stopAll?.();
     recordRound(state, creature.challenge.type, { correct: ok, responseMs });
     if (ok) correct++;
     if (responseMs != null) { responseMsTotal += responseMs; responseCount++; }
     save();
     roundIdx++;
-    setTimeout(nextRound, ok ? 900 : 1600);
+    scope.later(nextRound, ok ? 900 : 1600);
   }
 
   // ================= NOTE IDENTIFICATION =================
   function runNoteId(instr, fb) {
+    const lifetime = roundScope;
     const [lo, hi] = OCTAVES_BY_LEVEL[level - 1];
     const octave = lo + Math.floor(Math.random() * (hi - lo + 1));
     const pc = Math.floor(Math.random() * 12);
@@ -175,20 +277,52 @@ export function startChallenge(creature, ctx) {
     const grid = el('div', 'note-grid');
     const octRow = el('div', 'octave-row hidden');
     let chosenPc = null;
+    let noteQueued = false;
+    let output = null;
 
-    const play = () => {
-      playCount++;
-      playedAt = performance.now();
-      engine.playNote(midi, { instrument, dur: 1.4, gain: 0.6 });
-      if (!replaysAllowed) { playBtn.disabled = true; playBtn.textContent = '♪ played once'; }
-      else playBtn.textContent = `▶ Hear it again (${Math.max(0, 3 - playCount)} left)`;
-      if (playCount >= 3) playBtn.disabled = true;
+    const enableAnswers = (enabled) => {
+      noteQueued = enabled;
+      grid.querySelectorAll('button').forEach((b) => { b.disabled = !enabled; });
+      octRow.querySelectorAll('button').forEach((b) => { b.disabled = !enabled; });
     };
-    playBtn.onclick = play;
+    const retryPlayback = () => {
+      if (!lifetime.active) return;
+      if (noteQueued) playCount = Math.max(0, playCount - 1);
+      engine.stopAll?.();
+      enableAnswers(false);
+      chosenPc = null;
+      octRow.classList.add('hidden');
+      playBtn.disabled = false;
+      playBtn.textContent = '▶ Play / retry the note';
+      fb.textContent = 'Audio is not ready. Tap Play to hear the note before answering. No round was scored.';
+      fb.className = 'ch-feedback';
+    };
+    const play = (automatic = false) => {
+      if (!lifetime.active) return;
+      enableAnswers(false);
+      return withPlaybackReady(lifetime, playBtn, () => {
+        engine.stopAll?.();
+        output = playbackStamp();
+        engine.playNote(midi, { instrument, dur: 1.4, gain: 0.6 });
+        playCount++;
+        playedAt = performance.now();
+        enableAnswers(true);
+        fb.textContent = '';
+        playBtn.disabled = !replaysAllowed || playCount >= 3;
+        playBtn.textContent = !replaysAllowed ? '♪ played once' : `▶ Hear it again (${Math.max(0, 3 - playCount)} left)`;
+      }, retryPlayback, automatic);
+    };
+    const canAnswer = () => {
+      if (!noteQueued) return false;
+      if (!outputAdvanced(output)) { retryPlayback(); return false; }
+      return true;
+    };
+    playBtn.onclick = () => play();
 
     BOTH_NAMES.forEach((name, pcIdx) => {
       const b = el('button', 'note-btn', name);
       b.onclick = () => {
+        if (!lifetime.active || !canAnswer()) return;
         chosenPc = pcIdx;
         grid.querySelectorAll('.note-btn').forEach((x) => (x.style.outline = ''));
         b.style.outline = '3px solid #ffd166';
@@ -199,6 +333,7 @@ export function startChallenge(creature, ctx) {
     for (let o = lo; o <= hi; o++) {
       const b = el('button', 'octave-btn', `Octave ${o}`);
       b.onclick = () => {
+        if (!lifetime.active || !canAnswer()) return;
         if (chosenPc == null) { fb.textContent = 'Pick a note name first!'; fb.className = 'ch-feedback bad'; return; }
         const resp = performance.now() - playedAt;
         const actualOctave = Math.floor(midi / 12) - 1;
@@ -229,11 +364,12 @@ export function startChallenge(creature, ctx) {
     }
 
     body.append(playBtn, grid, octRow);
-    play(); // auto-play once per round (the note IS the challenge; no reference before it)
+    play(true); // Auto-play only when output is already running; otherwise require a tap.
   }
 
   // ================= RHYTHM =================
   function runRhythm(instr, fb) {
+    const lifetime = roundScope;
     const lvl = Math.max(1, level);
     const steadyMode = lvl >= 3 && roundIdx % 2 === 1; // alternate "keep the beat" rounds at higher levels
     const bpm = bpmForLevel(lvl);
@@ -247,62 +383,100 @@ export function startChallenge(creature, ctx) {
     const playBtn = el('button', 'play-btn', '▶ Play the rhythm');
     const pad = el('div', 'tap-pad hidden', steadyMode ? '🥁 Tap in time!' : '🥁 Tap it back!');
     const dotsRow = el('div', 'beat-dots');
+    const expectedTaps = steadyMode ? 8 : pattern.length;
+    for (let i = 0; i < expectedTaps; i++) dotsRow.appendChild(el('span', 'beat-dot'));
     body.append(playBtn, dotsRow, pad);
 
     let refTimes = null;
     let tapTimes = [];
     let listening = false;
-    let timeoutId = null;
+    let playback = null;
+    let output = null;
+
+    function retryPlayback() {
+      if (!lifetime.active) return;
+      playback?.cancel();
+      engine.stopAll?.();
+      listening = false;
+      tapTimes = [];
+      pad.classList.add('hidden');
+      dotsRow.children && [...dotsRow.children].forEach((dot) => dot.classList.remove('lit'));
+      playBtn.disabled = false;
+      playBtn.textContent = '▶ Play / retry the rhythm';
+      fb.textContent = 'Audio was unavailable or interrupted. Replay the rhythm when ready; no round was scored.';
+      fb.className = 'ch-feedback';
+    }
 
     playBtn.onclick = () => {
+      if (!lifetime.active || playBtn.disabled) return;
       playBtn.disabled = true;
-      tapTimes = [];
-      pad.classList.remove('hidden');
-      // 4-beat count-in, then the pattern.
-      for (let i = 0; i < 4; i++) engine.playTick({ when: 0.4 + i * beat, high: i === 0, gain: 0.35 });
-      const start = 0.4 + 4 * beat;
-      let acc = start;
-      refTimes = [];
-      if (steadyMode) {
-        for (let i = 0; i < 8; i++) {
-          engine.playTick({ when: acc + i * beat, high: i % 4 === 0, gain: 0.5 });
-          refTimes.push(engine.perfTimeFor(engine.now() + acc + i * beat));
+      return withPlaybackReady(lifetime, playBtn, () => {
+        const attempt = createChallengeScope();
+        playback = attempt;
+        lifetime.onCleanup(() => attempt.cancel());
+        output = playbackStamp();
+        fb.textContent = '';
+        tapTimes = [];
+        pad.classList.remove('hidden');
+        pad.textContent = '👂 Count-in…';
+        // 4-beat count-in, then the pattern.
+        for (let i = 0; i < 4; i++) engine.playTick({ when: 0.4 + i * beat, high: i === 0, gain: 0.35 });
+        const start = 0.4 + 4 * beat;
+        let acc = start;
+        refTimes = [];
+        if (steadyMode) {
+          for (let i = 0; i < 8; i++) {
+            const at = engine.playTick({ when: acc + i * beat, high: i % 4 === 0, gain: 0.5 });
+            refTimes.push(engine.perfTimeFor(at));
+          }
+          attempt.later(() => {
+            if (!outputAdvanced(output, start)) { retryPlayback(); return; }
+            listening = true;
+            pad.textContent = '🥁 Tap in time! (8 taps)';
+          }, start * 1000);
+          attempt.later(evaluate, (start + 8 * beat + 2.5) * 1000);
+        } else {
+          for (let i = 0; i < pattern.length; i++) {
+            const at = engine.playTick({ when: acc, high: i === 0, gain: 0.5 });
+            refTimes.push(engine.perfTimeFor(at));
+            acc += pattern[i] * beat;
+          }
+          const totalMs = (acc - start) * 1000;
+          attempt.later(() => { pad.textContent = '👂 Listen to the rhythm…'; }, start * 1000);
+          attempt.later(() => {
+            if (!outputAdvanced(output, acc)) { retryPlayback(); return; }
+            listening = true;
+            pad.textContent = `🥁 Your turn! (${pattern.length} taps)`;
+            attempt.later(evaluate, totalMs * 1.6 + 3000);
+          }, (acc + 0.35) * 1000); // Includes count-in AND the complete reference pattern.
         }
-        listening = true;
-        pad.textContent = '🥁 Tap in time!';
-        timeoutId = setTimeout(evaluate, (start + 8 * beat + 2.5) * 1000);
-      } else {
-        for (let i = 0; i < pattern.length; i++) {
-          engine.playTick({ when: acc, high: i === 0, gain: 0.5 });
-          refTimes.push(engine.perfTimeFor(engine.now() + acc));
-          acc += pattern[i] * beat;
-        }
-        const totalMs = (acc - start) * 1000;
-        setTimeout(() => {
-          listening = true;
-          pad.textContent = `🥁 Your turn! (${pattern.length} taps)`;
-          timeoutId = setTimeout(evaluate, totalMs * 1.6 + 3000);
-        }, (acc - start + 0.35) * 1000);
-      }
+      }, retryPlayback);
     };
 
     pad.addEventListener('pointerdown', (e) => {
       e.preventDefault();
-      if (!listening) return;
+      if (!lifetime.active || !listening) return;
+      if (steadyMode && !outputAdvanced(output, (performance.now() - output.wallTime) / 1000 - 0.1)) {
+        retryPlayback();
+        return;
+      }
       const t = performance.now() - (state.settings.inputLatencyMs || 0);
       tapTimes.push(t);
       pad.classList.add('hit');
-      setTimeout(() => pad.classList.remove('hit'), 90);
+      playback.later(() => pad.classList.remove('hit'), 90);
       // Light the corresponding beat dot.
       const idx = tapTimes.length - 1;
       if (dotsRow.children[idx]) dotsRow.children[idx].classList.add('lit');
-      if (!steadyMode && tapTimes.length >= pattern.length) setTimeout(evaluate, 250);
+      if (tapTimes.length >= expectedTaps) evaluate();
     });
 
     function evaluate() {
-      if (!listening) return;
+      if (!lifetime.active || !listening) return;
+      if (steadyMode && !outputAdvanced(output, (performance.now() - output.wallTime) / 1000 - 0.1)) {
+        retryPlayback();
+        return;
+      }
       listening = false;
-      clearTimeout(timeoutId);
       if (tapTimes.length < 2) {
         fb.textContent = 'Tap along with the pad! Try again.';
         fb.className = 'ch-feedback bad';
@@ -313,16 +487,30 @@ export function startChallenge(creature, ctx) {
       if (steadyMode) res = scoreSteadyBeat(tapTimes, bpm, { inputLatencyMs: state.settings.inputLatencyMs });
       else res = scoreTapBack(refTimes, tapTimes, { inputLatencyMs: state.settings.inputLatencyMs });
       const g = gradeOf(res.score);
-      fb.textContent = `${g.label} (score ${Math.round(res.score * 100)}%)`;
+      const complete = tapTimes.length === expectedTaps;
+      fb.textContent = complete ? `${g.label} (score ${Math.round(res.score * 100)}%)`
+        : `Recorded ${tapTimes.length}/${expectedTaps} taps — try the complete pattern again.`;
       fb.className = `ch-feedback ${g.cls}`;
-      finishRound(res.score >= 0.6, null);
+      finishRound(complete && res.score >= 0.6, null);
     }
   }
 
   // ================= SINGING (mic) =================
   async function runSing(instr, fb, fromMemory) {
+    const lifetime = roundScope;
     const range = state.settings.vocalRange;
-    const lo = Math.max(45, range.low), hi = Math.min(96, range.high);
+    const lo = Math.max(45, range?.low), hi = Math.min(96, range?.high);
+    if (!Number.isInteger(lo) || !Number.isInteger(hi) || lo > hi) {
+      instr.textContent = 'Your singing range needs to be set before this challenge. No round has been scored.';
+      const settings = el('button', 'ch-btn primary', '🎙️ Set a comfortable singing range');
+      settings.onclick = () => {
+        if (!lifetime.active) return;
+        onClose();
+        ctx.openMicDialog?.();
+      };
+      body.appendChild(settings);
+      return;
+    }
     const target = lo + Math.floor(Math.random() * (hi - lo + 1));
     const levelHold = SING_HOLD_MS[level - 1] ?? 1000;
 
@@ -335,6 +523,8 @@ export function startChallenge(creature, ctx) {
 
     const hearBtn = el('button', 'play-btn', '▶ Hear the note');
     const singBtn = el('button', 'ch-btn primary hidden', '🎙️ Sing it now');
+    const helpBtn = el('button', 'ch-btn hidden', '🎹 Microphone settings / piano');
+    helpBtn.onclick = () => { if (lifetime.active) ctx.openMicDialog?.(); };
     const meterWrap = el('div', 'meter-wrap hidden');
     const label = el('div', 'meter-label', '—');
     const meter = el('div', 'meter');
@@ -345,50 +535,106 @@ export function startChallenge(creature, ctx) {
     const holdFill = el('div', 'hold-fill');
     holdBar.appendChild(holdFill);
     meterWrap.append(label, meter, holdBar);
-    body.append(hearBtn, singBtn, meterWrap);
+    body.append(hearBtn, singBtn, meterWrap, helpBtn);
+    let referenceReady = fromMemory;
 
     if (fromMemory) {
       hearBtn.classList.add('hidden');
       singBtn.classList.remove('hidden');
     } else {
-      hearBtn.onclick = () => {
-        engine.playNote(target, { instrument: 'flute', dur: 1.6, gain: 0.6 });
-        hearBtn.textContent = '▶ Hear it again';
-        singBtn.classList.remove('hidden');
+      const retryReference = () => {
+        if (!lifetime.active) return;
+        engine.stopAll?.();
+        referenceReady = false;
+        hearBtn.disabled = false;
+        hearBtn.textContent = '▶ Play / retry the note';
+        singBtn.disabled = true;
+        fb.textContent = 'Audio was unavailable or interrupted. Tap Play to hear the whole note first. No round was scored.';
+        fb.className = 'ch-feedback';
       };
-      engine.playNote(target, { instrument: 'flute', dur: 1.6, gain: 0.6 });
+      const playReference = (automatic = false) => {
+        if (!lifetime.active) return;
+        referenceReady = false;
+        singBtn.disabled = true;
+        singBtn.classList.remove('hidden');
+        return withPlaybackReady(lifetime, hearBtn, () => {
+          engine.stopAll?.();
+          const reference = playbackStamp();
+          engine.playNote(target, { instrument: 'flute', dur: 1.6, gain: 0.6 });
+          fb.textContent = '';
+          hearBtn.disabled = true;
+          hearBtn.textContent = '👂 Listen…';
+          // Wait for the note and its release tail before accepting microphone input.
+          lifetime.later(() => {
+            if (!outputAdvanced(reference, 2)) { retryReference(); return; }
+            referenceReady = true;
+            hearBtn.disabled = false;
+            hearBtn.textContent = '▶ Hear it again';
+            singBtn.disabled = false;
+          }, 2200);
+        }, retryReference, automatic);
+      };
+      hearBtn.onclick = () => playReference();
+      playReference(true);
     }
 
     singBtn.onclick = async () => {
+      if (!lifetime.active || singBtn.disabled || !referenceReady) return;
       singBtn.disabled = true;
-      const tracker = await ctx.ensureMic();
+      hearBtn.disabled = true;
+      helpBtn.classList.add('hidden');
+      engine.stopAll?.();
+      fb.textContent = 'Connecting the microphone…';
+      fb.className = 'ch-feedback';
+      let tracker = null;
+      try { tracker = await ctx.ensureMic(); } catch { /* Offer a retry without scoring device failure. */ }
+      if (!lifetime.active) return;
+
+      const retry = (message) => {
+        if (!lifetime.active) return;
+        fb.textContent = `${message} This round was not scored.`;
+        fb.className = 'ch-feedback';
+        singBtn.disabled = false;
+        singBtn.textContent = '🎙️ Try microphone again';
+        singBtn.classList.remove('hidden');
+        hearBtn.disabled = false;
+        helpBtn.classList.remove('hidden');
+        meterWrap.classList.add('hidden');
+      };
       if (!tracker) {
-        // Permission denied / unsupported: fallback activity is shown by ctx.
-        fb.textContent = 'Microphone unavailable — the piano playground is open instead.';
-        fb.className = 'ch-feedback bad';
-        finishRound(false);
+        retry('Microphone unavailable. Retry, or open the piano playground.');
         return;
       }
+      const attempt = createChallengeScope();
+      lifetime.onCleanup(() => attempt.cancel());
       meterWrap.classList.remove('hidden');
       singBtn.classList.add('hidden');
+      fb.textContent = 'Sing a comfortable note. You can stop or close this challenge at any time.';
       const targetFreq = midiToFreq(target);
       let holdMs = 0;
-      let lastT = performance.now();
-      let done = false;
+      let lastT = null;
+      let voicedMs = 0;
+      let voicedFrames = 0;
       const startedAt = performance.now();
 
-      tracker.onPitch = (p) => {
-        if (done) return;
+      const onPitch = (p) => {
+        if (!attempt.active || !lifetime.active) return;
         const now = performance.now();
-        const dt = now - lastT;
+        const gap = lastT == null ? 0 : now - lastT;
+        // A stalled callback stream is not a sustained note. Never count startup
+        // latency or a background-tab gap as time spent singing in tune.
+        if (gap > 250) holdMs = 0;
+        const dt = Math.max(0, Math.min(100, gap));
         lastT = now;
-        if (!p) {
+        if (!p || !Number.isFinite(p.rawFreq) || p.rawFreq <= 0) {
           label.textContent = '🎙️ sing…';
           needle.style.left = '50%';
           holdMs = Math.max(0, holdMs - dt * 0.5);
           holdFill.style.width = `${(holdMs / levelHold) * 100}%`;
           return;
         }
+        voicedFrames++;
+        voicedMs += dt;
         const cents = centsBetween(targetFreq, p.rawFreq);
         const clamped = Math.max(-100, Math.min(100, cents));
         needle.style.left = `${50 + clamped / 2}%`;
@@ -399,9 +645,9 @@ export function startChallenge(creature, ctx) {
         if (inTune) {
           holdMs += dt;
           if (holdMs >= levelHold) {
-            done = true;
             fb.textContent = `✨ Beautiful ${midiToName(target)} — held steady! (${((now - startedAt) / 1000).toFixed(1)}s)`;
             fb.className = 'ch-feedback good';
+            attempt.cancel();
             finishRound(true, now - startedAt);
             return;
           }
@@ -409,15 +655,35 @@ export function startChallenge(creature, ctx) {
           holdMs = Math.max(0, holdMs - dt * 1.5);
         }
         holdFill.style.width = `${Math.min(100, (holdMs / levelHold) * 100)}%`;
-        if (now - startedAt > 12000 && !done) {
-          done = true;
-          fb.textContent = `So close! Aim for ${midiToName(target, 'both')} — listen for its color. Try again!`;
-          fb.className = 'ch-feedback bad';
-          finishRound(false, now - startedAt);
-        }
       };
+      tracker.onPitch = onPitch;
+      attempt.onCleanup(() => {
+        if (tracker.onPitch === onPitch) tracker.onPitch = () => {};
+        ctx.stopMic?.();
+      });
+      const checkCapture = () => {
+        if ((tracker.isActive && !tracker.isActive()) || (tracker.isHealthy && !tracker.isHealthy())) {
+          attempt.cancel();
+          retry('Microphone capture was interrupted. Reconnect when ready.');
+          return;
+        }
+        attempt.later(checkCapture, 500);
+      };
+      attempt.later(checkCapture, 500);
+      // A real deadline, independent of pitch callbacks (including total silence).
+      attempt.later(() => {
+        attempt.cancel();
+        if (voicedFrames < 3 || voicedMs < 150) {
+          retry('No clear sung note was measured. Check the microphone and try again.');
+          return;
+        }
+        fb.textContent = `Aim for ${midiToName(target, 'both')} — try again when you are ready.`;
+        fb.className = 'ch-feedback bad';
+        finishRound(false, performance.now() - startedAt);
+      }, 12000);
     };
   }
 
   nextRound();
+  return onClose;
 }

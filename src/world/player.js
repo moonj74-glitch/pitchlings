@@ -11,8 +11,9 @@ export class Player {
   constructor(scene, world) {
     this.world = world;
     this.pos = new THREE.Vector3(0, 0, 14); // start near the south path
+    this.pos.y = world.groundHeight(this.pos.x, this.pos.z);
     this.heading = Math.PI;                  // facing -z (toward fountain)
-    this.camYaw = Math.PI;                   // camera behind player
+    this.camYaw = this.heading + Math.PI;    // camera behind player, looking toward fountain
     this.camPitch = 0.42;
     this.moving = false;
     this.walkPhase = 0;
@@ -40,6 +41,8 @@ export class Player {
     micBand.rotation.x = Math.PI / 2;
     g.add(dress, torso, head, hair, micBand, ...eyes);
     this.avatar = g;
+    g.position.copy(this.pos);
+    g.rotation.y = this.heading;
     scene.add(g);
 
     this.camera = new THREE.PerspectiveCamera(62, 1, 0.1, 900);

@@ -104,3 +104,12 @@ test('freq->midi mapping used by tracker matches note names', () => {
   assert.equal(out.midi, 73);
   assert.equal(out.name, 'C♯5');
 });
+
+test('smoother never returns stale pitch evidence for an unvoiced frame', () => {
+  const sm = new PitchSmoother();
+  for (let i = 0; i < 4; i++) sm.push({ voiced: true, freq: 440, clarity: 0.01 }, SR);
+  assert.equal(sm.current.midi, 69);
+  assert.equal(sm.push({ voiced: false, freq: 0, clarity: 1 }, SR), null);
+  assert.equal(sm.current, null);
+  assert.equal(sm.history.length, 0);
+});

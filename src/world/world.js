@@ -23,6 +23,73 @@ function smoothNoise(x, z) {
   return a + (b - a) * u + (c - a) * v + (a - b - c + d) * u * v;
 }
 
+// The visible surface and the gameplay sampler must use the same triangles.
+// CircleGeometry has only a center and an outer rim: deforming it cannot make
+// interior hills, even when objects are positioned using a noisy height map.
+export function createTerrain() {
+  const radius = ISLAND_RADIUS + 6;
+  const segments = radius * 2; // one-meter cells, one draw call
+  const geometry = new THREE.PlaneGeometry(radius * 2, radius * 2, segments, segments);
+  geometry.rotateX(-Math.PI / 2);
+  const positions = geometry.attributes.position;
+  const colors = [];
+  const grass = new THREE.Color(0x7ed957);
+  const grass2 = new THREE.Color(0x5cbf6a);
+  const sand = new THREE.Color(0xffe3a3);
+  const color = new THREE.Color();
+
+  const sampledHeight = (x, z) => {
+    const r = Math.hypot(x, z);
+    if (r >= ISLAND_RADIUS) return -1.6 - (r - ISLAND_RADIUS) * 0.05;
+    const h = smoothNoise(x * 0.08, z * 0.08) * 3.2 + smoothNoise(x * 0.25, z * 0.25) * 0.9;
+    return h * Math.min(1, (ISLAND_RADIUS - r) / 6 + 0.35);
+  };
+
+  for (let i = 0; i < positions.count; i++) {
+    const x = positions.getX(i), z = positions.getZ(i);
+    const r = Math.hypot(x, z);
+    positions.setY(i, sampledHeight(x, z));
+    color.copy(grass).lerp(grass2, smoothNoise(x * 0.3, z * 0.3));
+    const t = Math.min(1, r / ISLAND_RADIUS);
+    if (t > 0.86) color.lerp(sand, Math.min(1, (t - 0.86) / 0.14));
+    colors.push(color.r, color.g, color.b);
+  }
+
+  // Keep the circular coastline, rather than exposing the square grid corners.
+  const indices = [];
+  const source = geometry.index.array;
+  for (let i = 0; i < source.length; i += 3) {
+    const a = source[i], b = source[i + 1], c = source[i + 2];
+    const x = (positions.getX(a) + positions.getX(b) + positions.getX(c)) / 3;
+    const z = (positions.getZ(a) + positions.getZ(b) + positions.getZ(c)) / 3;
+    if (Math.hypot(x, z) <= radius) indices.push(a, b, c);
+  }
+  geometry.setIndex(indices);
+  geometry.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
+  geometry.computeVertexNormals();
+  const terrain = new THREE.Mesh(geometry, new THREE.MeshLambertMaterial({ vertexColors: true }));
+  terrain.name = 'island-terrain';
+
+  const groundHeight = (x, z) => {
+    if (x < -radius || x > radius || z < -radius || z > radius) return sampledHeight(x, z);
+    const gx = x + radius, gz = z + radius;
+    const ix = Math.min(segments - 1, Math.floor(gx));
+    const iz = Math.min(segments - 1, Math.floor(gz));
+    const u = gx - ix, v = gz - iz;
+    const a = iz * (segments + 1) + ix;
+    const b = a + segments + 1;
+    const d = a + 1;
+    const c = b + 1;
+    // PlaneGeometry divides each cell along the b-to-d diagonal.
+    if (u + v <= 1) {
+      return positions.getY(a) + u * (positions.getY(d) - positions.getY(a)) + v * (positions.getY(b) - positions.getY(a));
+    }
+    return positions.getY(c) + (1 - u) * (positions.getY(b) - positions.getY(c)) + (1 - v) * (positions.getY(d) - positions.getY(c));
+  };
+
+  return { terrain, groundHeight };
+}
+
 export function buildWorld(scene) {
   const obstacles = []; // { x, z, r }
   const shrines = [];
@@ -55,41 +122,8 @@ export function buildWorld(scene) {
   scene.add(sun);
 
   // ---------- Terrain ----------
-  const terrGeo = new THREE.CircleGeometry(ISLAND_RADIUS + 6, 72, 0, Math.PI * 2);
-  terrGeo.rotateX(-Math.PI / 2);
-  const pos = terrGeo.attributes.position;
-  const colors = [];
-  const grass = new THREE.Color(0x7ed957);
-  const grass2 = new THREE.Color(0x5cbf6a);
-  const sand = new THREE.Color(0xffe3a3);
-  const c = new THREE.Color();
-  for (let i = 0; i < pos.count; i++) {
-    const x = pos.getX(i), z = pos.getZ(i);
-    const r = Math.hypot(x, z);
-    let h = 0;
-    if (r < ISLAND_RADIUS) {
-      h = smoothNoise(x * 0.08, z * 0.08) * 3.2 + smoothNoise(x * 0.25, z * 0.25) * 0.9;
-      h *= Math.min(1, (ISLAND_RADIUS - r) / 6 + 0.35); // flatten near edge
-    } else {
-      h = -1.6 - (r - ISLAND_RADIUS) * 0.05; // beach slopes into the sea
-    }
-    pos.setY(i, h);
-    const t = Math.min(1, r / ISLAND_RADIUS);
-    c.copy(grass).lerp(grass2, smoothNoise(x * 0.3, z * 0.3));
-    if (t > 0.86) c.lerp(sand, Math.min(1, (t - 0.86) / 0.14));
-    colors.push(c.r, c.g, c.b);
-  }
-  terrGeo.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
-  terrGeo.computeVertexNormals();
-  const terrain = new THREE.Mesh(terrGeo, new THREE.MeshLambertMaterial({ vertexColors: true }));
+  const { terrain, groundHeight } = createTerrain();
   scene.add(terrain);
-
-  const groundHeight = (x, z) => {
-    const r = Math.hypot(x, z);
-    if (r >= ISLAND_RADIUS) return -1.6;
-    let h = smoothNoise(x * 0.08, z * 0.08) * 3.2 + smoothNoise(x * 0.25, z * 0.25) * 0.9;
-    return h * Math.min(1, (ISLAND_RADIUS - r) / 6 + 0.35);
-  };
 
   // ---------- Water ----------
   const water = new THREE.Mesh(
@@ -341,7 +375,7 @@ export function buildWorld(scene) {
     for (const fn of dynamic) fn(t, dt);
   }
 
-  return { scene, obstacles, shrines, plot, groundHeight, update, islandRadius: ISLAND_RADIUS };
+  return { scene, terrain, obstacles, shrines, plot, groundHeight, update, islandRadius: ISLAND_RADIUS };
 }
 
 function makeTextSprite(text, color = 0xffffff) {

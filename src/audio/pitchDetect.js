@@ -15,6 +15,61 @@ export const DEFAULTS = {
   rmsGate: 0.012,       // minimum RMS to consider the signal voiced (rejects room noise)
 };
 
+export const PITCH_WINDOW_SIZE = 2048;
+const CAPTURE_STALL_MS = 2500;
+
+// An AudioWorklet render quantum is normally only 128 samples. YIN needs several
+// full periods, so accumulate contiguous samples before sending a window to the
+// main thread. Export the actual processor source so its streaming path is tested.
+export const PITCH_WORKLET_SOURCE = `
+class PitchlingsCapture extends AudioWorkletProcessor {
+  constructor() {
+    super();
+    this.samples = new Float32Array(${PITCH_WINDOW_SIZE});
+    this.offset = 0;
+  }
+  process(inputs) {
+    const channel = inputs[0] && inputs[0][0];
+    if (!channel) return true;
+    let read = 0;
+    while (read < channel.length) {
+      const count = Math.min(channel.length - read, this.samples.length - this.offset);
+      this.samples.set(channel.subarray(read, read + count), this.offset);
+      this.offset += count;
+      read += count;
+      if (this.offset === this.samples.length) {
+        this.port.postMessage(this.samples, [this.samples.buffer]);
+        this.samples = new Float32Array(${PITCH_WINDOW_SIZE});
+        this.offset = 0;
+      }
+    }
+    return true;
+  }
+}
+registerProcessor('pitchlings-p', PitchlingsCapture);
+`;
+
+const clockNow = () => globalThis.performance?.now?.() ?? Date.now();
+
+function releaseStream(stream) {
+  for (const track of stream?.getTracks?.() ?? []) {
+    try { track.stop(); } catch { /* already stopped */ }
+  }
+}
+
+function closeContext(ctx) {
+  if (!ctx || ctx.state === 'closed') return;
+  try { ctx.close()?.catch?.(() => {}); } catch { /* already closing */ }
+}
+
+function waitForResume(promise) {
+  let timeout;
+  const deadline = new Promise((_, reject) => {
+    timeout = setTimeout(() => reject(new Error('Microphone audio could not start. Tap to try again.')), 3000);
+  });
+  return Promise.race([promise, deadline]).finally(() => clearTimeout(timeout));
+}
+
 function difference(x, tau, n) {
   let d = 0;
   const limit = n - tau;
@@ -109,10 +164,10 @@ export class PitchSmoother {
   }
   push(result, sampleRate) {
     if (!result.voiced) {
-      this.history.push(null);
-      if (this.history.length > this.window) this.history.shift();
-      if (this.history.filter(Boolean).length === 0) this.current = null;
-      return this.current;
+      // Never present old voiced evidence as a new sung frame. Otherwise silence
+      // could advance a challenge's hold meter using the previous note.
+      this.reset();
+      return null;
     }
     const info = { ...analyzeFreq(result.freq), rawFreq: result.freq, clarity: result.clarity };
     this.history.push(info);
@@ -144,20 +199,81 @@ export class MicPitchTracker {
     this.onLevel = onLevel;
     this.ctx = null;
     this.stream = null;
+    this.source = null;
+    this.sink = null;
     this.node = null;
     this.smoother = new PitchSmoother();
     this.running = false;
-    this.buffer = new Float32Array(2048);
+    this.lastSampleAt = null;
+    this.lastError = null;
+    this._startedAt = null;
+    this._generation = 0;
+    this._startPromise = null;
+    this._watchdog = null;
+    this._trackListeners = [];
+    this._moduleUrl = null;
+  }
+
+  // A retained object is not necessarily a live microphone after a phone locks,
+  // changes its audio route, or revokes permission. Callers can check before reuse.
+  isActive() {
+    const tracks = this.stream?.getAudioTracks?.() ?? [];
+    return this.running && this.ctx?.state === 'running' && tracks.length > 0 &&
+      tracks.every((track) => track.readyState === 'live' && track.enabled !== false && !track.muted);
+  }
+
+  isHealthy() {
+    if (!this.isActive()) return false;
+    const last = this.lastSampleAt ?? this._startedAt;
+    return last != null && clockNow() - last < CAPTURE_STALL_MS;
+  }
+
+  getStatus() {
+    return {
+      running: this.running,
+      starting: !!this._startPromise,
+      healthy: this.isHealthy(),
+      contextState: this.ctx?.state ?? 'closed',
+      hasSamples: this.lastSampleAt != null,
+      lastSampleAt: this.lastSampleAt,
+      error: this.lastError?.message ?? null,
+    };
   }
 
   async start() {
-    if (this.running) return true;
-    if (!navigator.mediaDevices?.getUserMedia) {
-      this.onError(new Error('This browser does not support microphone access (getUserMedia).'));
-      return false;
-    }
+    if (this.isHealthy()) return true;
+    if (this._startPromise) return this._startPromise;
+    this.stop();
+    this.lastError = null;
+    const generation = this._generation;
+    const pending = this._start(generation);
+    this._startPromise = pending;
     try {
-      this.stream = await navigator.mediaDevices.getUserMedia({
+      return await pending;
+    } finally {
+      if (this._startPromise === pending) this._startPromise = null;
+    }
+  }
+
+  async _start(generation) {
+    let stream = null;
+    let ctx = null;
+    const current = () => generation === this._generation;
+    try {
+      const mediaDevices = globalThis.navigator?.mediaDevices;
+      if (!mediaDevices?.getUserMedia) {
+        throw new Error('Microphone access needs a supported browser and HTTPS.');
+      }
+      const AC = globalThis.AudioContext || globalThis.webkitAudioContext ||
+        globalThis.window?.AudioContext || globalThis.window?.webkitAudioContext;
+      if (!AC) throw new Error('This browser does not support microphone audio processing.');
+
+      // Start/resume on the original tap, before waiting for a permission dialog.
+      ctx = new AC();
+      this.ctx = ctx;
+      const resumed = (ctx.state === 'running' ? Promise.resolve() : ctx.resume())
+        .then(() => null, (error) => error);
+      stream = await mediaDevices.getUserMedia({
         audio: {
           echoCancellation: true,
           noiseSuppression: true,
@@ -165,64 +281,122 @@ export class MicPitchTracker {
           channelCount: 1,
         },
       });
-    } catch (err) {
-      this.onError(err);
+      if (!current()) { releaseStream(stream); closeContext(ctx); return false; }
+      this.stream = stream;
+      const resumeError = await waitForResume(resumed);
+      if (!current()) return false;
+      if (resumeError) throw resumeError;
+      if (ctx.state !== 'running') throw new Error('Microphone audio is paused. Tap to try again.');
+      if (!stream.getAudioTracks().some((track) => track.readyState === 'live' && track.enabled !== false)) {
+        throw new Error('No active microphone was supplied. Check your microphone and try again.');
+      }
+
+      this.source = ctx.createMediaStreamSource(stream);
+      this.sink = ctx.createGain();
+      this.sink.gain.value = 0;
+      this.sink.connect(ctx.destination);
+      const sampleRate = ctx.sampleRate;
+      const process = (buf) => {
+        if (!current() || !this.running) return;
+        this.lastSampleAt = clockNow();
+        const result = detectPitchYin(buf, sampleRate);
+        this.onLevel(result.rms ?? 0);
+        if (!current() || !this.running) return;
+        this.onPitch(this.smoother.push(result, sampleRate));
+      };
+
+      if (ctx.audioWorklet && typeof globalThis.AudioWorkletNode !== 'undefined') {
+        let moduleUrl;
+        try {
+          moduleUrl = URL.createObjectURL(new Blob([PITCH_WORKLET_SOURCE], { type: 'application/javascript' }));
+          this._moduleUrl = moduleUrl;
+          await ctx.audioWorklet.addModule(moduleUrl);
+          if (!current()) return false;
+          this.node = new AudioWorkletNode(ctx, 'pitchlings-p');
+          this.node.port.onmessage = (event) => process(event.data);
+          this.node.onprocessorerror = () => this._fail(new Error('Microphone processing stopped. Tap to retry.'), generation);
+        } catch (error) {
+          if (!current()) return false;
+          // Some supported browsers lack usable AudioWorklet/Blob loading. The
+          // existing ScriptProcessor fallback also supplies a full YIN window.
+          try { this.node?.disconnect(); } catch { /* not connected */ }
+          this.node = null;
+        } finally {
+          if (moduleUrl) URL.revokeObjectURL(moduleUrl);
+          if (this._moduleUrl === moduleUrl) this._moduleUrl = null;
+        }
+      }
+      if (!current()) return false;
+      if (!this.node) {
+        this.node = ctx.createScriptProcessor(PITCH_WINDOW_SIZE, 1, 1);
+        this.node.onaudioprocess = (event) => process(event.inputBuffer.getChannelData(0));
+      }
+      this.source.connect(this.node);
+      this.node.connect(this.sink);
+      this.running = true;
+      this._startedAt = clockNow();
+      this.lastSampleAt = null;
+
+      const interrupted = () => this._fail(new Error('Microphone interrupted. Tap to reconnect.'), generation);
+      for (const track of stream.getAudioTracks()) {
+        track.addEventListener('ended', interrupted);
+        track.addEventListener('mute', interrupted);
+        this._trackListeners.push({ track, interrupted });
+      }
+      ctx.onstatechange = () => {
+        if (current() && this.running && ctx.state !== 'running') interrupted();
+      };
+      this._watchdog = setInterval(() => {
+        if (current() && this.running && !this.isHealthy()) {
+          this._fail(new Error('No microphone audio is arriving. Tap to reconnect.'), generation);
+        }
+      }, 1000);
+      this._watchdog.unref?.(); // Does not keep a Node lifecycle test alive.
+      return true;
+    } catch (error) {
+      if (!current()) { releaseStream(stream); closeContext(ctx); return false; }
+      this._fail(error, generation);
       return false;
     }
-    const AC = window.AudioContext || window.webkitAudioContext;
-    this.ctx = new AC();
-    if (this.ctx.state === 'suspended') { try { await this.ctx.resume(); } catch { /* ignore */ } }
-    const source = this.ctx.createMediaStreamSource(this.stream);
-    const sampleRate = this.ctx.sampleRate;
-    // Silent sink: keeps the audio graph pulling without echoing the mic to speakers.
-    const sink = this.ctx.createGain();
-    sink.gain.value = 0;
-    sink.connect(this.ctx.destination);
+  }
 
-    const process = (buf) => {
-      if (!this.running) return;
-      const res = detectPitchYin(buf, sampleRate);
-      let level = 0;
-      for (let i = 0; i < buf.length; i++) level += buf[i] * buf[i];
-      level = Math.sqrt(level / buf.length);
-      this.onLevel(level);
-      const smoothed = this.smoother.push(res, sampleRate);
-      if (smoothed) this.onPitch(smoothed);
-      else this.onPitch(null);
-    };
-
-    if (this.ctx.audioWorklet && typeof AudioWorkletNode !== 'undefined') {
-      try {
-        // Inline worklet via Blob so no separate file is needed.
-        const code = `class P extends AudioWorkletProcessor { process(inputs){ const ch = inputs[0] && inputs[0][0]; if (ch) this.port.postMessage(ch.slice(0)); return true; } } registerProcessor('pitchlings-p', P);`;
-        const blob = new Blob([code], { type: 'application/javascript' });
-        await this.ctx.audioWorklet.addModule(URL.createObjectURL(blob));
-        this.node = new AudioWorkletNode(this.ctx, 'pitchlings-p');
-        this.node.port.onmessage = (e) => process(new Float32Array(e.data));
-        source.connect(this.node);
-        this.node.connect(sink);
-        this.running = true;
-        return true;
-      } catch { /* fall through to ScriptProcessor */ }
-    }
-    // Fallback: ScriptProcessorNode (works everywhere, slight latency).
-    this.node = this.ctx.createScriptProcessor(2048, 1, 1);
-    this.node.onaudioprocess = (e) => {
-      const ch = e.inputBuffer.getChannelData(0);
-      process(ch.slice(0));
-    };
-    source.connect(this.node);
-    this.node.connect(sink);
-    this.running = true;
-    return true;
+  _fail(error, generation) {
+    if (generation !== this._generation) return;
+    this.lastError = error instanceof Error ? error : new Error(String(error));
+    this.stop();
+    this.onError(this.lastError);
   }
 
   stop() {
+    this._generation++;
+    this._startPromise = null;
     this.running = false;
+    clearInterval(this._watchdog);
+    this._watchdog = null;
+    for (const { track, interrupted } of this._trackListeners) {
+      track.removeEventListener('ended', interrupted);
+      track.removeEventListener('mute', interrupted);
+    }
+    this._trackListeners = [];
+    if (this.ctx) this.ctx.onstatechange = null;
+    if (this.node) {
+      this.node.onaudioprocess = null;
+      this.node.onprocessorerror = null;
+      if (this.node.port) {
+        this.node.port.onmessage = null;
+        try { this.node.port.close(); } catch { /* already closed */ }
+      }
+    }
+    try { this.source?.disconnect(); } catch { /* ignore */ }
     try { this.node?.disconnect(); } catch { /* ignore */ }
-    try { this.stream?.getTracks().forEach((t) => t.stop()); } catch { /* ignore */ }
-    try { this.ctx?.close(); } catch { /* ignore */ }
-    this.node = null; this.stream = null; this.ctx = null;
+    try { this.sink?.disconnect(); } catch { /* ignore */ }
+    releaseStream(this.stream);
+    closeContext(this.ctx);
+    if (this._moduleUrl) URL.revokeObjectURL(this._moduleUrl);
+    this._moduleUrl = null;
+    this.node = null; this.source = null; this.sink = null;
+    this.stream = null; this.ctx = null;
+    this.lastSampleAt = null; this._startedAt = null;
     this.smoother.reset();
   }
 }

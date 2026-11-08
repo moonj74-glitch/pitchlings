@@ -38,9 +38,11 @@ export function freshChallengeStats() {
 }
 
 export function loadState(backend) {
-  const store = backend ?? (typeof localStorage !== 'undefined' ? localStorage : null);
-  if (!store) return defaultState();
   try {
+    // Accessing the localStorage property itself can throw (for example when
+    // storage is disabled). Keep that access inside the same safety boundary.
+    const store = backend ?? globalThis.localStorage;
+    if (!store) return defaultState();
     const raw = store.getItem(SAVE_KEY);
     if (!raw) return defaultState();
     const parsed = JSON.parse(raw);
@@ -51,9 +53,9 @@ export function loadState(backend) {
 }
 
 export function saveState(state, backend) {
-  const store = backend ?? (typeof localStorage !== 'undefined' ? localStorage : null);
-  if (!store) return false;
   try {
+    const store = backend ?? globalThis.localStorage;
+    if (!store) return false;
     store.setItem(SAVE_KEY, JSON.stringify(state));
     return true;
   } catch {
@@ -61,27 +63,67 @@ export function saveState(state, backend) {
   }
 }
 
+const isRecord = (value) => value !== null && typeof value === 'object' && !Array.isArray(value);
+const nonNegative = (value, fallback = 0) => Number.isFinite(value) && value >= 0 ? value : fallback;
+const isId = (value) => typeof value === 'string' && /^[a-z0-9][a-z0-9-]*$/i.test(value)
+  && !['constructor', 'prototype', '__proto__'].includes(value);
+const validRange = (range) => isRecord(range)
+  && Number.isInteger(range.low) && Number.isInteger(range.high)
+  && range.low >= 0 && range.high <= 127 && range.low <= range.high;
+
 export function migrate(parsed) {
-  if (!parsed || typeof parsed !== 'object') return defaultState();
+  if (!isRecord(parsed)) return defaultState();
   const base = defaultState();
   const merged = { ...base, ...parsed };
-  merged.settings = { ...base.settings, ...(parsed.settings ?? {}) };
-  merged.resources = { ...base.resources, ...(parsed.resources ?? {}) };
+  const settings = isRecord(parsed.settings) ? parsed.settings : {};
+  merged.settings = { ...base.settings, ...settings };
+  merged.settings.muted = typeof settings.muted === 'boolean' ? settings.muted : base.settings.muted;
+  merged.settings.vocalRange = validRange(settings.vocalRange)
+    ? { ...settings.vocalRange } : { ...base.settings.vocalRange };
+  merged.settings.micCalibrated = settings.micCalibrated === true && validRange(settings.vocalRange);
+  merged.settings.inputLatencyMs = Number.isFinite(settings.inputLatencyMs) ? settings.inputLatencyMs : 0;
+  const resources = isRecord(parsed.resources) ? parsed.resources : {};
+  merged.resources = { ...base.resources, ...resources };
+  for (const key of Object.keys(base.resources)) merged.resources[key] = nonNegative(resources[key]);
   merged.stats = { ...base.stats };
   for (const k of Object.keys(base.stats)) {
-    merged.stats[k] = { ...freshChallengeStats(), ...(parsed.stats?.[k] ?? {}) };
+    const old = isRecord(parsed.stats?.[k]) ? parsed.stats[k] : {};
+    merged.stats[k] = { ...old, ...freshChallengeStats() };
+    for (const key of Object.keys(freshChallengeStats())) merged.stats[k][key] = nonNegative(old[key]);
   }
-  merged.collection = Array.isArray(parsed.collection) ? parsed.collection : [];
-  merged.inventory = parsed.inventory ?? {};
-  merged.placed = Array.isArray(parsed.placed) ? parsed.placed : [];
-  merged.achievements = Array.isArray(parsed.achievements) ? parsed.achievements : [];
+  // A damaged entry must not prevent the rest of a save from loading. Keep
+  // usable progress and discard only entries the renderer cannot consume.
+  merged.collection = Array.isArray(parsed.collection) ? parsed.collection
+    .filter((entry) => isRecord(entry) && isId(entry.speciesId))
+    .map((entry) => ({ ...entry,
+      rarity: ['common', 'uncommon', 'rare', 'epic', 'legendary'].includes(entry.rarity) ? entry.rarity : 'common',
+    })) : [];
+  merged.inventory = Object.fromEntries(Object.entries(isRecord(parsed.inventory) ? parsed.inventory : {})
+    .filter(([id, count]) => isId(id) && Number.isInteger(count) && count >= 0));
+  const placementIds = new Set();
+  merged.placed = Array.isArray(parsed.placed) ? parsed.placed
+    .filter((entry) => {
+      if (!isRecord(entry) || !isId(entry.id) || !isId(entry.itemId)
+        || !Number.isFinite(entry.x) || !Number.isFinite(entry.z) || placementIds.has(entry.id)) return false;
+      placementIds.add(entry.id);
+      return true;
+    })
+    .map((entry) => ({ ...entry, rotY: Number.isFinite(entry.rotY) ? entry.rotY : 0 })) : [];
+  merged.achievements = Array.isArray(parsed.achievements) ? parsed.achievements.filter(isId) : [];
+  merged.createdAt = nonNegative(parsed.createdAt, base.createdAt);
+  merged.playTimeMs = nonNegative(parsed.playTimeMs);
+  merged.seenIntro = parsed.seenIntro === true;
   merged.version = SAVE_VERSION;
   return merged;
 }
 
 export function resetState(backend) {
-  const store = backend ?? (typeof localStorage !== 'undefined' ? localStorage : null);
-  if (store) store.removeItem(SAVE_KEY);
+  try {
+    const store = backend ?? globalThis.localStorage;
+    store?.removeItem(SAVE_KEY);
+  } catch {
+    // The in-memory reset remains available even when browser storage is blocked.
+  }
   return defaultState();
 }
 

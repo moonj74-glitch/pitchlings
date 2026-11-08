@@ -12,13 +12,13 @@ export class AudioEngine {
     this.master = null;
     this.muted = false;
     this.started = false;
+    this.voices = new Map();
   }
 
   // Must be called from a user gesture. Safe to call repeatedly.
   async start() {
-    if (this.ctx) {
-      if (this.ctx.state === 'suspended') { try { await this.ctx.resume(); } catch { /* ignore */ } }
-      return true;
+    if (this.ctx && this.ctx.state !== 'closed') {
+      return this.resumeContext();
     }
     const AC = window.AudioContext || window.webkitAudioContext;
     if (!AC) return false;
@@ -28,9 +28,57 @@ export class AudioEngine {
     const comp = this.ctx.createDynamicsCompressor();
     comp.threshold.value = -18; comp.knee.value = 24; comp.ratio.value = 6;
     this.master.connect(comp).connect(this.ctx.destination);
-    if (this.ctx.state === 'suspended') { try { await this.ctx.resume(); } catch { /* ignore */ } }
-    this.started = true;
-    return true;
+    this.started = await this.resumeContext();
+    return this.started;
+  }
+
+  async resumeContext() {
+    const ctx = this.ctx;
+    if (!ctx) return false;
+    if (ctx.state === 'running') return true;
+    let timer;
+    try {
+      await Promise.race([
+        ctx.resume(),
+        new Promise((_, reject) => {
+          timer = setTimeout(() => reject(new Error('Audio start timed out')), 3000);
+        }),
+      ]);
+      return this.ctx === ctx && ctx.state === 'running';
+    } catch {
+      return false;
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
+  // Own every scheduled source so closing a challenge also cancels its audio.
+  // Merely cancelling UI timers cannot cancel an oscillator already scheduled.
+  trackSource(source, output) {
+    let sources = this.voices.get(output);
+    if (!sources) this.voices.set(output, sources = new Set());
+    sources.add(source);
+    source.onended = () => {
+      source.disconnect();
+      sources.delete(source);
+      if (!sources.size) {
+        output.disconnect();
+        this.voices.delete(output);
+      }
+    };
+    return source;
+  }
+
+  stopAll() {
+    for (const [output, sources] of this.voices) {
+      for (const source of sources) {
+        source.onended = null;
+        try { source.stop(0); } catch { /* already ended */ }
+        source.disconnect();
+      }
+      output.disconnect();
+    }
+    this.voices.clear();
   }
 
   setMuted(muted) {
@@ -81,7 +129,7 @@ export class AudioEngine {
   #piano({ t, f, dur, gain, out }) {
     const partials = [[1, 1], [2, 0.45], [3, 0.22], [4, 0.1], [5, 0.05]];
     for (const [mult, amp] of partials) {
-      const osc = this.ctx.createOscillator();
+      const osc = this.trackSource(this.ctx.createOscillator(), out);
       osc.type = 'sine';
       osc.frequency.value = f * mult;
       const g = this.ctx.createGain();
@@ -92,11 +140,11 @@ export class AudioEngine {
   }
 
   #flute({ t, f, dur, gain, out }) {
-    const osc = this.ctx.createOscillator();
+    const osc = this.trackSource(this.ctx.createOscillator(), out);
     osc.type = 'sine';
     osc.frequency.value = f;
     // Gentle vibrato.
-    const lfo = this.ctx.createOscillator();
+    const lfo = this.trackSource(this.ctx.createOscillator(), out);
     lfo.frequency.value = 5.5;
     const lfoGain = this.ctx.createGain();
     lfoGain.gain.value = f * 0.006;
@@ -111,7 +159,7 @@ export class AudioEngine {
   #bell({ t, f, dur, gain, out }) {
     const partials = [[1, 1], [2.76, 0.5], [5.4, 0.28], [8.9, 0.12]];
     for (const [mult, amp] of partials) {
-      const osc = this.ctx.createOscillator();
+      const osc = this.trackSource(this.ctx.createOscillator(), out);
       osc.type = 'sine';
       osc.frequency.value = f * mult;
       const g = this.ctx.createGain();
@@ -122,7 +170,7 @@ export class AudioEngine {
   }
 
   #pluck({ t, f, dur, gain, out }) {
-    const osc = this.ctx.createOscillator();
+    const osc = this.trackSource(this.ctx.createOscillator(), out);
     osc.type = 'sawtooth';
     osc.frequency.value = f;
     const filt = this.ctx.createBiquadFilter();
@@ -138,10 +186,10 @@ export class AudioEngine {
 
   #voice({ t, f, dur, gain, out }) {
     // "Aah"-like sung tone: sawtooth through a bandpass, with vibrato.
-    const osc = this.ctx.createOscillator();
+    const osc = this.trackSource(this.ctx.createOscillator(), out);
     osc.type = 'sawtooth';
     osc.frequency.value = f;
-    const lfo = this.ctx.createOscillator();
+    const lfo = this.trackSource(this.ctx.createOscillator(), out);
     lfo.frequency.value = 5.2;
     const lfoGain = this.ctx.createGain();
     lfoGain.gain.value = f * 0.008;
@@ -161,7 +209,7 @@ export class AudioEngine {
     const buf = this.ctx.createBuffer(1, len, this.ctx.sampleRate);
     const data = buf.getChannelData(0);
     for (let i = 0; i < len; i++) data[i] = (Math.random() * 2 - 1) * (1 - i / len);
-    const src = this.ctx.createBufferSource();
+    const src = this.trackSource(this.ctx.createBufferSource(), out);
     src.buffer = buf;
     const hp = this.ctx.createBiquadFilter();
     hp.type = 'highpass'; hp.frequency.value = 1800;
@@ -175,10 +223,10 @@ export class AudioEngine {
   playTick({ when = 0, high = false, gain = 0.5 } = {}) {
     if (!this.ctx) return 0;
     const t = this.now() + Math.max(0, when);
-    const osc = this.ctx.createOscillator();
+    const g = this.ctx.createGain();
+    const osc = this.trackSource(this.ctx.createOscillator(), g);
     osc.type = 'square';
     osc.frequency.value = high ? 1560 : 1040;
-    const g = this.ctx.createGain();
     this.env(g, t, { attack: 0.002, peak: gain * 0.22, dur: 0.045 });
     osc.connect(g).connect(this.master);
     osc.start(t); osc.stop(t + 0.12);

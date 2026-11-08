@@ -7,34 +7,47 @@ singing, and rhythm — to earn creatures, resources, and building materials.
 
 Teach by doing: discover → experiment → succeed → understand → apply.
 
+## Current source and scope
+
+The authoritative source is [moonj74-glitch/pitchlings](https://github.com/moonj74-glitch/pitchlings).
+Version 0.1.1 is ChatGPT's bounded repair of Vibe's original build, not a replacement.
+The original island, four catchable creatures and four challenge types are retained.
+New minigames, creatures and composition ideas from the independent reviews are on hold
+until Jason discusses and approves them. See `HANDOFF.md` for repairs and verification limits.
+
+The `.openai/hosting.json` manifest identifies the private HTTPS playtest deployment.
+The hosting repository is a deployment mirror; continue development in the GitHub repository.
+
 ## Run it
 
 ```bash
 npm install
 npm run build        # production build into dist/
 npm run serve        # zero-dependency static server -> http://localhost:8080
-# then open http://localhost:8080 in a browser (Chrome/Safari, desktop or phone).
-# On a phone on the same Wi-Fi, use your computer's LAN IP instead of localhost.
+# then open http://localhost:8080 on the same computer.
 ```
 
 Dev mode with hot reload: `npm run dev` (Vite).
 
 **Note:** microphone features require a secure context — `localhost` counts as secure,
-so `http://localhost:8080` works for mic testing on desktop. On an iPhone, use
-`https://<your-host>` (or a tunnel during development) for getUserMedia to be allowed.
+so `http://localhost:8080` works for mic testing on desktop. On an iPhone, use the
+private HTTPS playtest link directly in Safari, signed in as its owner. A computer's
+plain-HTTP LAN address is not a secure microphone context. The included local server
+binds to loopback by default; it is not automatically exposed to other devices.
 
 ## Test
 
 ```bash
-npm test             # node --test: 49 unit tests (pure music/DSP/game logic)
+npm test             # node --test: music, DSP, lifecycle, UI and scene regressions
 ```
 
 Unit tests cover: note↔frequency↔name math (all 12 chromatic pitch classes, sharp/flat
 naming, cents), YIN pitch detection on synthesized signals (sine/voice-like/noise,
 octave-error checks, noise rejection), rhythm scoring (IOI-based, latency-cancelling),
 persistence save/load/migration, rarity/reward rolls, adaptive difficulty, and creature
-data integrity. **Browser and real-device (iPhone mic) behavior is NOT covered by these
-tests** — see HANDOFF.md.
+data integrity. The repair pass also tests actual worklet code with synthetic render
+quanta, mocked capture/UI lifecycles, input reset, building movement and terrain raycasts.
+**These are not a full browser playthrough or a real iPhone microphone test** — see HANDOFF.md.
 
 ## Project layout
 

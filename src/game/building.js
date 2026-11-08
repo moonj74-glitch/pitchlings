@@ -116,6 +116,7 @@ export class BuildingSystem {
     this.active = false;
     this.selectedItem = null;
     this.ghost = null;
+    this.movingPlacedId = null;
     this.selectedPlaced = null;
     this.raycaster = new THREE.Raycaster();
     this.groundPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
@@ -159,7 +160,10 @@ export class BuildingSystem {
   setActive(active, ui) {
     this.active = active;
     if (active) this.#showPalette(ui);
-    else this.#clearGhost();
+    else {
+      this.#clearGhost();
+      this.selectedItem = null;
+    }
   }
 
   #showPalette(ui) {
@@ -198,7 +202,6 @@ export class BuildingSystem {
     this.ghost = buildItemMesh(itemId);
     this.ghost.traverse((o) => {
       if (o.material) {
-        o.material = o.material.clone();
         o.material.transparent = true;
         o.material.opacity = 0.55;
       }
@@ -207,9 +210,30 @@ export class BuildingSystem {
   }
 
   #clearGhost() {
-    if (this.ghost) { this.scene.remove(this.ghost); this.ghost = null; }
+    // A move uses a disposable preview, never the saved object itself. Cancelling
+    // restores the original, and clearing a completed move cannot remove it.
+    if (this.movingPlacedId) {
+      const original = this.placedGroups.get(this.movingPlacedId);
+      if (original) original.visible = true;
+      this.movingPlacedId = null;
+    }
+    if (this.ghost) {
+      this.scene.remove(this.ghost);
+      this.ghost.traverse((o) => { o.geometry?.dispose(); o.material?.dispose(); });
+      this.ghost = null;
+    }
     this.selectedPlaced = null;
     document.getElementById('build-actions')?.classList.add('hidden');
+  }
+
+  #groundPoint() {
+    if (this.world.terrain) {
+      // Raycast the surface that was actually drawn, not an invisible y=0 plane.
+      this.world.terrain.updateMatrixWorld(true);
+      return this.raycaster.intersectObject(this.world.terrain, false)[0]?.point ?? null;
+    }
+    // Useful for flat worlds and the isolated building tests.
+    return this.raycaster.ray.intersectPlane(this.groundPlane, new THREE.Vector3());
   }
 
   // Called on every pointer move while in build mode.
@@ -218,8 +242,8 @@ export class BuildingSystem {
     const rect = canvas.getBoundingClientRect();
     this.pointer.set(((clientX - rect.left) / rect.width) * 2 - 1, -((clientY - rect.top) / rect.height) * 2 + 1);
     this.raycaster.setFromCamera(this.pointer, this.playerCamera);
-    const hit = new THREE.Vector3();
-    if (this.raycaster.ray.intersectPlane(this.groundPlane, hit)) {
+    const hit = this.#groundPoint();
+    if (hit) {
       if (this.ghost) {
         this.ghost.position.set(hit.x, this.world.groundHeight(hit.x, hit.z), hit.z);
         const ok = this.#canPlace(hit.x, hit.z);
@@ -238,9 +262,9 @@ export class BuildingSystem {
     this.raycaster.setFromCamera(this.pointer, this.playerCamera);
 
     // If we are carrying a previously placed object (move mode), drop it here.
-    if (this.ghost && this.ghost.userData.placedId) {
-      const hit = new THREE.Vector3();
-      if (this.raycaster.ray.intersectPlane(this.groundPlane, hit) && this.#canPlace(hit.x, hit.z)) {
+    if (this.ghost && this.movingPlacedId) {
+      const hit = this.#groundPoint();
+      if (hit && this.#canPlace(hit.x, hit.z)) {
         this.ghost.position.set(hit.x, this.world.groundHeight(hit.x, hit.z), hit.z);
       } else {
         this.toast("Can't drop it there");
@@ -267,8 +291,8 @@ export class BuildingSystem {
 
     // Otherwise place the ghost.
     if (!this.ghost || !this.selectedItem) return true;
-    const hit = new THREE.Vector3();
-    if (!this.raycaster.ray.intersectPlane(this.groundPlane, hit)) return true;
+    const hit = this.#groundPoint();
+    if (!hit) return true;
     if (!this.#canPlace(hit.x, hit.z)) {
       this.toast('Can\'t build there — too close to a shrine or object');
       return true;
@@ -283,22 +307,26 @@ export class BuildingSystem {
 
   moveSelected() {
     if (!this.selectedPlaced) return;
-    const g = this.placedGroups.get(this.selectedPlaced);
+    const id = this.selectedPlaced;
+    const g = this.placedGroups.get(id);
     if (!g) return;
-    this.#clearGhost();
-    this.ghost = g;
-    this.ghost.traverse((o) => {
-      if (o.material) { o.material = o.material.clone(); o.material.transparent = true; o.material.opacity = 0.55; }
-    });
+    this.#makeGhost(g.userData.itemId);
+    this.ghost.position.copy(g.position);
+    this.ghost.rotation.copy(g.rotation);
+    this.movingPlacedId = id;
+    g.visible = false;
     this.selectedItem = null;
     this.toast('Tap the ground to drop it in the new spot');
   }
 
   confirmMove() {
     // If ghost is a previously placed object being moved, update its record.
-    if (this.ghost && this.ghost.userData.placedId) {
-      const g = this.ghost;
-      g.traverse((o) => { if (o.material) { o.material.transparent = false; o.material.opacity = 1; } });
+    if (this.ghost && this.movingPlacedId) {
+      const g = this.placedGroups.get(this.movingPlacedId);
+      if (!g) { this.#clearGhost(); return false; }
+      g.position.copy(this.ghost.position);
+      g.rotation.copy(this.ghost.rotation);
+      g.visible = true;
       this.#sync();
       this.toast('Moved!');
       this.#clearGhost();
@@ -313,10 +341,11 @@ export class BuildingSystem {
     if (!g) return;
     this.scene.remove(g);
     this.placedGroups.delete(this.selectedPlaced);
-    const item = buildableById(g.userData.itemId);
-    if (item) this.state.resources.shards += Math.floor(item.cost / 2); // partial refund
+    g.traverse((o) => { o.geometry?.dispose(); o.material?.dispose(); });
+    // Buying unlocks a reusable blueprint. Individual placements were free, so
+    // refunding each removed copy would mint unlimited shards.
     this.#sync();
-    this.toast(`Removed — ⭐${Math.floor((item?.cost ?? 0) / 2)} refund`);
+    this.toast('Removed — its blueprint is still yours to reuse');
     this.#clearGhost();
   }
 }
