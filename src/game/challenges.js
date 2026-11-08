@@ -7,7 +7,7 @@ import { difficultyLevel, recordRound, recordAttempt, getStats, accuracy, avgRes
 import { rollRarity, awardForPerformance, addCreature, checkAchievements, ACHIEVEMENTS, RARITY_MULTIPLIER } from './rewards.js';
 import { patternForLevel, patternTokensForLevel, bpmForLevel, scoreTapBack, scoreSteadyBeat, gradeOf } from './rhythm.js';
 import { buildNotation, renderNotationSvg, NOTATION_CAPTION } from './notation.js';
-import { evaluateAnswer, narrowChoices, hintSizeAfterMisses, verdictInfo, maxAttemptsFor, normalizeMode } from './noteId.js';
+import { evaluateAnswer, narrowChoices, hintSizeAfterMisses, verdictInfo, maxAttemptsFor, normalizeMode, midiFor } from './noteId.js';
 
 const $ = (sel) => document.querySelector(sel);
 function el(tag, cls, html) {
@@ -79,11 +79,15 @@ export function startChallenge(creature, ctx) {
   const rounds = creature.challenge.rounds;
   let roundIdx = 0;
   let correct = 0;
-  let assistedCorrect = 0; // hinted successes, shown separately and worth half
+  let assistedCorrect = 0; // hinted successes: shown separately, half weight for rarity
   let responseMsTotal = 0;
   let responseCount = 0;
   let finished = false;
-  let advanceTimer = null;
+  let awaitingNext = false; // a finished round is waiting for the player's Next tap
+  const roundResults = [];  // 'ok' | 'assist' | 'no' per finished round
+  // Note-ID mode is fixed for a whole challenge once the first answer is given.
+  let noteIdMode = normalizeMode(state.settings.noteIdMode);
+  let noteIdModeLocked = false;
 
   const closeBtn = $('#ch-close');
   const onClose = () => {
@@ -120,8 +124,8 @@ export function startChallenge(creature, ctx) {
     const d = el('div', 'ch-rounds');
     for (let i = 0; i < rounds; i++) {
       const dot = el('span', 'dot');
-      if (i < roundIdx) dot.classList.add('ok');
-      if (i === roundIdx) dot.classList.add('now');
+      if (i < roundIdx) dot.classList.add(roundResults[i] ?? 'ok');
+      if (i === roundIdx && !awaitingNext) dot.classList.add('now');
       d.appendChild(dot);
     }
     return d;
@@ -177,10 +181,13 @@ export function startChallenge(creature, ctx) {
     ctx.stopMic?.();
     engine.stopAll?.();
 
+    const resultLine = assistedCorrect > 0
+      ? `Correct: ${correct}/${rounds} — ${correct - assistedCorrect} on your own, ${assistedCorrect} with hints 🧭`
+      : `Accuracy: ${Math.round(acc * 100)}%`;
     body.innerHTML = '';
     body.appendChild(el('div', 'ch-instructions', success
-      ? `<b>You befriended ${creature.name}!</b> 🎉<br/>Accuracy: ${Math.round(acc * 100)}%${assistedCorrect ? ` (${assistedCorrect} assisted 🧭)` : ''}`
-      : `Not quite this time — but every musician retries. 💪<br/>Accuracy: ${Math.round(acc * 100)}%${assistedCorrect ? ` (${assistedCorrect} assisted 🧭)` : ''} — try again!`));
+      ? `<b>You befriended ${creature.name}!</b> 🎉<br/>${resultLine}`
+      : `Not quite this time — but every musician retries. 💪<br/>${resultLine} — try again!`));
 
     if (success) {
       const rng = ctx.rng ?? Math.random;
@@ -254,30 +261,38 @@ export function startChallenge(creature, ctx) {
     roundScope?.cancel();
     ctx.stopMic?.();
     engine.stopAll?.();
-    recordRound(state, creature.challenge.type, { correct: ok, responseMs, assisted: !!opts.assisted });
-    if (ok) { correct++; if (opts.assisted) assistedCorrect++; }
+    const assisted = !!(ok && opts.assisted);
+    recordRound(state, creature.challenge.type, { correct: ok, responseMs, assisted });
+    if (ok) { correct++; if (assisted) assistedCorrect++; }
+    roundResults[roundIdx] = ok ? (assisted ? 'assist' : 'ok') : 'no';
+    const dotsEl = body.querySelector('.ch-rounds');
+    const dot = dotsEl?.children[roundIdx];
+    if (dot) { dot.classList.remove('now'); dot.classList.add(roundResults[roundIdx]); }
     if (responseMs != null) { responseMsTotal += responseMs; responseCount++; }
     save();
     roundIdx++;
-    // Longer, readable pauses for verdict panels; the Next button can skip ahead.
-    advanceTimer = scope.later(() => { advanceTimer = null; nextRound(); }, opts.advanceMs ?? (ok ? 900 : 1600));
+    if (opts.manualAdvance) { awaitingNext = true; return; } // the verdict's Next button advances
+    scope.later(nextRound, ok ? 900 : 1600);
   }
 
-  // The verdict panel's Next button: advance immediately instead of waiting.
+  // The verdict panel's Next / See results button. Exactly one advance per round.
   function advanceNow() {
-    if (!scope.active || roundOpen || !advanceTimer) return;
-    clearTimeout(advanceTimer);
-    advanceTimer = null;
+    if (!scope.active || finished || roundOpen || !awaitingNext) return;
+    awaitingNext = false;
+    engine.stopAll?.(); // silence any comparison playback
     nextRound();
   }
 
   // ================= NOTE IDENTIFICATION =================
-  // Guided practice (default) allows 3 attempts per round and narrows the
-  // pitch-class choices 12 -> 4 -> 2, always containing the correct answer.
-  // Unaided mode ("Test myself") is a real assessment: one attempt, full grid,
-  // no hints ever. Every answer gets an immediate visible response, and every
-  // finished round shows a verdict panel that reveals the target note and
-  // compares it with the picked answer, plus an explicit Next button.
+  // Guided practice (default) allows 3 tries per round and narrows the
+  // pitch-class choices 12 -> 4 -> 2. The answer is always among them and
+  // pitch classes already answered wrongly are never offered again.
+  // "Test myself" is a real assessment: one try, all choices, no hints.
+  // The mode is chosen before the first answer and then stays fixed for the
+  // whole challenge, so a test run is never partly assisted.
+  // Every answer gets an immediate visible response. A finished round shows a
+  // verdict (target, pick, relationship), lets the player listen to both, and
+  // waits for an explicit Next round / See results tap — no timed auto-advance.
   function runNoteId(instr, fb) {
     const lifetime = roundScope;
     const [lo, hi] = OCTAVES_BY_LEVEL[level - 1];
@@ -288,72 +303,71 @@ export function startChallenge(creature, ctx) {
     const replaysAllowed = level < 4;
     let playCount = 0;
     let playedAt = 0;
-    let mode = normalizeMode(state.settings.noteIdMode);
-    let maxAttempts = maxAttemptsFor(mode);
     let attempt = 0;
     let assisted = false;
     let chosenPc = null;
     let answered = false;
     let noteQueued = false;
     let output = null;
+    const ruledOutPcs = new Set();    // pitch classes answered wrongly (guided)
+    const ruledOutOcts = new Set();   // octaves answered wrongly (guided)
+    const hiddenPcs = new Set();      // pitch classes removed by a hint
+    const maxAttempts = () => maxAttemptsFor(noteIdMode);
 
-    const modeHint = () => (mode === 'guided'
-      ? '<small>🧭 Guided practice: up to 3 tries; wrong answers narrow the choices (12→4→2). Assisted wins count as half.</small>'
-      : '<small>🎯 Unaided test: one try, all 12 choices, no hints. This is the real assessment.</small>');
+    const modeHint = () => (noteIdMode === 'guided'
+      ? '🧭 Guided practice: up to 3 tries; each miss narrows the choices (12 → 4 → 2). Hinted wins are recorded separately.'
+      : '🎯 Test myself: one try, all 12 choices, no hints.');
     instr.innerHTML = `Round ${roundIdx + 1}/${rounds} · Level ${level}<br/>
       🔊 Listen to the note, then choose its <b>name</b> and <b>octave</b>.<br/>
-      <small>No reference note is played — trust your ears! 👂</small><br/>${modeHint()}`;
+      <small>No reference note is played — trust your ears! 👂</small>`;
 
     const modeRow = el('div', 'mode-row');
     const guidedBtn = el('button', 'ch-btn', '🧭 Guided practice');
-    const unaidedBtn = el('button', 'ch-btn', '🎯 Test myself (no hints)');
+    const unaidedBtn = el('button', 'ch-btn', '🎯 Test myself');
+    const modeNote = el('div', 'mode-note');
     const renderModeRow = () => {
-      guidedBtn.classList.toggle('primary', mode === 'guided');
-      unaidedBtn.classList.toggle('primary', mode === 'unaided');
+      guidedBtn.classList.toggle('primary', noteIdMode === 'guided');
+      unaidedBtn.classList.toggle('primary', noteIdMode === 'unaided');
+      guidedBtn.disabled = noteIdModeLocked;
+      unaidedBtn.disabled = noteIdModeLocked;
+      guidedBtn.setAttribute?.('aria-pressed', String(noteIdMode === 'guided'));
+      unaidedBtn.setAttribute?.('aria-pressed', String(noteIdMode === 'unaided'));
+      modeNote.textContent = noteIdModeLocked ? `${modeHint()} (set for this challenge)` : modeHint();
     };
     const setMode = (m) => {
-      if (attempt > 0 || answered) return; // lock once answering has started
-      mode = normalizeMode(m);
-      maxAttempts = maxAttemptsFor(mode);
-      state.settings.noteIdMode = mode;
+      if (noteIdModeLocked || attempt > 0 || answered || !lifetime.active) return;
+      noteIdMode = normalizeMode(m);
+      state.settings.noteIdMode = noteIdMode;
       save();
       renderModeRow();
-      instr.innerHTML = instr.innerHTML.replace(/<small>🧭[\s\S]*$/, modeHint()).replace(/<small>🎯[\s\S]*$/, modeHint());
-      fb.textContent = mode === 'guided'
-        ? 'Guided practice: hints will narrow the choices after a miss.'
-        : 'Unaided test: one attempt per round, no hints. Good luck! 🎯';
-      fb.className = 'ch-feedback';
     };
     guidedBtn.onclick = () => setMode('guided');
     unaidedBtn.onclick = () => setMode('unaided');
-    renderModeRow();
     modeRow.append(guidedBtn, unaidedBtn);
+    renderModeRow();
 
     const playBtn = el('button', 'play-btn', '▶ Play the note');
     const grid = el('div', 'note-grid');
     const octRow = el('div', 'octave-row hidden');
+    const pcButtons = [];
+    const octButtons = [];
 
+    const pcLive = (i) => !hiddenPcs.has(i) && !ruledOutPcs.has(i);
     const enableAnswers = (enabled) => {
       noteQueued = enabled;
-      grid.querySelectorAll('button').forEach((b) => {
-        b.disabled = !enabled || b.classList.contains('dimmed') || b.classList.contains('wrong');
-      });
-      octRow.querySelectorAll('button').forEach((b) => {
-        b.disabled = !enabled || b.classList.contains('wrong');
-      });
+      pcButtons.forEach((b, i) => { b.disabled = !enabled || !pcLive(i); });
+      octButtons.forEach((b, i) => { b.disabled = !enabled || ruledOutOcts.has(lo + i); });
     };
     const replayLabel = () => {
       if (!replaysAllowed) return '♪ Played once (no replays at this level)';
       const left = Math.max(0, 3 - playCount);
-      return left > 0 ? `🔁 Replay the note (${left} replay${left === 1 ? '' : 's'} left)` : '🔁 Replays used — answer from what you heard';
+      return left > 0 ? `🔁 Hear it again (${left} replay${left === 1 ? '' : 's'} left)` : '🔁 No replays left — answer from memory';
     };
     const retryPlayback = () => {
       if (!lifetime.active) return;
       if (noteQueued) playCount = Math.max(0, playCount - 1);
       engine.stopAll?.();
       enableAnswers(false);
-      chosenPc = null;
-      octRow.classList.add('hidden');
       playBtn.disabled = false;
       playBtn.textContent = '▶ Play / retry the note';
       fb.textContent = 'Audio is not ready. Tap Play to hear the note before answering. No round was scored.';
@@ -367,9 +381,9 @@ export function startChallenge(creature, ctx) {
         output = playbackStamp();
         engine.playNote(midi, { instrument, dur: 1.4, gain: 0.6 });
         playCount++;
-        playedAt = performance.now();
+        if (!playedAt) playedAt = performance.now();
         enableAnswers(true);
-        fb.textContent = '';
+        if (attempt === 0) fb.textContent = '';
         playBtn.disabled = !replaysAllowed || playCount >= 3;
         playBtn.textContent = replayLabel();
       }, retryPlayback, automatic);
@@ -381,100 +395,141 @@ export function startChallenge(creature, ctx) {
     };
     playBtn.onclick = () => play();
 
+    const selectPc = (pcIdx) => {
+      chosenPc = pcIdx;
+      pcButtons.forEach((x) => x.classList.remove('picked'));
+      pcButtons[pcIdx]?.classList.add('picked');
+      octRow.classList.remove('hidden');
+    };
     BOTH_NAMES.forEach((name, pcIdx) => {
       const b = el('button', 'note-btn', name);
       b.onclick = () => {
-        if (!lifetime.active || answered || !canAnswer()) return;
-        chosenPc = pcIdx;
-        grid.querySelectorAll('.note-btn').forEach((x) => x.classList.remove('picked'));
-        b.classList.add('picked');
-        octRow.classList.remove('hidden');
+        if (!lifetime.active || answered || !pcLive(pcIdx) || !canAnswer()) return;
+        selectPc(pcIdx);
       };
+      pcButtons.push(b);
       grid.appendChild(b);
     });
+
+    // Listening comparison after the round. Uses the challenge scope (the
+    // round scope is already closed) and is silenced by Next/close.
+    function listenButton(label, notes, holder) {
+      const b = el('button', 'ch-btn', label);
+      b.onclick = () => {
+        if (!scope.active || !awaitingNext) return;
+        withPlaybackReady(scope, b, () => {
+          if (!scope.active || !awaitingNext) return;
+          engine.stopAll?.();
+          notes.forEach((m, i) => engine.playNote(m, { instrument, when: i * 1.3, dur: 1.1, gain: 0.55 }));
+          b.textContent = label;
+          b.disabled = false;
+        }, () => { b.textContent = label; b.disabled = false; toast('Audio is not available right now.'); });
+      };
+      holder.appendChild(b);
+      return b;
+    }
 
     function showVerdict(res, pickedPc, pickedOct, resp) {
       const isLast = roundIdx + 1 >= rounds;
       const v = verdictInfo(res, { pc: pickedPc, octave: pickedOct }, {
-        attempt, maxAttempts, guided: mode === 'guided', assisted,
+        attempt, maxAttempts: maxAttempts(), guided: noteIdMode === 'guided', assisted,
       });
       const panel = el('div', `verdict ${v.cls}`);
+      panel.setAttribute?.('role', 'status');
+      panel.setAttribute?.('aria-live', 'polite');
       panel.innerHTML = `<div class="verdict-icon">${v.icon}</div>
         <div class="verdict-title">${v.title}</div>
-        <div class="verdict-detail">${v.detail} <span style="opacity:.75">(${(resp / 1000).toFixed(1)}s)</span></div>
-        ${res.correct && assisted ? '<div class="verdict-badge">🧭 assisted — counts as half</div>' : ''}`;
-      const next = el('button', 'ch-btn primary', isLast ? 'See results 🎉' : 'Next round ▶');
+        <div class="verdict-detail">${v.detail} <span class="verdict-time">(${(resp / 1000).toFixed(1)}s)</span></div>
+        ${v.relation && !res.correct ? `<div class="verdict-detail">${v.relation}</div>` : ''}
+        ${res.correct && assisted ? '<div class="verdict-badge">🧭 with hints — recorded separately</div>' : ''}`;
+      const listen = el('div', 'verdict-listen');
+      const pickedMidi = midiFor(pickedPc, pickedOct);
+      listenButton(`🔊 Hear ${res.targetName}`, [midi], listen);
+      if (!res.correct) {
+        listenButton(`🔊 Hear your pick (${BOTH_NAMES[pickedPc]}${pickedOct})`, [pickedMidi], listen);
+        listenButton('🔊 Yours, then the answer', [pickedMidi, midi], listen);
+      }
+      panel.appendChild(listen);
+      const next = el('button', 'ch-btn primary verdict-next', isLast ? 'See results 🎉' : 'Next round ▶');
       next.onclick = () => advanceNow();
       panel.appendChild(next);
       body.appendChild(panel);
       fb.textContent = '';
-      // Reveal the correct answer visually on the grid.
-      grid.querySelectorAll('.note-btn').forEach((x, i) => {
+      fb.className = 'ch-feedback';
+      // Reveal the correct answer on the grid; leave the wrong pick marked.
+      pcButtons.forEach((x, i) => {
         x.disabled = true;
+        x.classList.remove('dimmed');
         if (i === res.actualPc) x.classList.add('correct');
       });
-      octRow.querySelectorAll('button').forEach((x, i) => {
+      octButtons.forEach((x, i) => {
         x.disabled = true;
         if (lo + i === res.actualOctave) x.classList.add('correct');
       });
+      octRow.classList.remove('hidden');
       playBtn.disabled = true;
-      const dotsEl = body.querySelector('.ch-rounds');
-      if (dotsEl?.children[roundIdx]) dotsEl.children[roundIdx].classList.add(res.correct ? 'ok' : 'no');
+      playBtn.textContent = '♪ Round finished';
+      next.focus?.();
+      panel.scrollIntoView?.({ block: 'nearest', behavior: 'smooth' });
     }
 
     function submit(octavePicked) {
-      if (!lifetime.active || answered || !canAnswer()) return;
+      if (!lifetime.active || answered || ruledOutOcts.has(octavePicked) || !canAnswer()) return;
       if (chosenPc == null) {
         fb.textContent = '👆 Pick a note name first, then an octave.';
         fb.className = 'ch-feedback';
         return;
       }
       attempt++;
+      noteIdModeLocked = true;
+      renderModeRow();
       const resp = performance.now() - playedAt;
       const pickedPc = chosenPc;
       const res = evaluateAnswer(midi, pickedPc, octavePicked);
-      // Immediate visible response on both picked buttons.
-      const pcBtn = grid.querySelectorAll('.note-btn')[pickedPc];
-      pcBtn?.classList.add(res.pcOk ? 'correct' : 'wrong');
-      const ob = octRow.querySelectorAll('button')[octavePicked - lo];
-      ob?.classList.add(res.octOk ? 'correct' : 'wrong');
+      // Immediate visible response on the picked buttons.
+      pcButtons.forEach((x) => x.classList.remove('picked', 'correct', 'wrong'));
+      octButtons.forEach((x) => x.classList.remove('correct'));
+      pcButtons[pickedPc]?.classList.add(res.pcOk ? 'correct' : 'wrong');
+      octButtons[octavePicked - lo]?.classList.add(res.octOk ? 'correct' : 'wrong');
 
-      if (res.correct || attempt >= maxAttempts) {
+      if (res.correct || attempt >= maxAttempts()) {
         answered = true;
         if (res.correct && attempt > 1) assisted = true;
         showVerdict(res, pickedPc, octavePicked, resp);
-        finishRound(res.correct, resp, { assisted: res.correct && assisted, advanceMs: res.correct ? 4200 : 5200 });
+        finishRound(res.correct, resp, { assisted: res.correct && assisted, manualAdvance: true });
         return;
       }
-      // Guided hint: narrow the remaining pitch-class choices (always
-      // including the correct one) and keep the round open for another try.
+      // Guided miss: rule out what was wrong and narrow the pitch classes.
       assisted = true;
-      const keep = new Set(narrowChoices(res.actualPc, hintSizeAfterMisses(attempt)));
-      grid.querySelectorAll('.note-btn').forEach((x, i) => {
-        if (!keep.has(i)) { x.classList.add('dimmed'); x.disabled = true; }
-        x.classList.remove('picked');
+      if (!res.pcOk) ruledOutPcs.add(pickedPc);
+      if (!res.octOk) ruledOutOcts.add(octavePicked);
+      const keep = new Set(narrowChoices(res.actualPc, hintSizeAfterMisses(attempt), Math.random, [...ruledOutPcs]));
+      pcButtons.forEach((x, i) => {
+        if (!keep.has(i)) hiddenPcs.add(i);
+        x.classList.toggle('dimmed', !pcLive(i));
       });
-      octRow.querySelectorAll('button').forEach((x, i) => {
-        if (lo + i !== octavePicked && !x.classList.contains('wrong')) x.disabled = false;
-      });
-      chosenPc = null;
-      octRow.classList.add('hidden');
+      octButtons.forEach((x, i) => { x.classList.toggle('wrong', ruledOutOcts.has(lo + i)); });
+      enableAnswers(true);
+      if (res.pcOk) selectPc(pickedPc); // keep the right note name; only the octave needs fixing
+      else { chosenPc = null; octRow.classList.add('hidden'); }
       const v = verdictInfo(res, { pc: pickedPc, octave: octavePicked }, {
-        attempt, maxAttempts, guided: true, assisted: true,
+        attempt, maxAttempts: maxAttempts(), guided: true, assisted: true,
       });
-      fb.textContent = `${v.icon} ${v.title} ${v.detail} (attempt ${attempt}/${maxAttempts})`;
-      fb.className = 'ch-feedback';
+      fb.textContent = `${v.icon} ${v.title} ${v.detail}`;
+      fb.className = 'ch-feedback hint';
     }
 
     for (let o = lo; o <= hi; o++) {
       const b = el('button', 'octave-btn', `Octave ${o}`);
       b.onclick = () => submit(o);
+      octButtons.push(b);
       octRow.appendChild(b);
     }
 
-    body.append(modeRow, playBtn, grid, octRow);
+    body.append(modeRow, modeNote, playBtn, grid, octRow);
     play(true); // Auto-play only when output is already running; otherwise require a tap.
   }
+
   // ================= RHYTHM =================
   function runRhythm(instr, fb) {
     const lifetime = roundScope;

@@ -1,11 +1,11 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  evaluateAnswer, narrowChoices, hintSizeAfterMisses, roundScore, verdictInfo,
+  evaluateAnswer, narrowChoices, hintSizeAfterMisses, roundScore, verdictInfo, relationText,
   maxAttemptsFor, normalizeMode, GUIDED_ATTEMPTS,
 } from '../src/game/noteId.js';
 import { defaultState, migrate } from '../src/core/storage.js';
-import { recordRound, weightedAccuracy } from '../src/game/stats.js';
+import { recordRound, unaidedAccuracy, difficultyLevel } from '../src/game/stats.js';
 import { makeRng } from '../src/core/rng.js';
 
 test('evaluateAnswer: correct, wrong pc, wrong octave, both wrong', () => {
@@ -91,7 +91,7 @@ test('verdictInfo reveals the target after final attempt and compares picks', ()
   const ok = verdictInfo(evaluateAnswer(70, 10, 4), { pc: 10, octave: 4 }, { attempt: 1, maxAttempts: 3 });
   assert.match(ok.title, /Exactly right/);
   const assistedOk = verdictInfo(evaluateAnswer(70, 10, 4), { pc: 10, octave: 4 }, { attempt: 2, maxAttempts: 3, assisted: true });
-  assert.match(assistedOk.detail, /assisted/);
+  assert.match(assistedOk.detail, /with hints/);
   const octaveMiss = verdictInfo(evaluateAnswer(70, 10, 5), { pc: 10, octave: 5 }, { attempt: 1, maxAttempts: 3, guided: true });
   assert.match(octaveMiss.title, /wrong octave/);
   assert.equal(octaveMiss.reveal, false);
@@ -101,7 +101,7 @@ test('verdictInfo reveals the target after final attempt and compares picks', ()
   assert.match(unaidedMiss.detail, /A♯\/B♭4/);
 });
 
-test('recordRound tracks assisted successes and weightedAccuracy discounts them', () => {
+test('recordRound tracks assisted successes separately from unaided accuracy', () => {
   const s = defaultState();
   recordRound(s, 'noteId', { correct: true, responseMs: 1000 });
   recordRound(s, 'noteId', { correct: true, responseMs: 1000, assisted: true });
@@ -110,11 +110,50 @@ test('recordRound tracks assisted successes and weightedAccuracy discounts them'
   assert.equal(st.rounds, 3);
   assert.equal(st.correct, 2);
   assert.equal(st.assisted, 1);
-  assert.ok(Math.abs(weightedAccuracy(st) - (2 - 0.5) / 3) < 1e-9);
+  assert.ok(Math.abs(unaidedAccuracy(st) - 1 / 3) < 1e-9);
 });
 
 test('noteIdMode setting defaults to guided and migrates to a valid value', () => {
   assert.equal(defaultState().settings.noteIdMode, 'guided');
   assert.equal(migrate({ settings: { noteIdMode: 'unaided' } }).settings.noteIdMode, 'unaided');
   assert.equal(migrate({ settings: { noteIdMode: 'hacked' } }).settings.noteIdMode, 'guided');
+});
+
+test('assisted successes do not raise difficulty or extend the streak', () => {
+  const s = defaultState();
+  for (let i = 0; i < 10; i++) recordRound(s, 'noteId', { correct: true, responseMs: 1500, assisted: true });
+  assert.equal(s.stats.noteId.correct, 10);
+  assert.equal(s.stats.noteId.streak, 0);
+  assert.equal(s.stats.noteId.bestStreak, 0);
+  assert.equal(difficultyLevel(s, 'noteId'), 1, 'all-hinted play stays at level 1');
+  const u = defaultState();
+  for (let i = 0; i < 10; i++) recordRound(u, 'noteId', { correct: true, responseMs: 1500 });
+  assert.equal(difficultyLevel(u, 'noteId'), 5);
+});
+
+test('migration keeps old progress and adds assisted = 0', () => {
+  const old = { version: 1, stats: { noteId: { attempts: 4, successes: 3, rounds: 20, correct: 15, totalResponseMs: 50000, bestStreak: 6, streak: 2 } },
+    collection: [{ uid: 'a', speciesId: 'staccato', rarity: 'rare' }], resources: { shards: 40, notes: 7 } };
+  const m = migrate(old);
+  assert.deepEqual({ ...m.stats.noteId }, { attempts: 4, successes: 3, rounds: 20, correct: 15, assisted: 0, totalResponseMs: 50000, bestStreak: 6, streak: 2 });
+  assert.equal(m.collection.length, 1);
+  assert.equal(m.resources.shards, 40);
+  assert.equal(m.settings.noteIdMode, 'guided');
+});
+
+test('narrowChoices excludes ruled-out pitch classes and keeps the answer', () => {
+  for (let seed = 0; seed < 50; seed++) {
+    const rng = () => ((seed * 9301 + 49297) % 233280) / 233280;
+    const out = narrowChoices(3, 2, rng, [5, 7]);
+    assert.equal(out.length, 2);
+    assert.ok(out.includes(3));
+    assert.ok(!out.includes(5) && !out.includes(7));
+  }
+});
+
+test('relationText describes octave and interval differences', () => {
+  assert.match(relationText(60, 72), /one octave higher/);
+  assert.match(relationText(60, 57), /3 semitones lower .*minor 3rd/);
+  assert.match(relationText(60, 79), /19 semitones higher .*an octave \+ a perfect 5th/);
+  assert.match(relationText(60, 60), /Same note/);
 });

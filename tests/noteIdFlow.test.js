@@ -64,7 +64,7 @@ test('wrong answer in guided mode narrows 12 -> 4 (containing the answer) and ke
   assert.ok(enabled.some((p) => p.i === 0), 'correct answer (C) stays available');
   assert.equal(pcs.filter((p) => p.dimmed).length, 8);
   assert.ok(grid(body).children[5].classList.contains('wrong'), 'picked wrong answer visibly marked');
-  assert.match(body.querySelector('.ch-feedback').textContent, /attempt 1\/3/);
+  assert.match(body.querySelector('.ch-feedback').textContent, /Try 2 of 3/);
   assert.ok(!body.querySelector('.verdict'), 'no verdict yet — round still open');
 });
 
@@ -77,7 +77,7 @@ test('second miss narrows to 2; third miss reveals the target and finishes the r
   let enabled = enabledPcs(body).filter((p) => !p.disabled);
   assert.equal(enabled.length, 2);
   assert.ok(enabled.some((p) => p.i === 0));
-  assert.match(body.querySelector('.ch-feedback').textContent, /attempt 2\/3/);
+  assert.match(body.querySelector('.ch-feedback').textContent, /Try 3 of 3/);
   const lastWrong = enabledPcs(body).find((p) => !p.disabled && p.i !== 0);
   grid(body).children[lastWrong.i].click();
   octRow(body).children[0].click(); // miss 3 -> reveal
@@ -85,7 +85,7 @@ test('second miss narrows to 2; third miss reveals the target and finishes the r
   assert.equal(state.stats.noteId.correct, 0);
   const verdict = body.querySelector('.verdict');
   assert.ok(verdict);
-  assert.match(verdict.innerHTML, /answer was/);
+  assert.match(verdict.innerHTML, /Not this time/);
   assert.match(verdict.innerHTML, /C4/); // target revealed
   assert.match(verdict.innerHTML, /You picked/); // comparison with selected
   assert.ok(grid(body).children[0].classList.contains('correct'), 'correct note revealed on grid');
@@ -100,13 +100,13 @@ test('assisted success is recorded as assisted and labelled in the verdict', (t)
   assert.equal(state.stats.noteId.correct, 1);
   assert.equal(state.stats.noteId.assisted, 1, 'assisted success tracked separately');
   const verdict = body.querySelector('.verdict');
-  assert.match(verdict.innerHTML, /assisted/);
-  assert.match(verdict.innerHTML, /attempt 2\/3/);
+  assert.match(verdict.innerHTML, /with hints/);
+  assert.match(verdict.innerHTML, /try 2 of 3/i);
 });
 
 test('unaided mode: one attempt only, full grid, no narrowing ever, verdict reveals answer', (t) => {
   const { body, state } = setup(t, { rounds: 2 });
-  body.querySelector('.mode-row').children[1].click(); // "Test myself (no hints)"
+  body.querySelector('.mode-row').children[1].click(); // "Test myself"
   assert.equal(state.settings.noteIdMode, 'unaided');
   grid(body).children[5].click(); octRow(body).children[0].click(); // wrong, single attempt
   assert.equal(state.stats.noteId.rounds, 1, 'unaided round ends after one attempt');
@@ -148,6 +148,109 @@ test('replay button never uses the word "choice" (regression for misread countdo
   assert.doesNotMatch(play.textContent, /choice/i);
   assert.match(play.textContent, /replay/i);
   play.click(); play.click();
-  assert.match(play.textContent, /Replays used/);
+  assert.match(play.textContent, /No replays left/);
   assert.ok(play.disabled);
+});
+
+// ---- Claude review regressions (PITCHLINGS CLAUDEv1) ----
+const fb = (body) => body.querySelector('.ch-feedback').textContent;
+const listenBtns = (body) => body.querySelector('.verdict-listen')?.children ?? [];
+
+test('finished note-ID round waits for Next: no timed auto-advance, scored exactly once', (t) => {
+  const { body, state, clock } = setup(t, { rounds: 2 });
+  grid(body).children[0].click(); octRow(body).children[0].click();
+  octRow(body).children[0].click(); // double tap after the verdict
+  clock.tick(120000);
+  assert.equal(state.stats.noteId.rounds, 1, 'one round recorded despite double tap');
+  assert.ok(body.querySelector('.verdict'), 'verdict still visible — no hidden advance');
+  assert.match(body.querySelector('.ch-instructions').innerHTML, /Round 1\/2/);
+  verdictNext(body).click();
+  verdictNext(body)?.click(); // stale/second click cannot skip a round
+  assert.match(body.querySelector('.ch-instructions').innerHTML, /Round 2\/2/);
+  assert.equal(state.stats.noteId.rounds, 1);
+});
+
+test('guided hints never re-offer a pitch class already answered wrongly', (t) => {
+  const { body } = setup(t, { rounds: 2 });
+  grid(body).children[5].click(); octRow(body).children[0].click(); // F wrong
+  let live = enabledPcs(body).filter((p) => !p.disabled).map((p) => p.i);
+  assert.equal(live.length, 4);
+  assert.ok(!live.includes(5), 'F already ruled out');
+  const second = live.find((i) => i !== 0);
+  grid(body).children[second].click(); octRow(body).children[0].click();
+  live = enabledPcs(body).filter((p) => !p.disabled).map((p) => p.i);
+  assert.equal(live.length, 2, 'two live choices');
+  assert.ok(live.includes(0) && !live.includes(5) && !live.includes(second));
+});
+
+test('right octave + wrong name keeps the right octave available; right name + wrong octave keeps the name', (t) => {
+  const { body, state } = setup(t, { rounds: 1 });
+  grid(body).children[5].click(); octRow(body).children[0].click(); // F4: octave right
+  assert.equal(octRow(body).children[0].disabled, false, 'correct octave still selectable');
+  assert.ok(octRow(body).children[0].classList.contains('correct'), 'octave marked right');
+  grid(body).children[0].click(); octRow(body).children[1].click(); // C5: name right, octave wrong
+  assert.match(fb(body), /Right note name, wrong octave/);
+  assert.ok(grid(body).children[0].classList.contains('picked'), 'right name stays selected');
+  assert.equal(octRow(body).children[1].disabled, true, 'wrong octave ruled out');
+  octRow(body).children[0].click(); // C4 on try 3, no need to re-pick the name
+  assert.equal(state.stats.noteId.correct, 1);
+  assert.equal(state.stats.noteId.assisted, 1);
+});
+
+test('mode is fixed for the whole challenge after the first answer', (t) => {
+  const { body, state } = setup(t, { rounds: 2 });
+  body.querySelector('.mode-row').children[1].click(); // Test myself
+  grid(body).children[0].click(); octRow(body).children[0].click();
+  verdictNext(body).click();
+  const [guided] = body.querySelector('.mode-row').children;
+  assert.ok(guided.disabled, 'mode buttons locked in round 2');
+  guided.click();
+  assert.equal(state.settings.noteIdMode, 'unaided');
+  grid(body).children[5].click(); octRow(body).children[0].click();
+  assert.equal(state.stats.noteId.rounds, 2, 'still one try per round');
+  assert.equal(state.stats.noteId.assisted, 0);
+});
+
+test('verdict offers listening comparison; stale buttons are silent after Next', (t) => {
+  const { body, calls } = setup(t, { rounds: 2 });
+  body.querySelector('.mode-row').children[1].click(); // Test myself: one try
+  grid(body).children[7].click(); octRow(body).children[1].click(); // G5 vs C4
+  const verdict = body.querySelector('.verdict');
+  assert.match(verdict.innerHTML, /19 semitones higher than the answer/);
+  const [hearAnswer, hearPick, both] = listenBtns(body);
+  calls.notes.length = 0;
+  hearAnswer.click();
+  assert.deepEqual(calls.notes, [60]);
+  hearPick.click();
+  assert.deepEqual(calls.notes, [60, 79]);
+  both.click();
+  assert.deepEqual(calls.notes, [60, 79, 79, 60], 'your pick, then the answer');
+  verdictNext(body).click();
+  calls.notes.length = 0;
+  hearAnswer.click();
+  assert.equal(calls.notes.length, 0, 'old round button does nothing');
+});
+
+test('closing during the verdict prevents any further advance or reward', (t) => {
+  const { body, state, clock, doc } = setup(t, { rounds: 1 });
+  grid(body).children[0].click(); octRow(body).children[0].click();
+  const next = verdictNext(body);
+  doc.getElementById('ch-close').onclick();
+  next.click();
+  clock.tick(60000);
+  assert.equal(state.collection.length, 0, 'no hidden reward after closing');
+  assert.equal(state.stats.noteId.attempts, 0, 'no challenge result recorded');
+});
+
+test('round dots show right, hinted and missed rounds distinctly', (t) => {
+  const { body } = setup(t, { rounds: 3 });
+  grid(body).children[0].click(); octRow(body).children[0].click(); // right
+  verdictNext(body).click();
+  grid(body).children[5].click(); octRow(body).children[0].click();
+  grid(body).children[0].click(); octRow(body).children[0].click(); // hinted
+  verdictNext(body).click();
+  const dots = body.querySelector('.ch-rounds').children;
+  assert.ok(dots[0].classList.contains('ok'));
+  assert.ok(dots[1].classList.contains('assist'));
+  assert.ok(dots[2].classList.contains('now'));
 });

@@ -10,11 +10,16 @@ export function getStats(state, type) {
 export function recordRound(state, type, { correct, responseMs = null, assisted = false }) {
   const s = getStats(state, type);
   s.rounds += 1;
-  if (correct) {
+  if (correct && assisted) {
+    // A hinted (guided-practice) success is recorded separately. It is not an
+    // unaided success, so it neither extends the streak nor raises difficulty.
+    s.correct += 1;
+    s.assisted = (s.assisted ?? 0) + 1;
+    s.streak = 0;
+  } else if (correct) {
     s.correct += 1;
     s.streak += 1;
     s.bestStreak = Math.max(s.bestStreak, s.streak);
-    if (assisted) s.assisted = (s.assisted ?? 0) + 1;
   } else s.streak = 0;
   if (responseMs != null) s.totalResponseMs += responseMs;
   return s;
@@ -27,9 +32,10 @@ export function recordAttempt(state, type, success) {
   return s;
 }
 
+// `correct` includes assisted successes; `assisted` is the hinted subset.
 export const accuracy = (s) => (s.rounds > 0 ? s.correct / s.rounds : 0);
-// Accuracy counting assisted (hinted) successes at half weight — used for rewards.
-export const weightedAccuracy = (s) => (s.rounds > 0 ? Math.max(0, (s.correct - (s.assisted ?? 0) * 0.5)) / s.rounds : 0);
+export const unaidedCorrect = (s) => Math.max(0, s.correct - (s.assisted ?? 0));
+export const unaidedAccuracy = (s) => (s.rounds > 0 ? unaidedCorrect(s) / s.rounds : 0);
 export const avgResponseMs = (s) => (s.rounds > 0 && s.totalResponseMs > 0
   ? s.totalResponseMs / Math.max(1, s.correct + (s.rounds - s.correct)) : null);
 
@@ -39,7 +45,9 @@ export function difficultyLevel(state, type) {
   const s = getStats(state, type);
   const recent = Math.min(s.rounds, 10);
   if (recent < 3) return s.rounds === 0 ? 1 : 2;
-  const acc = accuracy(s);
+  // Difficulty follows unaided performance only: hints must not push a
+  // learner into harder octave ranges or single-play rounds.
+  const acc = unaidedAccuracy(s);
   const avg = avgResponseMs(s) ?? 6000;
   let level = 1;
   if (acc >= 0.6) level = 2;
