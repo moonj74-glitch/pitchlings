@@ -38,7 +38,7 @@ binds to loopback by default; it is not automatically exposed to other devices.
 ## Test
 
 ```bash
-npm test             # node --test: music, DSP, lifecycle, UI and scene regressions
+npm test             # node --test: 147 tests — music, DSP, lifecycle, UI, scene, navigation, notation
 ```
 
 Unit tests cover: note↔frequency↔name math (all 12 chromatic pitch classes, sharp/flat
@@ -48,6 +48,14 @@ persistence save/load/migration, rarity/reward rolls, adaptive difficulty, and c
 data integrity. The repair pass also tests actual worklet code with synthetic render
 quanta, mocked capture/UI lifecycles, input reset, building movement and terrain raycasts.
 **These are not a full browser playthrough or a real iPhone microphone test** — see HANDOFF.md.
+
+## Controls (mobile-friendly)
+
+- Move: **WASD / arrow keys**, the on-screen **joystick**, or **tap the ground** to walk there automatically.
+- The **➤ compass** at the top points to the nearest shrine (with distance). Glowing trails lead from the fountain to every shrine.
+- Camera: **drag** to orbit; it settles behind you automatically; tap 🎥 to reset.
+- Note challenges have two modes: **🧭 Guided practice** (3 tries, choices narrow 12→4→2, assisted wins count half) and **🎯 Test myself** (one try, no hints — the unaided assessment).
+- Rhythm challenges show a synchronized **single-line notation staff** (noteheads/rests, 4/4) that highlights during playback; the round measures timing only, not pitch.
 
 ## Project layout
 

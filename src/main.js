@@ -5,7 +5,7 @@ import { loadState, saveState } from './core/storage.js';
 import { catchableCreatures, creatureById } from './game/data/creatures.js';
 import { CHORDS, midiToName } from './core/notes.js';
 import { buildWorld } from './world/world.js';
-import { Player } from './world/player.js';
+import { Player, compassAngleDeg } from './world/player.js';
 import { Input } from './world/input.js';
 import { BuildingSystem } from './game/building.js';
 import { startChallenge } from './game/challenges.js';
@@ -156,6 +156,32 @@ renderer.domElement.addEventListener('pointermove', (e) => {
 renderer.domElement.addEventListener('pointerdown', (e) => {
   if (buildMode && !frozen) building.onPointerDown(e.clientX, e.clientY, renderer.domElement);
 });
+
+// ---------- tap-to-travel: a short tap on the ground walks the avatar there ----------
+const raycaster = new THREE.Raycaster();
+let tapStart = null;
+renderer.domElement.addEventListener('pointerdown', (e) => {
+  tapStart = (buildMode || frozen) ? null : { x: e.clientX, y: e.clientY, t: performance.now(), id: e.pointerId };
+});
+renderer.domElement.addEventListener('pointerup', (e) => {
+  if (!tapStart || e.pointerId !== tapStart.id) return;
+  const start = tapStart;
+  tapStart = null;
+  if (buildMode || frozen) return;
+  if (Math.hypot(e.clientX - start.x, e.clientY - start.y) > 14 || performance.now() - start.t > 600) return; // was a camera drag
+  const rect = renderer.domElement.getBoundingClientRect();
+  const ndc = new THREE.Vector2(
+    ((e.clientX - rect.left) / rect.width) * 2 - 1,
+    -((e.clientY - rect.top) / rect.height) * 2 + 1
+  );
+  raycaster.setFromCamera(ndc, player.camera);
+  const hits = raycaster.intersectObject(world.terrain);
+  if (hits.length > 0 && Math.hypot(hits[0].point.x, hits[0].point.z) < world.islandRadius - 1) {
+    player.setTravelTarget(hits[0].point.x, hits[0].point.z);
+    ui.toast('🚶 Walking there… (joystick / keys take over anytime)');
+    try { navigator.vibrate?.(8); } catch { /* vibration is optional */ }
+  }
+});
 $('#build-exit').onclick = () => { if (buildMode) toggleBuild(); };
 $('#build-move').onclick = () => building.moveSelected();
 $('#build-remove').onclick = () => building.removeSelected();
@@ -173,6 +199,20 @@ function checkShrines() {
     if (d < s.radius && d < best) { best = d; nearShrine = s; }
   }
   ui.setInteract(!!nearShrine, nearShrine ? `${nearShrine.def.emoji}` : '✨');
+  updateCompass();
+}
+
+// HUD compass: points to the nearest shrine while exploring.
+function updateCompass() {
+  if (frozen || buildMode || nearShrine) { ui.setCompass(0, '', false); return; }
+  let best = null, bestD = Infinity;
+  for (const s of world.shrines) {
+    const d = Math.hypot(player.pos.x - s.x, player.pos.z - s.z);
+    if (d < bestD) { bestD = d; best = s; }
+  }
+  if (!best) { ui.setCompass(0, '', false); return; }
+  const deg = compassAngleDeg(player.pos.x, player.pos.z, best.x, best.z, player.camYaw);
+  ui.setCompass(deg, `${best.def.emoji} ${Math.max(1, Math.round(bestD))}m`, true);
 }
 $('#btn-interact').onclick = () => {
   if (nearShrine && !frozen) cancelChallenge = startChallenge(nearShrine.def, challengeCtx);
@@ -194,6 +234,7 @@ const challengeCtx = {
 // ---------- objective hints ----------
 const HINTS = [
   '✨ Find a glowing shrine and tap the button to meet a creature!',
+  '👆 Tip: tap the ground to walk there automatically — the arrow at the top points to the nearest shrine.',
   '👂 Note challenges: no reference note — trust your ears!',
   '🎙️ Singing challenges need the mic — enable it from the 🎙️ button.',
   '🥁 Rhythm challenges: listen, then tap it back.',
@@ -231,8 +272,9 @@ $('#btn-start').onclick = async () => {
     save();
     ui.modal('🎵 Welcome to Pitchlings! 🎵',
       `<p>Explore the island, find the <b>glowing shrines</b> ✨, and meet musical creatures.</p>
-       <p>• Move: <b>WASD / arrow keys</b> or the <b>joystick</b> (bottom-left) 📱<br/>
-       • Camera: <b>drag</b> the screen, or tap 🎥 to reset<br/>
+       <p>• Move: <b>WASD / arrow keys</b>, the <b>joystick</b> (bottom-left) 📱, or <b>tap the ground</b> to walk there automatically 👆<br/>
+       • Camera: <b>drag</b> the screen, or tap 🎥 to reset — it also settles behind you on its own<br/>
+       • The ➤ arrow at the top points to the nearest shrine<br/>
        • Near a shrine, tap the big <b>✨ button</b> to start its musical challenge</p>
        <p>🎙️ Singing challenges use your microphone (processed only on this device — never recorded or sent anywhere).
        If you skip the mic, the 🎹 piano playground is always there.</p>
@@ -278,6 +320,10 @@ function loop() {
   player.update(dt, input, renderer);
   world.update(elapsed, dt);
   checkShrines();
+  if (player.travelBlocked) {
+    player.travelBlocked = false;
+    ui.toast("Can't reach exactly there — try a spot a little closer", 'bad');
+  }
   if (started && !document.hidden) saveAccum += dt;
   if (saveAccum > 10) {
     saveAccum = 0;

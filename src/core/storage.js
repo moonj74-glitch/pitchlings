@@ -15,6 +15,8 @@ export function defaultState() {
       // Conservative defaults for a young singer: C4..A5. Never ask outside this.
       vocalRange: { low: 60, high: 81 },
       inputLatencyMs: 0, // optional manual tap-latency compensation (ms)
+      // 'guided' = practice with narrowing hints; 'unaided' = assessment, no hints ever.
+      noteIdMode: 'guided',
     },
     resources: { shards: 0, notes: 0 },
     collection: [], // [{ uid, speciesId, rarity, caughtAt, source, performance }]
@@ -34,7 +36,7 @@ export function defaultState() {
 }
 
 export function freshChallengeStats() {
-  return { attempts: 0, successes: 0, rounds: 0, correct: 0, totalResponseMs: 0, bestStreak: 0, streak: 0 };
+  return { attempts: 0, successes: 0, rounds: 0, correct: 0, assisted: 0, totalResponseMs: 0, bestStreak: 0, streak: 0 };
 }
 
 export function loadState(backend) {
@@ -82,6 +84,7 @@ export function migrate(parsed) {
     ? { ...settings.vocalRange } : { ...base.settings.vocalRange };
   merged.settings.micCalibrated = settings.micCalibrated === true && validRange(settings.vocalRange);
   merged.settings.inputLatencyMs = Number.isFinite(settings.inputLatencyMs) ? settings.inputLatencyMs : 0;
+  merged.settings.noteIdMode = settings.noteIdMode === 'unaided' ? 'unaided' : 'guided';
   const resources = isRecord(parsed.resources) ? parsed.resources : {};
   merged.resources = { ...base.resources, ...resources };
   for (const key of Object.keys(base.resources)) merged.resources[key] = nonNegative(resources[key]);

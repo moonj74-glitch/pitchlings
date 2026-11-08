@@ -7,6 +7,19 @@ const SPEED = 7.5;          // m/s
 const CAM_DIST = 9.5;
 const CAM_HEIGHT = 5.2;
 
+// Screen rotation (deg, CSS convention: 0 = arrow points right) for a HUD
+// compass arrow that should point from the player toward a target, given the
+// camera yaw. Pure and unit-tested.
+export function compassAngleDeg(px, pz, tx, tz, camYaw) {
+  const worldAngle = Math.atan2(tx - px, tz - pz);
+  const forwardAngle = Math.atan2(-Math.sin(camYaw), -Math.cos(camYaw));
+  let rel = (worldAngle - forwardAngle) * 180 / Math.PI;
+  let deg = -rel - 90;
+  while (deg > 180) deg -= 360;
+  while (deg < -180) deg += 360;
+  return deg;
+}
+
 export class Player {
   constructor(scene, world) {
     this.world = world;
@@ -45,30 +58,98 @@ export class Player {
     g.rotation.y = this.heading;
     scene.add(g);
 
+    // Tap-to-travel marker.
+    this.marker = new THREE.Mesh(
+      new THREE.RingGeometry(0.55, 0.8, 24).rotateX(-Math.PI / 2),
+      new THREE.MeshBasicMaterial({ color: 0xffd166, transparent: true, opacity: 0.9, depthWrite: false })
+    );
+    this.marker.visible = false;
+    scene.add(this.marker);
+    this.travelTarget = null;
+    this.travelBlocked = false;
+    this._stuckTime = 0;
+    this._lastTravelDist = null;
+    this._camIdle = 0;
+
     this.camera = new THREE.PerspectiveCamera(62, 1, 0.1, 900);
     this.updateCamera(1);
   }
 
-  update(dt, input, renderer) {
-    const mv = this.world.frozen ? { x: 0, y: 0, moving: false } : input.moveVector();
-    this.moving = mv.moving;
+  // Tap-to-travel: walk straight to a ground point. Manual input cancels it.
+  setTravelTarget(x, z) {
+    const islandRadius = this.world.islandRadius ?? 46;
+    const obstacles = this.world.obstacles ?? [];
+    const r = Math.hypot(x, z);
+    const maxR = islandRadius - 1.5;
+    if (r > maxR) { x *= maxR / r; z *= maxR / r; }
+    for (const o of obstacles) {
+      const dx = x - o.x, dz = z - o.z;
+      const d = Math.hypot(dx, dz);
+      const minD = o.r + 0.9;
+      if (d < minD) {
+        if (d > 1e-4) { x = o.x + (dx / d) * minD; z = o.z + (dz / d) * minD; }
+        else { x = o.x; z = o.z + minD; } // tapped the obstacle's center: pick an edge point
+      }
+    }
+    this.travelTarget = { x, z };
+    this.travelBlocked = false;
+    this._stuckTime = 0;
+    this._lastTravelDist = null;
+    this.marker.visible = true;
+    this.marker.position.set(x, this.world.groundHeight(x, z) + 0.06, z);
+  }
 
+  clearTravel() {
+    this.travelTarget = null;
+    this.travelBlocked = false;
+    this._stuckTime = 0;
+    this._lastTravelDist = null;
+    this.marker.visible = false;
+  }
+
+  update(dt, input, renderer) {
+    const obstacles = this.world.obstacles ?? [];
+    const islandRadius = this.world.islandRadius ?? 46;
+    const mv = this.world.frozen ? { x: 0, y: 0, moving: false } : input.moveVector();
+    if (mv.moving && this.travelTarget) this.clearTravel(); // manual control takes over
+
+    let wx = 0, wz = 0, wantMove = mv.moving;
     if (mv.moving) {
       // Rotate movement into world space using camera yaw.
       const sin = Math.sin(this.camYaw), cos = Math.cos(this.camYaw);
       // Camera sits at player + (sin, cos)*D, so forward (away from camera) is -(sin, cos).
-      const wx = (mv.x * cos - mv.y * sin) * SPEED;
-      const wz = (-mv.x * sin - mv.y * cos) * SPEED;
+      wx = (mv.x * cos - mv.y * sin) * SPEED;
+      wz = (-mv.x * sin - mv.y * cos) * SPEED;
+    } else if (this.travelTarget) {
+      // Tap-to-travel: walk straight toward the tapped point.
+      const dx = this.travelTarget.x - this.pos.x;
+      const dz = this.travelTarget.z - this.pos.z;
+      const d = Math.hypot(dx, dz);
+      if (d < 0.9) {
+        this.clearTravel();
+      } else {
+        wx = (dx / d) * SPEED;
+        wz = (dz / d) * SPEED;
+        wantMove = true;
+        if (this._lastTravelDist != null && d > this._lastTravelDist - 0.05) this._stuckTime += dt;
+        else this._stuckTime = 0;
+        this._lastTravelDist = d;
+        if (this._stuckTime > 1.5) { this.clearTravel(); this.travelBlocked = true; } // e.g. blocked by a shrine
+      }
+    }
+    this.moving = wantMove;
+
+    if (wantMove) {
       let nx = this.pos.x + wx * dt;
       let nz = this.pos.z + wz * dt;
 
       // Island bounds.
       const r = Math.hypot(nx, nz);
-      const maxR = this.world.islandRadius - 1.2;
+      const maxR = islandRadius - 1.2;
       if (r > maxR) { nx *= maxR / r; nz *= maxR / r; }
 
       // Obstacle collision (circle vs circle, slide along).
-      for (const o of this.world.obstacles) {
+      for (const o of obstacles) {
         const dx = nx - o.x, dz = nz - o.z;
         const d = Math.hypot(dx, dz);
         const minD = o.r + 0.55;
@@ -87,18 +168,29 @@ export class Player {
       this.heading += dh * Math.min(1, dt * 12);
       this.walkPhase += dt * 11;
 
-      // Camera gently aligns behind movement.
+      // Camera follows more eagerly behind movement so travel feels guided.
       let dy = this.camYaw - (this.heading + Math.PI);
       while (dy > Math.PI) dy -= Math.PI * 2;
       while (dy < -Math.PI) dy += Math.PI * 2;
-      this.camYaw -= dy * Math.min(1, dt * 1.6);
+      this.camYaw -= dy * Math.min(1, dt * 2.2);
     }
 
     // Camera drag orbit.
     const drag = input.consumeCamDrag();
     if (Math.abs(drag.dx) > 0.01 || Math.abs(drag.dy) > 0.01) {
+      this._camIdle = 0;
       this.camYaw -= drag.dx * 0.0075;
       this.camPitch = Math.max(0.12, Math.min(1.15, this.camPitch + drag.dy * 0.005));
+    } else {
+      this._camIdle += dt;
+      // When not dragging, gently settle the camera behind the avatar so the
+      // view never stays stuck sideways after turning.
+      if (this._camIdle > 1.2) {
+        let dy = this.camYaw - (this.heading + Math.PI);
+        while (dy > Math.PI) dy -= Math.PI * 2;
+        while (dy < -Math.PI) dy += Math.PI * 2;
+        this.camYaw -= dy * Math.min(1, dt * 2.5);
+      }
     }
 
     // Avatar pose.
