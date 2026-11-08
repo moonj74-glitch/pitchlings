@@ -125,6 +125,24 @@ a collection book, resource economy, a building system, and localStorage persist
   scenes/areas — current architecture keeps one scene; add a region manager when building
   them. Future creatures/concepts are already listed (`FUTURE_CONCEPTS`).
 
+## Vibe playtest-fix branch (vibe/iphone-playtest-fixes-08d041)
+
+Addressed Jason's iPhone playtest feedback in 4 commits on top of 43e3a7c:
+1. `9d4eed0` pure note-ID logic module + assisted-success stat.
+2. `067c96a` note-ID UX: immediate visible answer feedback, verdict panel with
+   answer reveal + picked-vs-target comparison + explicit Next button, replay
+   button relabelled (no more "N left" ambiguity), guided hints (12→4→2) vs
+   unaided mode, auto-advance timers lengthened with Next override.
+3. `a9dec5c` rhythm notation view: pure notation model + SVG single-line staff
+   (4/4, noteheads/rests/barlines), playback-synced highlighting, tap highlighting.
+4. `7092ec7` navigation: tap-to-travel with marker + stuck detection, glowing
+   shrine trails, light pillars + beacons, HUD compass, wider 5.5m interact
+   radius, camera settles behind avatar when idle.
+
+Tests: 147/147 pass (`npm test`), `vite build` OK. **Still untested: real
+browser render and live iPhone Safari/microphone** — no browser exists in the
+build sandbox; DOM-mock lifecycle tests are the closest proxy.
+
 ## Known defects / rough edges
 
 - Cloud drift animation in `world.js` has clumsy modulo math (cosmetic only).
