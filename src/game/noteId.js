@@ -110,7 +110,7 @@ export function verdictInfo(result, chosen, { attempt = 1, maxAttempts = 1, assi
   const what = partial
     ? (result.pcOk ? 'Right note name, wrong octave.' : 'Right octave, wrong note name.')
     : 'Not that note.';
-  const title = reveal ? `Not this time — ${what}` : `${what} Try ${attempt + 1} of ${maxAttempts}.`;
+  const title = reveal ? `Not this time — ${what[0].toLowerCase()}${what.slice(1)}` : `${what} Try ${attempt + 1} of ${maxAttempts}.`;
   const detail = reveal
     ? `The note was ${result.targetNameBoth}. You picked ${picked}.`
     : `You picked ${picked}. ${result.pcOk ? 'Keep the note name; choose a different octave.' : 'The choices are narrowed — the answer is still among them.'}`;

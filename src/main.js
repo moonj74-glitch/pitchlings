@@ -6,7 +6,7 @@ import { catchableCreatures, creatureById } from './game/data/creatures.js';
 import { CHORDS, midiToName } from './core/notes.js';
 import { buildWorld } from './world/world.js';
 import { Player, compassAngleDeg } from './world/player.js';
-import { planRoute, destinationPoint } from './world/navigation.js';
+import { planRoute, destinationPoint, inPlot } from './world/navigation.js';
 import { Input } from './world/input.js';
 import { BuildingSystem } from './game/building.js';
 import { startChallenge } from './game/challenges.js';
@@ -137,10 +137,12 @@ function toggleBuild() {
   buildMode = !buildMode;
   closeTravelMenu();
   player.clearTravel();
-  if (buildMode && Math.hypot(player.pos.x - world.plot.x, player.pos.z - world.plot.z) > 12) {
+  if (buildMode && !inPlot(player.pos.x, player.pos.z, 1.5)) { // build where you can see the plot
     travelTo(destinationPoint(world.nav, 'plot'), '🏠 Home Plot');
   }
   input.buildMode = buildMode;
+  input.reset?.(); // the joystick is hidden while building: drop any held direction
+  $('#hud').classList.toggle('building', buildMode);
   $('#btn-build').classList.toggle('active', buildMode);
   $('#build-bar').classList.toggle('hidden', !buildMode);
   building.setActive(buildMode);
@@ -247,7 +249,7 @@ $('#build-cancel').onclick = () => { building.selectedPlaced = null; document.ge
 let nearShrine = null;
 let cancelChallenge = null;
 function checkShrines() {
-  if (frozen || buildMode) { nearShrine = null; ui.setInteract(false); return; }
+  if (frozen || buildMode) { nearShrine = null; ui.setInteract(false); updateCompass(); return; }
   nearShrine = null;
   let best = Infinity;
   for (const s of world.shrines) {

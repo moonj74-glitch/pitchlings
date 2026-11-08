@@ -89,13 +89,19 @@ html, body {
 @keyframes pulse { 0%,100% { transform: scale(1); } 50% { transform: scale(1.1); } }
 
 /* build bar */
+/* Build bar: one horizontal strip along the bottom (it used to wrap into a
+   column over the middle of a phone screen, hiding the ground to tap). */
 #build-bar {
-  position: absolute; left: 50%; transform: translateX(-50%);
+  position: absolute; left: 0; right: 0; margin: 0 auto; width: max-content; max-width: 96vw;
   bottom: calc(10px + env(safe-area-inset-bottom));
   display: flex; flex-direction: column; gap: 8px; align-items: center;
-  pointer-events: auto; max-width: 96vw;
+  pointer-events: auto;
 }
-#build-palette { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; }
+#build-palette {
+  display: flex; gap: 8px; flex-wrap: nowrap; justify-content: flex-start; max-width: 96vw;
+  overflow-x: auto; -webkit-overflow-scrolling: touch; padding: 2px 2px 4px; scrollbar-width: thin;
+}
+.build-item { flex: 0 0 auto; }
 .build-item {
   background: var(--panel); border: 2px solid rgba(255,255,255,0.3); border-radius: 14px;
   padding: 8px 10px; cursor: pointer; text-align: center; min-width: 74px; font-size: 13px;
@@ -364,3 +370,6 @@ html, body {
   #objective-banner:not(.hidden) ~ #travel-menu { top: calc(224px + env(safe-area-inset-top)); }
 }
 #compass-arrow { display: inline-block; font-size: 20px; color: var(--accent); transition: transform 0.15s linear; }
+
+/* Building happens at the Home Plot: the joystick gives way to the build strip. */
+#hud.building #joystick-zone { display: none; }

@@ -235,14 +235,19 @@ export class Player {
 
   updateCamera(dt = 0.016) {
     const { camYaw, camPitch } = this;
-    const cx = this.pos.x + Math.sin(camYaw) * CAM_DIST * Math.cos(camPitch);
-    const cz = this.pos.z + Math.cos(camYaw) * CAM_DIST * Math.cos(camPitch);
-    const cy = this.pos.y + CAM_HEIGHT + Math.sin(camPitch) * CAM_DIST;
+    // Portrait phones see a narrow slice of the world: pull back a little and
+    // aim slightly ahead of the avatar so more of the trail ahead is visible.
+    const portrait = (globalThis.innerWidth ?? 1) < (globalThis.innerHeight ?? 0);
+    const dist = CAM_DIST * (portrait ? 1.25 : 1);
+    const ahead = portrait ? 2.5 : 0;
+    const cx = this.pos.x + Math.sin(camYaw) * dist * Math.cos(camPitch);
+    const cz = this.pos.z + Math.cos(camYaw) * dist * Math.cos(camPitch);
+    const cy = this.pos.y + CAM_HEIGHT + Math.sin(camPitch) * dist;
     const target = new THREE.Vector3(cx, Math.max(cy, this.pos.y + 1.2), cz);
     if (!this._camPos) this._camPos = target.clone();
     this._camPos.lerp(target, Math.min(1, dt * 10));
     this.camera.position.copy(this._camPos);
-    this.camera.lookAt(this.pos.x, this.pos.y + 1.6, this.pos.z);
+    this.camera.lookAt(this.pos.x - Math.sin(camYaw) * ahead, this.pos.y + 1.6, this.pos.z - Math.cos(camYaw) * ahead);
     if (this.camera.aspect !== innerWidth / innerHeight) {
       this.camera.aspect = innerWidth / innerHeight;
       this.camera.updateProjectionMatrix();
