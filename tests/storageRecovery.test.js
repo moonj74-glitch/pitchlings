@@ -75,7 +75,7 @@ test('valid calibrated ranges and all original progress fields are preserved', (
   saved.inventory = { 'mushroom-house': 1 };
   saved.placed = [{ id: 'b2', itemId: 'mushroom-house', x: -4.25, z: 6.5, rotY: 2.5 }];
   saved.achievements = ['first-catch'];
-  saved.stats.noteId = { attempts: 2, successes: 1, rounds: 8, correct: 6, totalResponseMs: 14500.5, bestStreak: 3, streak: 0 };
+  saved.stats.noteId = { attempts: 2, successes: 1, rounds: 8, correct: 6, assisted: 0, totalResponseMs: 14500.5, bestStreak: 3, streak: 0 };
   assert.deepEqual(migrate(saved), saved);
 });
 

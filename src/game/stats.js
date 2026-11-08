@@ -7,11 +7,15 @@ export function getStats(state, type) {
   return state.stats[type];
 }
 
-export function recordRound(state, type, { correct, responseMs = null }) {
+export function recordRound(state, type, { correct, responseMs = null, assisted = false }) {
   const s = getStats(state, type);
   s.rounds += 1;
-  if (correct) { s.correct += 1; s.streak += 1; s.bestStreak = Math.max(s.bestStreak, s.streak); }
-  else s.streak = 0;
+  if (correct) {
+    s.correct += 1;
+    s.streak += 1;
+    s.bestStreak = Math.max(s.bestStreak, s.streak);
+    if (assisted) s.assisted = (s.assisted ?? 0) + 1;
+  } else s.streak = 0;
   if (responseMs != null) s.totalResponseMs += responseMs;
   return s;
 }
@@ -24,6 +28,8 @@ export function recordAttempt(state, type, success) {
 }
 
 export const accuracy = (s) => (s.rounds > 0 ? s.correct / s.rounds : 0);
+// Accuracy counting assisted (hinted) successes at half weight — used for rewards.
+export const weightedAccuracy = (s) => (s.rounds > 0 ? Math.max(0, (s.correct - (s.assisted ?? 0) * 0.5)) / s.rounds : 0);
 export const avgResponseMs = (s) => (s.rounds > 0 && s.totalResponseMs > 0
   ? s.totalResponseMs / Math.max(1, s.correct + (s.rounds - s.correct)) : null);
 
