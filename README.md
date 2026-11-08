@@ -38,8 +38,11 @@ binds to loopback by default; it is not automatically exposed to other devices.
 ## Test
 
 ```bash
-npm test             # node --test: 147 tests — music, DSP, lifecycle, UI, scene, navigation, notation
+npm test             # node --test: 178 tests — music, DSP, lifecycle, UI, scene, navigation, notation
 ```
+
+`tests/trails.test.js` builds the real island headlessly and checks that every shrine,
+the Home Plot and the fountain are reachable along obstacle-free routes.
 
 Unit tests cover: note↔frequency↔name math (all 12 chromatic pitch classes, sharp/flat
 naming, cents), YIN pitch detection on synthesized signals (sine/voice-like/noise,
@@ -51,11 +54,22 @@ quanta, mocked capture/UI lifecycles, input reset, building movement and terrain
 
 ## Controls (mobile-friendly)
 
-- Move: **WASD / arrow keys**, the on-screen **joystick**, or **tap the ground** to walk there automatically.
-- The **➤ compass** at the top points to the nearest shrine (with distance). Glowing trails lead from the fountain to every shrine.
-- Camera: **drag** to orbit; it settles behind you automatically; tap 🎥 to reset.
-- Note challenges have two modes: **🧭 Guided practice** (3 tries, choices narrow 12→4→2, assisted wins count half) and **🎯 Test myself** (one try, no hints — the unaided assessment).
-- Rhythm challenges show a synchronized **single-line notation staff** (noteheads/rests, 4/4) that highlights during playback; the round measures timing only, not pitch.
+- Move: **WASD / arrow keys**, the on-screen **joystick**, or **tap the ground** to walk there.
+  Tapping on or beside a shrine walks to it. Walks go straight when clear, otherwise along the trails.
+- The **➤ compass** points to the nearest shrine you haven't befriended yet. **Tap it** for the
+  Go-to menu (four shrines, 🏠 Home Plot, ⛲ Fountain) and you walk there along the glowing trail.
+  Joystick or keys take over at any time.
+- Camera: follows behind you while you move; **drag** to look around (it stays put until you
+  walk again); tap 🎥 to reset.
+- Building: 🔨 walks you into the 🏠 Home Plot; pick an item from the strip and tap inside the fence.
+- Note challenges: **🧭 Guided practice** (3 tries; wrong answers narrow the choices 12 → 4 → 2,
+  the answer always among them) or **🎯 Test myself** (one try, all 12 choices, no hints). The mode is
+  fixed for the whole challenge once you answer. Every round ends with the answer, your pick, how far
+  apart they were, buttons to hear both, and a Next round / See results button. Hinted wins are
+  recorded separately and do not raise difficulty.
+- Rhythm challenges show the pattern on a **single-line percussion staff** (4/4, proper note values,
+  beams and ties) that lights each note as its click sounds and turns green as you tap it back.
+  It is rhythm notation only, not pitched staff reading.
 
 ## Project layout
 
@@ -76,6 +90,8 @@ src/
     data/creatures.js data-driven creature definitions (add entries to extend)
     data/buildables.js placeable building items
     challenges.js     note-ID, rhythm tap-back, sing-match, sing-from-memory runners
+    noteId.js         pure note-ID logic: answer check, guided hints, verdict/interval text
+    notation.js       pure rhythm notation model (values, beams, ties, rests) + SVG renderer
     rhythm.js         pure rhythm scoring + pattern generation
     rewards.js        rarity rolls, resource awards, achievements
     stats.js          per-challenge stats + adaptive difficulty
@@ -83,7 +99,8 @@ src/
   world/
     world.js          island, water, sky, vegetation, shrines, home plot, obstacles
     creatureMesh.js   procedural creature meshes + concept-expressive animations
-    player.js         avatar, movement, collision, follow camera (+reset)
+    navigation.js     pure island layout, trail graph, route planning (straight or via trails)
+    player.js         avatar, movement, collision, route following, follow camera (+reset)
     input.js          keyboard + touch joystick + camera drag
   ui/ui.js            HUD, collection book/encyclopedia, mic dialog, piano fallback
 tests/                node:test unit tests for all pure modules

@@ -1,4 +1,100 @@
-# Pitchlings — v0.1.1 repair handoff
+# Pitchlings — iPhone playtest repairs (Claude Code review of Vibe PR #1)
+
+Date: November 8, 2026. Working branch: `claude/adoring-bell-qnl0a6`, built on Vibe's
+`vibe/iphone-playtest-fixes-08d041` (`1d3212d`), which is built on main `43e3a7c`.
+**Not merged to main.** Main is unchanged at `43e3a7c`.
+
+## What Jason reported, and what this branch does about it
+
+| Playtest problem | Outcome |
+| --- | --- |
+| Note ID: couldn't tell right from wrong; "one choice left" unclear | Fixed. Instant marking on every answer, a verdict with target, pick, interval and listen buttons, and an explicit Next / See results. Replay wording no longer looks like attempts. |
+| Wants teaching, not punishment (no perfect pitch) | Guided practice 12 → 4 → 2 with the answer always present; Test myself stays unaided. Hinted wins recorded separately. |
+| Navigation too hard | Trail travel via a compass Go-to menu, tap-to-walk, trails kept clear, calmer camera, building kept to the Home Plot. |
+| Beat game is good; wants notation | Original beat game restored exactly; correct rhythm notation added and synced to the audio clock. |
+
+## Vibe's PR #1: accepted, modified, rejected
+
+**Accepted as-is or nearly:** verdict panel and Next/See-results button; replay relabel; guided
+vs unaided modes and the 12 → 4 → 2 sizes; `settings.noteIdMode` and the `assisted` stat with
+migration; tap-to-travel with marker and stuck detection; shrine beacons and light pillars;
+glowing trails; compass maths (`compassAngleDeg`, verified); 5.5 m shrine radius; notation
+highlight-on-play and tap-to-green ideas.
+
+**Modified (defects found in review or in the browser):**
+- Note ID auto-advanced after 4–5 s even with a Next button; removed. Rounds wait for Next.
+- No listening comparison after a round; added (answer, your pick, both in turn) plus a
+  plain-language interval.
+- Hints could re-offer an already-wrong pitch class, and the 2-choice hint could draw from
+  choices the 4-choice hint had already hidden (browser run showed 1 live choice). Fixed.
+- Mode could change between rounds, so a "Test myself" run could be part-assisted. Now fixed
+  for the whole challenge after the first answer.
+- Assisted wins extended the streak and raised difficulty. Difficulty now follows unaided
+  accuracy only; streak counts unaided wins. Rarity still weights hinted wins at half.
+- Round dots were always green for past rounds; now right / hinted / missed.
+- Notation drew every value as the same quarter-note head (no flags, beams or dots), rests
+  had wrong glyphs (a quarter rest drawn as a half/whole-rest block), noteheads and stems
+  were dark on the dark panel, and highlights used setTimeout from queueing time. Rewritten:
+  real values, beams by beat, ties at mid-bar, correct rest glyphs, percussion clef,
+  accessible text, light symbols, highlights from the audio clock plus output latency.
+- Compass hid at shrines (so the menu couldn't be opened there) and overlapped the
+  objective banner on phones. Fixed. It is now a button for the Go-to menu.
+- Camera auto-swung back behind the avatar while standing still, undoing a look-around.
+  Now it follows only while moving and waits 1.2 s after a drag.
+- Trail glow discs were drawn over the stones and hid them; trails ran through trees and
+  rocks; straight-line tap travel stopped at the first tree. Fixed with a trail graph.
+
+**Rejected:** Vibe's new rest-bearing rhythm pools (`patternTokensForLevel`). They changed
+the beat game Jason liked; clicks have no length, so "eighth + eighth rest" sounded the same
+as a quarter while the staff showed a difference nobody could hear or be scored on; and
+trailing rests could leave a round with one scored interval. `src/game/rhythm.js` is
+byte-identical to main again. Rests remain supported in the notation module for future use.
+
+**Pre-existing bugs fixed while here:** the build palette wrapped into a vertical column over
+a phone screen (now a bottom strip); building could happen anywhere, including on trails (now
+inside the Home Plot fence; earlier saved items elsewhere are kept).
+
+## Verification (November 8, 2026)
+
+- `npm test`: **178/178 pass** (Vibe's branch: 147/147 reproduced before changes).
+- `npm run build`: passes.
+- **Real browser, desktop Linux, headless Chromium with SwiftShader software WebGL, 390×844
+  touch viewport.** This is the first time the 3D game has actually rendered in a test browser.
+  Checked: the game boots and renders; Go-to travel reaches all four shrines (about 5–6 s each)
+  and shows the ✨ button; note ID in Guided practice (4 → 2 narrowing, verdict, listen buttons,
+  no auto-advance after 6 s, Next); Test myself (one answer, no dimming, verdict, mode locked in
+  round 2); rhythm notation, with highlights landing 0–1 ms from each click on the audio clock;
+  backgrounding mid-rhythm closes the challenge without scoring; singing with Chromium's fake
+  microphone (one live track during the challenge, zero after close); build mode walks to the
+  plot, places inside the fence and refuses outside it; an old main-format save keeps creatures,
+  resources, buildings, vocal range and stats, and gains `assisted: 0`; reload keeps everything.
+  No page errors.
+- Not meaningful in that environment: frame rate (software GPU, about 20 fps) and tap-back
+  timing (the harness taps are not human-timed, so a 36% score there says nothing about the game).
+
+## Still unverified (needs Jason on a real iPhone)
+
+Safari rendering and frame rate; touch feel of tap-to-walk vs camera drag; whether the portrait
+camera change (25% farther back, aimed slightly ahead) feels better; the Go-to menu and build strip
+at the real safe-area insets; live microphone singing accuracy (synthetic audio is not a voice
+test); real speaker/headphone sync of the notation highlight; that the beat game still *feels*
+the same (its code is unchanged). Suggested pass: open the private playtest link in Safari, use the
+compass to visit all four shrines, play note ID once in each mode, play rhythm once, build one item,
+reload.
+
+## Next step
+
+Jason's iPhone pass on this branch. The private playtest Site (`.openai/hosting.json`) serves
+whatever was last deployed from main, so this branch must first be deployed there privately by
+whoever manages that hosting (Claude Code did not deploy anything). If it holds up, open a PR from `claude/adoring-bell-qnl0a6`
+to `main` (it contains Vibe's five commits plus these), review, merge, and close PR #1 as
+superseded. Optional and on hold until Jason approves: a short skippable "read what you hear"
+rhythm-reading lesson using the notation module, and pitched staff/key-signature work (the
+measure/duration layer in `notation.js` is meter-aware and renderer-separable for that).
+
+---
+
+# Pitchlings — v0.1.1 repair handoff (previous pass, preserved)
 
 ## Current scope and source
 
