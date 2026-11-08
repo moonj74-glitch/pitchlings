@@ -311,8 +311,33 @@ export function buildWorld(scene) {
     label.position.y = 3.6;
     shrine.add(label);
 
+    // Light pillar: makes the destination visible from across the island.
+    const lightPillar = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.9, 1.4, 17, 12, 1, true),
+      new THREE.MeshBasicMaterial({
+        color: def.colors.accent, transparent: true, opacity: 0.15,
+        side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending,
+      })
+    );
+    lightPillar.position.y = 8.5;
+    shrine.add(lightPillar);
+    // Beacon arrow bobbing above the shrine.
+    const beacon = new THREE.Mesh(
+      new THREE.ConeGeometry(0.45, 1.1, 10),
+      new THREE.MeshLambertMaterial({ color: def.colors.accent, emissive: def.colors.accent, emissiveIntensity: 0.9 })
+    );
+    beacon.rotation.x = Math.PI; // point down toward the shrine
+    beacon.position.y = 6.4;
+    shrine.add(beacon);
+    const beaconBase = 6.4;
+    dynamic.push((t) => {
+      beacon.position.y = beaconBase + Math.sin(t * 2.4 + i) * 0.35;
+      beacon.rotation.y = t * 1.2;
+      lightPillar.material.opacity = 0.11 + 0.06 * Math.sin(t * 1.8 + i);
+    });
+
     scene.add(shrine);
-    shrines.push({ def, group: shrine, creatureGroup: cg, x, y, z, radius: 4.2 });
+    shrines.push({ def, group: shrine, creatureGroup: cg, x, y, z, radius: 5.5 });
   });
 
   // ---------- Central fountain ("Tonic home") ----------
@@ -355,15 +380,22 @@ export function buildWorld(scene) {
   fence.add(sign);
   scene.add(fence);
 
-  // ---------- Path stones from fountain to shrines ----------
+  // ---------- Glowing trails from the fountain to each shrine ----------
   const stoneGeo = new THREE.CircleGeometry(0.5, 10).rotateX(-Math.PI / 2);
   const stoneMat = lambert(0xf3ecff);
+  const trailGeo = new THREE.CircleGeometry(0.95, 12).rotateX(-Math.PI / 2);
   for (const s of shrines) {
-    const steps = 7;
+    const trailMat = new THREE.MeshLambertMaterial({
+      color: 0xfff6c9, emissive: s.def.colors.accent, emissiveIntensity: 0.55,
+    });
+    const steps = 14;
     for (let k = 1; k < steps; k++) {
       const t = k / steps;
       const x = fx + (s.x - fx) * t + Math.sin(k * 3.3) * 1.2;
       const z = fz + (s.z - fz) * t + Math.cos(k * 2.7) * 1.2;
+      const glow = new THREE.Mesh(trailGeo, trailMat);
+      glow.position.set(x, groundHeight(x, z) + 0.045, z);
+      scene.add(glow);
       const st = new THREE.Mesh(stoneGeo, stoneMat);
       st.position.set(x, groundHeight(x, z) + 0.03, z);
       st.scale.setScalar(0.7 + hash(k, s.x) * 0.5);

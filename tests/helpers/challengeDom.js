@@ -74,6 +74,7 @@ export function installDom(t) {
     'collection-overlay', 'collection-grid', 'collection-count', 'creature-detail',
     'mic-overlay', 'mic-body', 'modal-overlay', 'modal-close', 'modal-title', 'modal-body',
     'hud', 'res-shards', 'res-notes', 'objective-banner', 'toast-area', 'btn-interact',
+    'compass', 'compass-arrow', 'compass-label',
   ];
   for (const id of ids) {
     const element = new Element(id.startsWith('btn-') || id.endsWith('-close') ? 'button' : 'div');

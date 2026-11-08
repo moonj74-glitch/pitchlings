@@ -86,6 +86,16 @@ export class UI {
     else b.classList.add('hidden');
   }
 
+  setCompass(deg, label, visible) {
+    const c = $('#compass');
+    if (!c) return;
+    c.classList.toggle('hidden', !visible);
+    if (visible) {
+      $('#compass-arrow').style.transform = `rotate(${deg}deg)`;
+      $('#compass-label').textContent = label;
+    }
+  }
+
   // ---------------- Collection book / encyclopedia ----------------
   showCollection() {
     const overlay = $('#collection-overlay');

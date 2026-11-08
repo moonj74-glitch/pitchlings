@@ -313,3 +313,12 @@ html, body {
 .notation .nev.tapped ellipse { fill: #6ee7a0; stroke: #fff; filter: drop-shadow(0 0 6px #6ee7a0); }
 .notation .nev.tapped line { stroke: #6ee7a0; }
 .notation-caption { font-size: 11px; opacity: 0.75; text-align: center; margin-top: 2px; }
+
+/* ---------- compass ---------- */
+#compass {
+  position: absolute; top: calc(108px + env(safe-area-inset-top)); left: 50%; transform: translateX(-50%);
+  background: var(--panel); border: 2px solid rgba(255, 255, 255, 0.3); border-radius: 999px;
+  padding: 6px 14px; display: flex; gap: 8px; align-items: center; pointer-events: none;
+  font-weight: bold; font-size: 14px;
+}
+#compass-arrow { display: inline-block; font-size: 20px; color: var(--accent); transition: transform 0.15s linear; }
