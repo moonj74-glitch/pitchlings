@@ -1,0 +1,44 @@
+// Per-challenge statistics + adaptive difficulty. Pure module (testable in Node).
+
+import { freshChallengeStats } from '../core/storage.js';
+
+export function getStats(state, type) {
+  if (!state.stats[type]) state.stats[type] = freshChallengeStats();
+  return state.stats[type];
+}
+
+export function recordRound(state, type, { correct, responseMs = null }) {
+  const s = getStats(state, type);
+  s.rounds += 1;
+  if (correct) { s.correct += 1; s.streak += 1; s.bestStreak = Math.max(s.bestStreak, s.streak); }
+  else s.streak = 0;
+  if (responseMs != null) s.totalResponseMs += responseMs;
+  return s;
+}
+
+export function recordAttempt(state, type, success) {
+  const s = getStats(state, type);
+  s.attempts += 1;
+  if (success) s.successes += 1;
+  return s;
+}
+
+export const accuracy = (s) => (s.rounds > 0 ? s.correct / s.rounds : 0);
+export const avgResponseMs = (s) => (s.rounds > 0 && s.totalResponseMs > 0
+  ? s.totalResponseMs / Math.max(1, s.correct + (s.rounds - s.correct)) : null);
+
+// Difficulty level 1..5 from rolling accuracy and speed.
+// Designed for a player with exceptional pitch: starts respectful, not babyish.
+export function difficultyLevel(state, type) {
+  const s = getStats(state, type);
+  const recent = Math.min(s.rounds, 10);
+  if (recent < 3) return s.rounds === 0 ? 1 : 2;
+  const acc = accuracy(s);
+  const avg = avgResponseMs(s) ?? 6000;
+  let level = 1;
+  if (acc >= 0.6) level = 2;
+  if (acc >= 0.75) level = 3;
+  if (acc >= 0.85 && avg < 6000) level = 4;
+  if (acc >= 0.92 && avg < 3500) level = 5;
+  return Math.max(1, Math.min(5, level));
+}

@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="theme-color" content="#1b1140" />
+  <title>Pitchlings</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🎵</text></svg>" />
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <div id="app">
+    <div id="game-canvas-container"></div>
+
+    <!-- ============ HUD ============ -->
+    <div id="hud" class="hidden">
+      <div id="hud-top-left">
+        <div class="resource-chip" id="chip-shards" title="Star Shards">⭐ <span id="res-shards">0</span></div>
+        <div class="resource-chip" id="chip-notes" title="Note Coins">🎵 <span id="res-notes">0</span></div>
+      </div>
+      <div id="hud-top-right">
+        <button class="hud-btn" id="btn-collection" title="Collection">📖</button>
+        <button class="hud-btn" id="btn-build" title="Build">🔨</button>
+        <button class="hud-btn" id="btn-cam-reset" title="Reset camera">🎥</button>
+        <button class="hud-btn" id="btn-sound" title="Sound on/off">🔊</button>
+        <button class="hud-btn hidden" id="btn-mic" title="Microphone">🎙️</button>
+      </div>
+      <div id="objective-banner" class="hidden"></div>
+      <div id="toast-area"></div>
+
+      <!-- touch controls -->
+      <div id="joystick-zone"><div id="joystick-base"><div id="joystick-knob"></div></div></div>
+      <button id="btn-interact" class="hidden">✨</button>
+
+      <!-- build mode -->
+      <div id="build-bar" class="hidden">
+        <div id="build-palette"></div>
+        <div id="build-actions" class="hidden">
+          <button id="build-move">✋ Move</button>
+          <button id="build-remove">🗑️ Remove</button>
+          <button id="build-cancel">✖</button>
+        </div>
+        <button id="build-exit">Done</button>
+      </div>
+    </div>
+
+    <!-- ============ TITLE SCREEN ============ -->
+    <div id="title-screen">
+      <div class="title-inner">
+        <h1 class="game-logo">PITCH<span>LINGS</span></h1>
+        <p class="tagline">A musical creature adventure</p>
+        <button id="btn-start" class="big-btn">▶ &nbsp;Play</button>
+        <p class="hint">Sound starts after you tap Play 🎧<br/>Best with headphones or speakers</p>
+      </div>
+    </div>
+
+    <!-- ============ CHALLENGE OVERLAY ============ -->
+    <div id="challenge-overlay" class="overlay hidden">
+      <div class="panel challenge-panel">
+        <div class="panel-header">
+          <h2 id="ch-title">Challenge</h2>
+          <button class="close-btn" id="ch-close">✖</button>
+        </div>
+        <div id="ch-body"></div>
+      </div>
+    </div>
+
+    <!-- ============ COLLECTION BOOK ============ -->
+    <div id="collection-overlay" class="overlay hidden">
+      <div class="panel wide-panel">
+        <div class="panel-header">
+          <h2>📖 Creature Collection <span id="collection-count"></span></h2>
+          <button class="close-btn" id="col-close">✖</button>
+        </div>
+        <div id="collection-grid"></div>
+        <div id="creature-detail" class="hidden"></div>
+      </div>
+    </div>
+
+    <!-- ============ MIC DIALOG ============ -->
+    <div id="mic-overlay" class="overlay hidden">
+      <div class="panel">
+        <div class="panel-header"><h2>🎙️ Microphone</h2></div>
+        <div id="mic-body"></div>
+      </div>
+    </div>
+
+    <!-- ============ GENERIC MODAL ============ -->
+    <div id="modal-overlay" class="overlay hidden">
+      <div class="panel">
+        <div class="panel-header">
+          <h2 id="modal-title">Info</h2>
+          <button class="close-btn" id="modal-close">✖</button>
+        </div>
+        <div id="modal-body"></div>
+      </div>
+    </div>
+  </div>
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>

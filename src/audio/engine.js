@@ -1,0 +1,217 @@
+// WebAudio synthesis engine. Owns the AudioContext (created/resumed on a user
+// gesture to satisfy mobile autoplay policies), a master chain, and a set of
+// synthesized instruments used by challenges, creatures and the UI.
+
+import { midiToFreq } from '../core/notes.js';
+
+export const INSTRUMENTS = ['piano', 'flute', 'bell', 'pluck', 'voice', 'click'];
+
+export class AudioEngine {
+  constructor() {
+    this.ctx = null;
+    this.master = null;
+    this.muted = false;
+    this.started = false;
+  }
+
+  // Must be called from a user gesture. Safe to call repeatedly.
+  async start() {
+    if (this.ctx) {
+      if (this.ctx.state === 'suspended') { try { await this.ctx.resume(); } catch { /* ignore */ } }
+      return true;
+    }
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return false;
+    this.ctx = new AC();
+    this.master = this.ctx.createGain();
+    this.master.gain.value = this.muted ? 0 : 0.9;
+    const comp = this.ctx.createDynamicsCompressor();
+    comp.threshold.value = -18; comp.knee.value = 24; comp.ratio.value = 6;
+    this.master.connect(comp).connect(this.ctx.destination);
+    if (this.ctx.state === 'suspended') { try { await this.ctx.resume(); } catch { /* ignore */ } }
+    this.started = true;
+    return true;
+  }
+
+  setMuted(muted) {
+    this.muted = muted;
+    if (this.master) this.master.gain.setTargetAtTime(muted ? 0 : 0.9, this.ctx.currentTime, 0.03);
+  }
+
+  now() { return this.ctx ? this.ctx.currentTime : 0; }
+
+  // Map an AudioContext time to a performance.now() timestamp (for tap scoring).
+  perfTimeFor(audioTime) {
+    return performance.now() + (audioTime - this.now()) * 1000;
+  }
+
+  env(gainNode, t, { attack = 0.008, decay = 0.0001, sustain = 0, release = 0.08, peak = 0.5, dur = 0.5 }) {
+    const g = gainNode.gain;
+    g.cancelScheduledValues(t);
+    g.setValueAtTime(0.0001, t);
+    g.exponentialRampToValueAtTime(Math.max(0.0002, peak), t + attack);
+    if (sustain > 0) {
+      g.exponentialRampToValueAtTime(sustain, t + attack + decay + dur);
+      g.setValueAtTime(sustain, t + attack + decay + dur);
+      g.exponentialRampToValueAtTime(0.0001, t + attack + decay + dur + release);
+    } else {
+      g.exponentialRampToValueAtTime(0.0001, t + attack + Math.max(decay, dur));
+    }
+  }
+
+  // Play one note. midi: MIDI note number. Returns the audio-time it starts.
+  playNote(midi, { instrument = 'piano', when = 0, dur = 0.6, gain = 0.5, freq = null } = {}) {
+    if (!this.ctx) return 0;
+    const f = freq ?? midiToFreq(midi);
+    const t = this.now() + Math.max(0, when);
+    const out = this.ctx.createGain();
+    out.connect(this.master);
+    const o = { t, f, dur, gain, out };
+    switch (instrument) {
+      case 'flute': this.#flute(o); break;
+      case 'bell': this.#bell(o); break;
+      case 'pluck': this.#pluck(o); break;
+      case 'voice': this.#voice(o); break;
+      case 'click': this.#click(o, gain); return t;
+      case 'piano': default: this.#piano(o); break;
+    }
+    return t;
+  }
+
+  #piano({ t, f, dur, gain, out }) {
+    const partials = [[1, 1], [2, 0.45], [3, 0.22], [4, 0.1], [5, 0.05]];
+    for (const [mult, amp] of partials) {
+      const osc = this.ctx.createOscillator();
+      osc.type = 'sine';
+      osc.frequency.value = f * mult;
+      const g = this.ctx.createGain();
+      this.env(g, t, { attack: 0.005, peak: gain * amp * 0.5, dur: Math.max(0.25, dur) / mult });
+      osc.connect(g).connect(out);
+      osc.start(t); osc.stop(t + dur + 0.4);
+    }
+  }
+
+  #flute({ t, f, dur, gain, out }) {
+    const osc = this.ctx.createOscillator();
+    osc.type = 'sine';
+    osc.frequency.value = f;
+    // Gentle vibrato.
+    const lfo = this.ctx.createOscillator();
+    lfo.frequency.value = 5.5;
+    const lfoGain = this.ctx.createGain();
+    lfoGain.gain.value = f * 0.006;
+    lfo.connect(lfoGain).connect(osc.frequency);
+    const g = this.ctx.createGain();
+    this.env(g, t, { attack: 0.06, decay: 0.05, sustain: gain * 0.5, release: 0.15, peak: gain * 0.55, dur });
+    osc.connect(g).connect(out);
+    osc.start(t); lfo.start(t);
+    osc.stop(t + dur + 0.4); lfo.stop(t + dur + 0.4);
+  }
+
+  #bell({ t, f, dur, gain, out }) {
+    const partials = [[1, 1], [2.76, 0.5], [5.4, 0.28], [8.9, 0.12]];
+    for (const [mult, amp] of partials) {
+      const osc = this.ctx.createOscillator();
+      osc.type = 'sine';
+      osc.frequency.value = f * mult;
+      const g = this.ctx.createGain();
+      this.env(g, t, { attack: 0.003, peak: gain * amp * 0.35, dur: Math.max(0.6, dur * 1.6) / Math.sqrt(mult) });
+      osc.connect(g).connect(out);
+      osc.start(t); osc.stop(t + dur * 2 + 0.6);
+    }
+  }
+
+  #pluck({ t, f, dur, gain, out }) {
+    const osc = this.ctx.createOscillator();
+    osc.type = 'sawtooth';
+    osc.frequency.value = f;
+    const filt = this.ctx.createBiquadFilter();
+    filt.type = 'lowpass';
+    filt.frequency.setValueAtTime(f * 8, t);
+    filt.frequency.exponentialRampToValueAtTime(Math.max(200, f * 1.5), t + Math.max(0.2, dur));
+    filt.Q.value = 2;
+    const g = this.ctx.createGain();
+    this.env(g, t, { attack: 0.004, peak: gain * 0.4, dur: Math.max(0.2, dur) });
+    osc.connect(filt).connect(g).connect(out);
+    osc.start(t); osc.stop(t + dur + 0.3);
+  }
+
+  #voice({ t, f, dur, gain, out }) {
+    // "Aah"-like sung tone: sawtooth through a bandpass, with vibrato.
+    const osc = this.ctx.createOscillator();
+    osc.type = 'sawtooth';
+    osc.frequency.value = f;
+    const lfo = this.ctx.createOscillator();
+    lfo.frequency.value = 5.2;
+    const lfoGain = this.ctx.createGain();
+    lfoGain.gain.value = f * 0.008;
+    lfo.connect(lfoGain).connect(osc.frequency);
+    const bp = this.ctx.createBiquadFilter();
+    bp.type = 'bandpass'; bp.frequency.value = 900; bp.Q.value = 1.1;
+    const g = this.ctx.createGain();
+    this.env(g, t, { attack: 0.09, decay: 0.08, sustain: gain * 0.4, release: 0.2, peak: gain * 0.5, dur });
+    osc.connect(bp).connect(g).connect(out);
+    osc.start(t); lfo.start(t);
+    osc.stop(t + dur + 0.5); lfo.stop(t + dur + 0.5);
+  }
+
+  #click(o, gain) {
+    const { t, out } = o;
+    const len = Math.floor(this.ctx.sampleRate * 0.03);
+    const buf = this.ctx.createBuffer(1, len, this.ctx.sampleRate);
+    const data = buf.getChannelData(0);
+    for (let i = 0; i < len; i++) data[i] = (Math.random() * 2 - 1) * (1 - i / len);
+    const src = this.ctx.createBufferSource();
+    src.buffer = buf;
+    const hp = this.ctx.createBiquadFilter();
+    hp.type = 'highpass'; hp.frequency.value = 1800;
+    const g = this.ctx.createGain();
+    g.gain.value = gain * 0.9;
+    src.connect(hp).connect(g).connect(out);
+    src.start(t);
+  }
+
+  // A pitched "wood tick" used for rhythm patterns (distinct from the click).
+  playTick({ when = 0, high = false, gain = 0.5 } = {}) {
+    if (!this.ctx) return 0;
+    const t = this.now() + Math.max(0, when);
+    const osc = this.ctx.createOscillator();
+    osc.type = 'square';
+    osc.frequency.value = high ? 1560 : 1040;
+    const g = this.ctx.createGain();
+    this.env(g, t, { attack: 0.002, peak: gain * 0.22, dur: 0.045 });
+    osc.connect(g).connect(this.master);
+    osc.start(t); osc.stop(t + 0.12);
+    return t;
+  }
+
+  // Play a sequence of { midi, dur, gap } starting at `when` seconds from now.
+  // Returns array of { audioTime, perfTime, midi } for each onset.
+  playSequence(notes, { instrument = 'piano', when = 0.1, noteDur = 0.45, gain = 0.5 } = {}) {
+    if (!this.ctx) return [];
+    const onsets = [];
+    let t = when;
+    for (const n of notes) {
+      const dur = n.dur ?? noteDur;
+      const at = this.playNote(n.midi ?? n, { instrument, when: t, dur, gain });
+      onsets.push({ audioTime: at, perfTime: this.perfTimeFor(at), midi: n.midi ?? n });
+      t += dur + (n.gap ?? 0.02);
+    }
+    return onsets;
+  }
+
+  // Play a rhythm pattern (array of beat-lengths, 1 = one beat). Returns onset perf times.
+  playRhythm(pattern, { bpm = 100, when = 0.15, highEvery = 1, gain = 0.5 } = {}) {
+    if (!this.ctx) return [];
+    const beat = 60 / bpm;
+    const onsets = [];
+    let t = when;
+    for (let i = 0; i < pattern.length; i++) {
+      const isDownbeat = i % (highEvery * 2) === 0;
+      const at = this.playTick({ when: t, high: isDownbeat, gain });
+      onsets.push({ perfTime: this.perfTimeFor(at), beatIndex: i, beats: pattern[i] });
+      t += pattern[i] * beat;
+    }
+    return { onsets, totalBeats: pattern.reduce((a, b) => a + b, 0), beat, endPerfTime: this.perfTimeFor(this.now() + t) };
+  }
+}

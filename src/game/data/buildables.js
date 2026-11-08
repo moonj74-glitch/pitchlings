@@ -1,0 +1,14 @@
+// Placeable building items. Each has a cost in Star Shards and a mesh builder
+// id handled in building.js. Add new items here + a builder case to extend.
+export const BUILDABLES = [
+  { id: 'note-tree', emoji: '🌳', name: 'Note Tree', cost: 10 },
+  { id: 'mushroom-house', emoji: '🍄', name: 'Mushroom House', cost: 15 },
+  { id: 'flower-patch', emoji: '🌷', name: 'Flower Patch', cost: 8 },
+  { id: 'stone-arch', emoji: '⛩️', name: 'Stone Arch', cost: 20 },
+  { id: 'harp-statue', emoji: '🪕', name: 'Harp Statue', cost: 30 },
+  { id: 'crystal', emoji: '💎', name: 'Singing Crystal', cost: 12 },
+  { id: 'rainbow-flag', emoji: '🚩', name: 'Rainbow Flag', cost: 6 },
+  { id: 'drum-circle', emoji: '🥁', name: 'Drum Circle', cost: 25 },
+];
+
+export const buildableById = (id) => BUILDABLES.find((b) => b.id === id) ?? null;
