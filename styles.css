@@ -302,17 +302,41 @@ html, body {
 @keyframes shake { 0%, 100% { transform: translateX(0); } 25% { transform: translateX(-4px); } 75% { transform: translateX(4px); } }
 
 /* ---------- rhythm notation view ---------- */
-.notation { width: 100%; max-width: 420px; background: rgba(255, 255, 255, 0.07); border: 2px solid rgba(255, 255, 255, 0.2); border-radius: 14px; padding: 6px; }
-.notation svg { width: 100%; height: auto; display: block; }
-.notation .nev ellipse { fill: #2a1b4e; stroke: #f4efff; stroke-width: 1; }
-.notation .nev line { stroke: #2a1b4e; }
-.notation .rev rect, .notation .rev circle { fill: #8a7fb8; }
-.notation .rev line { stroke: #8a7fb8; }
-.notation .nev.lit ellipse { fill: #ffd166; stroke: #fff; filter: drop-shadow(0 0 6px #ffd166); }
-.notation .nev.lit line { stroke: #ffd166; }
-.notation .nev.tapped ellipse { fill: #6ee7a0; stroke: #fff; filter: drop-shadow(0 0 6px #6ee7a0); }
-.notation .nev.tapped line { stroke: #6ee7a0; }
+/* Light symbols on the dark challenge panel; highlight = sounding, green = tapped. */
+.notation { width: 100%; max-width: 460px; background: rgba(255, 255, 255, 0.07); border: 2px solid rgba(255, 255, 255, 0.2); border-radius: 14px; padding: 6px 4px; }
+.notation svg { width: 100%; height: auto; min-height: 64px; display: block; }
+.notation .staff, .notation .bar { stroke: var(--text); stroke-width: 2; }
+.notation .clef, .notation .bar-final, .notation .beam { fill: var(--text); }
+.notation .ts { fill: var(--text); font-family: Georgia, 'Times New Roman', serif; }
+.notation .mnum { fill: #cfc4f5; }
+.notation .head { fill: var(--text); stroke: var(--text); stroke-width: 1; }
+.notation .head.hollow { fill: none; stroke-width: 2; }
+.notation .stem { stroke: var(--text); stroke-width: 1.8; }
+.notation .flag, .notation .dot { fill: var(--text); }
+.notation .tie { fill: none; stroke: var(--text); stroke-width: 1.6; }
+.notation .rest { fill: #cfc4f5; }
+.notation .rest-stroke { fill: none; stroke: #cfc4f5; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+.notation .nev.lit .head, .notation .nev.lit .flag, .notation .nev.lit .dot { fill: var(--accent); stroke: var(--accent); }
+.notation .nev.lit .stem, .notation .nev.lit .tie { stroke: var(--accent); }
+.notation .nev.lit .head { filter: drop-shadow(0 0 5px var(--accent)); }
+.notation .nev.tapped .head, .notation .nev.tapped .flag, .notation .nev.tapped .dot { fill: var(--good); stroke: var(--good); }
+.notation .nev.tapped .stem, .notation .nev.tapped .tie { stroke: var(--good); }
+.notation .head.hollow { fill: none !important; }
 .notation-caption { font-size: 11px; opacity: 0.75; text-align: center; margin-top: 2px; }
+
+/* note-ID additions */
+.mode-note { font-size: 12px; opacity: 0.85; text-align: center; margin-top: -4px; }
+.mode-row .ch-btn:disabled { opacity: 0.55; }
+.mode-row .ch-btn.primary:disabled { opacity: 0.9; }
+.ch-feedback.hint { color: var(--accent); font-weight: bold; }
+.note-btn.dimmed { opacity: 0.2; }
+.octave-btn:disabled { opacity: 0.45; }
+.octave-btn.correct:disabled, .note-btn.correct:disabled { opacity: 1; }
+.verdict-listen { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; margin: 8px 0 4px; }
+.verdict-listen .ch-btn { font-size: 13px; padding: 7px 10px; }
+.verdict-next { margin-top: 6px; font-size: 17px; }
+.verdict-time { opacity: 0.7; }
+.ch-rounds .dot.assist { background: var(--accent2); box-shadow: inset 0 0 0 3px var(--good); }
 
 /* ---------- compass ---------- */
 #compass {

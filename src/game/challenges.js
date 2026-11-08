@@ -5,7 +5,7 @@ import { BOTH_NAMES, SHARP_NAMES, FLAT_NAMES, midiToName, midiToFreq, analyzeFre
 import { INSTRUMENTS } from '../audio/engine.js';
 import { difficultyLevel, recordRound, recordAttempt, getStats, accuracy, avgResponseMs } from './stats.js';
 import { rollRarity, awardForPerformance, addCreature, checkAchievements, ACHIEVEMENTS, RARITY_MULTIPLIER } from './rewards.js';
-import { patternForLevel, patternTokensForLevel, bpmForLevel, scoreTapBack, scoreSteadyBeat, gradeOf } from './rhythm.js';
+import { patternForLevel, bpmForLevel, scoreTapBack, scoreSteadyBeat, gradeOf } from './rhythm.js';
 import { buildNotation, renderNotationSvg, NOTATION_CAPTION } from './notation.js';
 import { evaluateAnswer, narrowChoices, hintSizeAfterMisses, verdictInfo, maxAttemptsFor, normalizeMode, midiFor } from './noteId.js';
 
@@ -536,19 +536,20 @@ export function startChallenge(creature, ctx) {
     const lvl = Math.max(1, level);
     const steadyMode = lvl >= 3 && roundIdx % 2 === 1; // alternate "keep the beat" rounds at higher levels
     const bpm = bpmForLevel(lvl);
-    const rngPick = { pick: (arr) => arr[Math.floor(Math.random() * arr.length)] };
-    // Tokens can include rests, so the notation view shows real rests/measures.
+    // The original tap-back patterns are kept exactly (same pools, tempo and
+    // scoring). Each click's written value is its inter-onset interval, so the
+    // notation shows precisely what is heard and scored.
+    const pattern = steadyMode ? [] : patternForLevel(lvl, { pick: (arr) => arr[Math.floor(Math.random() * arr.length)] });
     const tokens = steadyMode
       ? Array.from({ length: 8 }, () => ({ beats: 1, note: true }))
-      : patternTokensForLevel(lvl, rngPick);
+      : pattern.map((beats) => ({ beats, note: true }));
     const noteEvents = [];
     tokens.forEach((t, i) => { if (t.note) noteEvents.push(i); });
-    const pattern = noteEvents.map((i) => tokens[i].beats); // played note durations (for scoring text)
     const beat = 60 / bpm;
 
     instr.innerHTML = steadyMode
-      ? `Round ${roundIdx + 1}/${rounds} · ${bpm} BPM<br/>▶ Follow the steady beat — tap the pad <b>in time</b> with each tick (8 taps).<br/><small>🥁 This round measures <b>rhythm (timing)</b> only — pitch is not tested.</small>`
-      : `Round ${roundIdx + 1}/${rounds} · ${bpm} BPM<br/>▶ Listen to the rhythm (with a 4-beat count-in), then <b>tap it back</b>. The notation below shows the same rhythm.<br/><small>🥁 This round measures <b>rhythm (timing)</b> only — pitch is not tested.</small>`;
+      ? `Round ${roundIdx + 1}/${rounds} · ${bpm} BPM<br/>▶ Follow the steady beat — tap the pad <b>in time</b> with each tick (8 taps).`
+      : `Round ${roundIdx + 1}/${rounds} · ${bpm} BPM<br/>▶ Listen to the rhythm (with a 4-beat count-in), then <b>tap it back</b>. The staff shows the same rhythm.`;
 
     const playBtn = el('button', 'play-btn', '▶ Play the rhythm');
     const pad = el('div', 'tap-pad hidden', steadyMode ? '🥁 Tap in time!' : '🥁 Tap it back!');
@@ -557,13 +558,25 @@ export function startChallenge(creature, ctx) {
     for (let i = 0; i < expectedTaps; i++) dotsRow.appendChild(el('span', 'beat-dot'));
     // Synchronized standard notation (single-line rhythm staff) for the pattern.
     const notation = el('div', 'notation');
-    notation.innerHTML = renderNotationSvg(buildNotation(tokens))
-      + `<div class="notation-caption">${NOTATION_CAPTION} · ${bpm} BPM · ${buildNotation(tokens).timeSignature}</div>`;
+    const notationModel = buildNotation(tokens);
+    notation.innerHTML = renderNotationSvg(notationModel)
+      + `<div class="notation-caption">${NOTATION_CAPTION} · ${notationModel.timeSignature} · ${bpm} BPM</div>`;
     notation.litCount = 0;
     const lightNote = (eventIndex, cls = 'lit') => {
       const g = notation.querySelector(`#nev-${eventIndex}`);
       if (g) g.classList.add(cls);
       if (cls === 'lit') notation.litCount = (notation.litCount || 0) + 1;
+    };
+    const clearNotation = () => {
+      notation.querySelectorAll('.nev').forEach((g) => g.classList.remove('lit', 'tapped'));
+      notation.litCount = 0;
+    };
+    // Light a note when its click is actually heard: schedule from the audio
+    // clock (plus reported output latency), not from when we queued it.
+    const outputLatencyMs = () => 1000 * (Number(engine.ctx?.outputLatency) || Number(engine.ctx?.baseLatency) || 0);
+    const lightAtAudioTime = (attempt, eventIndex, audioAt) => {
+      const delay = Math.max(0, engine.perfTimeFor(audioAt) + outputLatencyMs() - performance.now());
+      attempt.later(() => lightNote(eventIndex), delay);
     };
     body.append(playBtn, notation, dotsRow, pad);
 
@@ -582,8 +595,7 @@ export function startChallenge(creature, ctx) {
       tapTimes = [];
       pad.classList.add('hidden');
       dotsRow.children && [...dotsRow.children].forEach((dot) => dot.classList.remove('lit'));
-      notation.querySelectorAll('.nev').forEach((g) => { g.classList.remove('lit'); g.classList.remove('tapped'); });
-      notation.litCount = 0;
+      clearNotation();
       playBtn.disabled = false;
       playBtn.textContent = '▶ Play / retry the rhythm';
       fb.textContent = 'Audio was unavailable or interrupted. Replay the rhythm when ready; no round was scored.';
@@ -600,6 +612,8 @@ export function startChallenge(creature, ctx) {
         output = playbackStamp();
         fb.textContent = '';
         tapTimes = [];
+        noteOnsets = [];
+        clearNotation();
         pad.classList.remove('hidden');
         pad.textContent = '👂 Count-in…';
         // 4-beat count-in, then the pattern.
@@ -612,7 +626,7 @@ export function startChallenge(creature, ctx) {
             const at = engine.playTick({ when: acc + i * beat, high: i % 4 === 0, gain: 0.5 });
             refTimes.push(engine.perfTimeFor(at));
             noteOnsets.push({ eventIndex: i, at: acc + i * beat });
-            attempt.later(() => lightNote(i), (acc + i * beat) * 1000);
+            lightAtAudioTime(attempt, i, at);
           }
           attempt.later(() => {
             if (!outputAdvanced(output, start)) { retryPlayback(); return; }
@@ -621,14 +635,11 @@ export function startChallenge(creature, ctx) {
           }, start * 1000);
           attempt.later(evaluate, (start + 8 * beat + 2.5) * 1000);
         } else {
-          noteOnsets = [];
           for (let i = 0; i < tokens.length; i++) {
-            if (tokens[i].note) {
-              const at = engine.playTick({ when: acc, high: noteOnsets.length === 0, gain: 0.5 });
-              refTimes.push(engine.perfTimeFor(at));
-              noteOnsets.push({ eventIndex: i, at: acc });
-              attempt.later(() => lightNote(i), acc * 1000); // highlight in sync with playback
-            }
+            const at = engine.playTick({ when: acc, high: i === 0, gain: 0.5 });
+            refTimes.push(engine.perfTimeFor(at));
+            noteOnsets.push({ eventIndex: i, at: acc });
+            lightAtAudioTime(attempt, i, at); // highlight when the click is heard
             acc += tokens[i].beats * beat;
           }
           const totalMs = (acc - start) * 1000;
@@ -636,7 +647,7 @@ export function startChallenge(creature, ctx) {
           attempt.later(() => {
             if (!outputAdvanced(output, acc)) { retryPlayback(); return; }
             listening = true;
-            pad.textContent = `🥁 Your turn! (${pattern.length} taps)`;
+            pad.textContent = `🥁 Your turn! (${expectedTaps} taps)`;
             attempt.later(evaluate, totalMs * 1.6 + 3000);
           }, (acc + 0.35) * 1000); // Includes count-in AND the complete reference pattern.
         }

@@ -64,17 +64,39 @@ test('tapping back lights the notated note being answered', (t) => {
   assert.ok(notation.querySelector('#nev-0').classList.contains('tapped'));
 });
 
-test('higher level with rests renders rest glyphs and still highlights only notes', (t) => {
+test('higher-level round notates the original pattern and lights every click exactly once', (t) => {
   const { body, clock, state } = setup(t, { level3: true });
-  // roundIdx 0 -> tap-back round even at level >= 3 (steadyMode only on odd rounds)
   const roundsBefore = state.stats.rhythm.rounds;
   const notation = body.querySelector('.notation');
-  const hasRests = /id="rev-\d+"/.test(notation.innerHTML);
   body.querySelector('.play-btn').click();
   clock.tick(9000);
   const noteIds = [...notation.innerHTML.matchAll(/id="nev-(\d+)"/g)].length;
   assert.ok(noteIds >= 2);
+  assert.ok(!/id="rev-/.test(notation.innerHTML), 'click patterns have no invented rests');
   assert.equal(notation.litCount, noteIds, 'every played note lit exactly once');
-  if (hasRests) assert.ok(notation.querySelector('.rev') || /class="rev"/.test(notation.innerHTML));
+  assert.match(body.querySelector('.tap-pad').textContent, new RegExp(`\\(${noteIds} taps\\)`));
   assert.ok(state.stats.rhythm.rounds - roundsBefore <= 1, 'at most one round scored');
+});
+
+test('highlights follow the audio clock, not the queueing time', (t) => {
+  const { body, clock, doc } = setup(t);
+  const notation = body.querySelector('.notation');
+  body.querySelector('.play-btn').click();
+  // level 1 @ 92 BPM: first pattern click at 0.4 + 4 beats = 3.009 s
+  clock.tick(2990);
+  assert.equal(notation.litCount, 0, 'not lit before its click');
+  clock.tick(40);
+  assert.equal(notation.litCount, 1, 'lit when the first click sounds');
+});
+
+test('closing mid-playback stops pending highlights and scoring', (t) => {
+  const { body, clock, doc, state } = setup(t);
+  const notation = body.querySelector('.notation');
+  body.querySelector('.play-btn').click();
+  clock.tick(3100);
+  const lit = notation.litCount;
+  doc.getElementById('ch-close').onclick();
+  clock.tick(20000);
+  assert.equal(notation.litCount, lit);
+  assert.equal(state.stats.rhythm.rounds, 0);
 });
