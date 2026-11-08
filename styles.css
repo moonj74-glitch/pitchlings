@@ -283,3 +283,20 @@ html, body {
   .note-btn { font-size: 15px; padding: 12px 2px; }
   .panel > div:not(.panel-header) { padding: 12px; }
 }
+
+/* ---------- note-ID feedback: mode row, verdicts, hints ---------- */
+.mode-row { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; }
+.mode-row .ch-btn { font-size: 13px; padding: 8px 12px; }
+.note-btn.picked, .octave-btn.picked { outline: 3px solid #ffd166; background: rgba(255, 209, 102, 0.28); animation: pop 0.18s ease-out; }
+.note-btn.dimmed { opacity: 0.25; }
+.note-btn.wrong, .octave-btn.wrong { background: var(--bad); color: var(--ink); animation: shake 0.3s; }
+.note-btn.correct, .octave-btn.correct { background: var(--good); color: var(--ink); animation: pop 0.25s ease-out; }
+.verdict { width: 100%; text-align: center; background: rgba(255, 255, 255, 0.08); border: 2px solid rgba(255, 255, 255, 0.25); border-radius: 16px; padding: 12px; animation: pop 0.25s ease-out; }
+.verdict.good { border-color: var(--good); background: rgba(110, 231, 160, 0.12); }
+.verdict.bad { border-color: var(--bad); background: rgba(255, 123, 156, 0.12); }
+.verdict-icon { font-size: 40px; line-height: 1.1; }
+.verdict-title { font-size: 20px; font-weight: bold; margin: 4px 0; }
+.verdict-detail { font-size: 15px; line-height: 1.45; }
+.verdict-badge { display: inline-block; margin-top: 6px; background: rgba(142, 123, 255, 0.4); border-radius: 999px; padding: 3px 12px; font-size: 12px; font-weight: bold; }
+@keyframes pop { 0% { transform: scale(0.85); } 60% { transform: scale(1.06); } 100% { transform: scale(1); } }
+@keyframes shake { 0%, 100% { transform: translateX(0); } 25% { transform: translateX(-4px); } 75% { transform: translateX(4px); } }
