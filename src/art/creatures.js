@@ -75,13 +75,14 @@ function blob(c, shy) {
     ${eyes('big', -13, 13, -52, 9, shy)}<path class="cr-mouth" d="M-6 -36 q6 6 12 0"/>`;
 }
 
-export function creatureSvg(def, { mood = 'awake', scale = 1, x = 0, y = 0 } = {}) {
+export function creatureSvg(def, { mood = 'awake', scale = 1, x = 0, y = 0, celebrate = false } = {}) {
   const shy = mood === 'shy';
   const c = Object.fromEntries(Object.entries(def.colors ?? {}).map(([k, v]) => [k, typeof v === 'number' ? hex(v) : v]));
   const body = (DRAW[def.id] ?? blob)(c, shy);
   const zzz = shy ? '<g class="cr-zzz"><text x="34" y="-96" font-size="20">z</text><text x="46" y="-114" font-size="15">z</text></g>' : '';
-  return `<g class="creature cr-${def.id} ${shy ? 'shy' : 'awake'}" transform="translate(${x} ${y}) scale(${scale})">`
-    + `<g class="cr-idle">${body}</g>${zzz}</g>`;
+  const burst = celebrate ? '<circle class="cr-burst" cx="0" cy="-52" r="14"/>' : '';
+  return `<g class="creature cr-${def.id} ${shy ? 'shy' : 'awake'}${celebrate ? ' celebrate' : ''}" transform="translate(${x} ${y}) scale(${scale})">`
+    + `${burst}<g class="cr-idle">${body}</g>${zzz}</g>`;
 }
 
 // A whole standalone SVG (collection book, place card portrait).

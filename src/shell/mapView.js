@@ -9,6 +9,13 @@ import { creaturePortrait } from '../art/creatures.js';
 
 const reducedMotion = () => globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
 
+// Pure: which creature ids are newly befriended (for the celebration burst).
+export function newlyCaughtIds(prev, next) {
+  const out = [];
+  for (const id of next) if (!prev.has(id)) out.push(id);
+  return out;
+}
+
 export function createMapView({ root, creatures, getCaught, getItemIcons, onArrive, onAction }) {
   root.innerHTML = `<div id="map-scroll"><div id="map-page"><div id="map-art"></div></div></div>
     <section id="place-card" aria-live="polite">
@@ -24,8 +31,12 @@ export function createMapView({ root, creatures, getCaught, getItemIcons, onArri
   let travel = null; // { to, route, start, dur, raf }
   let avatar = null;
 
+  let lastCaught = new Set(getCaught());
   function render() {
-    page.innerHTML = mapSvg({ creatures, caught: getCaught(), itemIcons: getItemIcons() });
+    const caughtNow = getCaught();
+    const celebrate = new Set(newlyCaughtIds(lastCaught, caughtNow));
+    lastCaught = new Set(caughtNow);
+    page.innerHTML = mapSvg({ creatures, caught: caughtNow, itemIcons: getItemIcons(), celebrate });
     avatar = page.querySelector('#map-avatar');
     for (const p of PLACES) {
       const b = document.createElement('button');
@@ -87,6 +98,25 @@ export function createMapView({ root, creatures, getCaught, getItemIcons, onArri
     btn.onclick = () => { if (!travel) onAction(p.id); };
   }
 
+  // A soft sparkle where the avatar steps (transform/opacity only).
+  function sparkle(pt) {
+    const svg = page.querySelector('svg');
+    if (!svg?.appendChild) return;
+    let fx = page.querySelector('#trail-fx');
+    if (!fx) {
+      fx = document.createElementNS('http://www.w3.org/2000/svg', 'g');
+      fx.id = 'trail-fx';
+      svg.appendChild(fx);
+    }
+    const c = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+    c.setAttribute('cx', pt.x.toFixed(1));
+    c.setAttribute('cy', (pt.y + 4).toFixed(1));
+    c.setAttribute('r', '7');
+    c.setAttribute('class', 'fx-spark');
+    fx.appendChild(c);
+    setTimeout(() => c.remove(), 750);
+  }
+
   function tapPlace(id) {
     if (travel) {
       finish(); // second tap arrives now; a different place sets off from there
@@ -111,6 +141,7 @@ export function createMapView({ root, creatures, getCaught, getItemIcons, onArri
       const pt = pointAlong(travel.route.points, eased);
       placeAvatar(pt, pt.angle);
       avatar?.classList.add('walking');
+      if (!reducedMotion()) sparkle(pt);
       follow(pt);
       if (t >= 1) finish(); else travel.raf = requestAnimationFrame(step);
     };

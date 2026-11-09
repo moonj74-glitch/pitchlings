@@ -159,8 +159,9 @@ function fireflies(rng, cx, cy, n) {
 }
 
 // ---------------- the whole page ----------------
-// caught: Set of befriended creature ids; itemIcons: emoji of placed items.
-export function mapSvg({ creatures = [], caught = new Set(), itemIcons = [] } = {}) {
+// caught: Set of befriended creature ids; itemIcons: emoji of placed items;
+// celebrate: Set of creature ids befriended since the last render (burst fx).
+export function mapSvg({ creatures = [], caught = new Set(), itemIcons = [], celebrate = new Set() } = {}) {
   const rng = makeRng(11);
   const regionGlows = Object.entries(REGIONS).map(([id, r]) => {
     const ps = PLACES.filter((p) => p.region === id);
@@ -185,11 +186,11 @@ export function mapSvg({ creatures = [], caught = new Set(), itemIcons = [] } = 
     if (p.kind === 'circle') return lm(p, LM.observatory(), 1);
     const def = creatures.find((c) => c.id === p.creatureId);
     const home = LM.habitat[p.creatureId]?.() ?? '';
-    const cr = def ? creatureSvg(def, { mood: caught.has(def.id) ? 'awake' : 'shy', scale: 0.92 }) : '';
+    const cr = def ? creatureSvg(def, { mood: caught.has(def.id) ? 'awake' : 'shy', scale: 0.92, celebrate: celebrate.has(def.id) }) : '';
     return lm(p, `${home}${cr}`, 1);
   }).join('');
   const regionLabels = [
-    ['Pitch Grove', 150, 1095], ['Rhythm Valley', 790, 1010], ['Chord Meadow', 230, 520], ['Harmony Heights', 780, 400], ['Home Settlement', 500, 1745],
+    ['Pitch Grove', 150, 1095], ['Rhythm Valley', 790, 1010], ['Chord Meadow', 230, 520], ['Harmony Heights', 780, 400], ['Starlight Peak', 662, 252], ['Home Settlement', 500, 1745],
   ].map(([t, x, y]) => `<text class="region-label" x="${x}" y="${y}" text-anchor="middle">${t}</text>`).join('');
 
   return `<svg id="world-map" viewBox="0 0 ${MAP_W} ${MAP_H}" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Map of the Pitchlings island">

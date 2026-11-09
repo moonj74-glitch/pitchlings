@@ -552,6 +552,26 @@ html, body {
 .creature .cr-zzz text { fill: #fff6d8; font-weight: bold; animation: rise 3.5s ease-out infinite; }
 .creature .cr-zzz text:nth-child(2) { animation-delay: -1.6s; }
 .creature-portrait { overflow: visible; }
+.creature-card .swatch svg { width: 100%; height: 100%; display: block; }
+
+/* creature personalities: each idle animation expresses its musical concept */
+.creature.awake.cr-arpeggio .cr-idle { animation: noteSteps 2.6s ease-in-out infinite; }      /* climbs note steps one at a time */
+.creature.awake.cr-staccato .cr-bounce { animation: hopBurst 1.7s ease-in-out infinite; }     /* short separated bursts */
+.creature.awake.cr-legato .cr-idle { animation: glide 6s ease-in-out infinite; }              /* one smooth connected glide */
+.creature.awake.cr-fermata .cr-idle { animation: holdStill 5s ease-in-out infinite; }         /* holds, then a tiny release */
+.creature.awake.cr-fermata .cr-eyes { animation-duration: 7s; }                               /* slow blink while holding */
+.creature.celebrate .cr-idle { animation: celebrate 0.9s ease-out 3; }                        /* befriending celebration */
+.creature .cr-burst { fill: none; stroke: var(--accent); stroke-width: 5; transform-box: fill-box; transform-origin: center; animation: burst 0.9s ease-out 3; }
+#world-map .fx-spark { fill: #fff3a0; transform-box: fill-box; transform-origin: center; animation: spark 0.7s ease-out forwards; pointer-events: none; }
+
+@keyframes noteSteps { 0%, 15% { transform: translateY(0); } 22%, 40% { transform: translateY(-9px); } 47%, 65% { transform: translateY(-18px); } 72%, 90% { transform: translateY(-9px); } 100% { transform: translateY(0); } }
+@keyframes hopBurst { 0%, 30%, 58%, 100% { transform: translateY(0); } 13%, 44% { transform: translateY(-15px); } }
+@keyframes glide { 0%, 100% { transform: translateX(-9px) rotate(-1.5deg); } 50% { transform: translateX(9px) rotate(1.5deg); } }
+@keyframes holdStill { 0%, 88%, 100% { transform: scaleY(1); } 94% { transform: scaleY(0.985); } }
+@keyframes celebrate { 0% { transform: scale(1); } 30% { transform: scale(1.28) rotate(-7deg); } 60% { transform: scale(1.12) rotate(6deg); } 100% { transform: scale(1) rotate(0deg); } }
+@keyframes burst { from { transform: scale(0.3); opacity: 1; } to { transform: scale(4.5); opacity: 0; } }
+@keyframes spark { from { transform: scale(0.4); opacity: 1; } to { transform: scale(1.8); opacity: 0; } }
+
 
 @keyframes flow { to { stroke-dashoffset: -72; } }
 @keyframes twinkle { 0%, 100% { opacity: 0.25; } 50% { opacity: 1; } }
