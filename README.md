@@ -1,10 +1,10 @@
 # 🎵 Pitchlings
 
 A musical creature-collecting and building adventure for the browser (desktop + iPhone).
-Players travel guided trails on a small 3D island, meet creatures that each embody a real
-music concept, complete **real** musical challenges (note identification, singing, rhythm),
-and build chords, progressions and keys in three hands-on music-theory places. What they
-learn unlocks things for their own settlement at the Home Plot.
+Players travel an illustrated storybook island by tapping places on the map, befriend creatures
+that each embody a real music concept by completing **real** musical challenges (note
+identification, singing, rhythm), and build chords, progressions and keys in three hands-on
+music-theory places. What they learn unlocks decorations for their own Home Settlement.
 
 Teach by doing: discover → experiment → succeed → understand → apply.
 
@@ -12,8 +12,9 @@ Teach by doing: discover → experiment → succeed → understand → apply.
 
 The authoritative source is [moonj74-glitch/pitchlings](https://github.com/moonj74-glitch/pitchlings).
 Main is v0.1.1 (ChatGPT's bounded repair of Vibe's original build). Claude Code's working branch
-`claude/adoring-bell-qnl0a6` carries Vibe's playtest PR, its review and repairs, guided-trail
-navigation and the music-theory activities; it is **not merged** yet. See `HANDOFF.md`.
+`claude/adoring-bell-qnl0a6` carries Vibe's playtest and mobile-usability work (reviewed), the
+music-theory activities and the illustrated 2.5D world that replaced the 3D island; it is
+**not merged** yet. See `HANDOFF.md`. Vibe's next brief: `docs/VIBE_BRIEF.md`.
 The four original creatures and challenge types are kept. Other review ideas stay on hold
 until Jason approves them.
 
@@ -40,55 +41,52 @@ binds to loopback by default; it is not automatically exposed to other devices.
 ## Test
 
 ```bash
-npm test             # node --test: 218 tests — theory, staff, workshop, harmony, circle, trails, DSP, lifecycle, UI
+npm test             # node --test: 227 tests — map, settlement, theory, staff, workshop, harmony, circle, DSP, lifecycle, UI
 ```
 
-`tests/trails.test.js` builds the real island headlessly and checks that every stop is reachable
-from every other stop strictly along obstacle-free trails. `tests/theory.test.js` checks spelled
-chords, key signatures for all 15 keys, the circle of fifths and Roman numerals.
-
-Unit tests cover: note↔frequency↔name math (all 12 chromatic pitch classes, sharp/flat
-naming, cents), YIN pitch detection on synthesized signals (sine/voice-like/noise,
-octave-error checks, noise rejection), rhythm scoring (IOI-based, latency-cancelling),
-persistence save/load/migration, rarity/reward rolls, adaptive difficulty, and creature
-data integrity. The repair pass also tests actual worklet code with synthetic render
-quanta, mocked capture/UI lifecycles, input reset, building movement and terrain raycasts.
-**These are not a full browser playthrough or a real iPhone microphone test** — see HANDOFF.md.
+`tests/map.test.js` checks that every place reaches every other place along continuous winding
+paths and that 3D-era saved locations map onto the new places. `tests/settlement.test.js` checks
+the garden rules and the migration of old world-coordinate buildings. `tests/theory.test.js` checks
+spelled chords, key signatures for all 15 keys, the circle of fifths and Roman numerals.
+Unit tests also cover pitch math, YIN pitch detection on synthesized signals, rhythm scoring,
+saves, rewards, difficulty and challenge lifecycles. **These are not a real iPhone or live
+microphone test** — see HANDOFF.md.
 
 ## How to play (mobile-first)
 
-- **Getting around:** no joystick and no camera to steer. The trail bar at the bottom lists every
-  place: ⛲ Tonic Plaza, the four creature shrines, 🎹 Chord Workshop, 🏛️ Harmony Hall,
-  🔭 Circle of Fifths and 🏠 Home Plot. Tap one and you walk there along the trail (a few seconds);
-  tap it again to arrive at once. Tapping a place in the scene does the same. The camera keeps one
-  fixed angle and simply follows. Your current place is saved.
-- **Starting things:** the card above the trail bar shows where you are and one big button for
-  that place's activity. Chips only travel; they never start an activity by accident.
-- **Creature challenges:** note ID (🧭 Guided practice with 12 → 4 → 2 hints, or 🎯 Test myself),
-  rhythm tap-back with a synchronised rhythm staff, singing and sing-from-memory (microphone).
-- **🎹 Chord Workshop:** start from a chord you hear and change its actual notes — raise, lower or
-  remove a note, or tap a piano key to add one. Every change plays immediately, renames the chord,
-  and marks exactly what changed on the keyboard and a treble staff. 16 transformations in four
-  tiers (major/minor/5 → sus and sevenths → diminished/augmented → colour chords) on any root.
-  A wrong turn is just another chord to hear and compare.
-- **🏛️ Harmony Hall:** the seven chords of a key by Roman numeral (and why I is upper-case, ii
-  lower-case, vii° diminished), chord positions with Root, Bass, Position and Function shown
-  separately, and a progression builder with presets, substitutions and named cadences.
-- **🔭 Circle of Fifths:** pick a key to see and hear its scale, key signature, relative minor,
-  neighbouring keys, I–IV–V and diatonic chords. The key you pick carries into the Workshop and Hall.
+- **The map:** an illustrated island — Home Settlement at the bottom, Pitch Grove and Rhythm Valley
+  with the creature habitats, Chord Meadow's workshop, Harmony Heights, and the Circle of Fifths
+  Observatory on Starlight Peak. Scroll the page; **tap any place** and your character travels there
+  along the winding path (about a second; tap again to arrive at once). No joystick, no camera.
+- **The place card** at the bottom says where you are; its one button starts that place's activity.
+- **Creatures** sleep 💤 until you befriend them by completing their challenge; then they wake up on
+  the map: note ID (🧭 Guided practice with 12 → 4 → 2 hints, or 🎯 Test myself), rhythm tap-back with
+  a synchronised rhythm staff, singing and sing-from-memory (microphone).
+- **🎹 Chord Workshop:** change a chord's actual notes and hear it become another chord, with the
+  change marked on a keyboard and a treble staff. 16 transformations from simple to advanced.
+- **🏛️ Harmony Hall:** Roman numerals in any key, chord positions (root, bass, inversion and
+  function kept separate) and a progression builder with named cadences.
+- **🔭 Circle of Fifths:** a key's scale, signature, relative minor, neighbours and chords; the key
+  carries into the Workshop and Hall.
 - **I read music:** a switch in each theory activity hides explanations and opens advanced work.
-- **🏠 Home Plot:** 🔨 walks you there and starts building; the camera frames the whole plot.
-  Chord Chimes, the Seventh Tower, the Cadence Bridge and the Fifths Lantern are earned through
-  the theory activities.
+- **🏡 Home Settlement** (🔨 or the Home card): a floating isometric garden. Pick a decoration,
+  tap a glowing spot; tap a placed one to move or remove it. Theory work unlocks Chord Chimes, the
+  Seventh Tower, the Cadence Bridge and the Fifths Lantern.
 
 ## Project layout
 
+Presentation and game logic are separate: `src/art` and `src/shell` draw and handle taps;
+`src/game`, `src/core` and `src/audio` hold the rules. Changing the art cannot break the learning.
+
 ```
-index.html            UI shell (HUD, overlays, panels)
-styles.css            all styling (mobile-first, safe-area aware)
+index.html            UI shell (map, settlement, HUD, overlays)
+styles.css            all styling (mobile-first, safe-area aware, reduced-motion aware)
 server.js             zero-dep static server (serves dist/ if built)
 src/
-  main.js             boot, game loop, shrine interaction, mic/build wiring
+  main.js             wires the music engine to the illustrated shell
+  map/places.js       pure: places, regions, winding paths, routes, legacy location migration
+  art/                pure SVG generators: mapScene, landmarks, creatures, items (settlement)
+  shell/              DOM presentation: mapView (map, pins, travel, place card), settlementView
   core/
     notes.js          pure music math (midi/freq/names/cents/scales/chords)
     theory.js         pure SPELLED theory: notes, intervals, chords, keys, circle, numerals
@@ -98,29 +96,23 @@ src/
     engine.js         WebAudio synth engine + instruments (piano/flute/bell/pluck/voice/click)
     pitchDetect.js    pure YIN pitch detection + smoothing + browser MicPitchTracker
   game/
-    data/creatures.js data-driven creature definitions (add entries to extend)
-    data/buildables.js placeable building items
+    data/creatures.js data-driven creature definitions
+    data/buildables.js decorations (theory items carry an `unlock`)
+    settlement.js     pure garden rules + migration of 3D-era placements
     challenges.js     note-ID, rhythm tap-back, sing-match, sing-from-memory runners
-    workshop.js       pure Chord Workshop model: edits, naming, diffs, quests, rewards
-    harmony.js        pure Harmony Hall model: numerals, positions, cadences, substitutions
+    workshop.js       pure Chord Workshop model
+    harmony.js        pure Harmony Hall model
     circle.js         pure circle-of-fifths relations and key-visit rewards
-    staff.js          pure treble-staff SVG renderer (key signatures, chords, accidentals)
-    noteId.js         pure note-ID logic: answer check, guided hints, verdict/interval text
-    notation.js       pure rhythm notation model (values, beams, ties, rests) + SVG renderer
+    staff.js          pure treble-staff SVG renderer
+    noteId.js         pure note-ID logic
+    notation.js       pure rhythm notation model + SVG renderer
     rhythm.js         pure rhythm scoring + pattern generation
-    rewards.js        rarity rolls, resource awards, achievements
-    stats.js          per-challenge stats + adaptive difficulty
-    building.js       place / move / remove / persist decorations
-  world/
-    world.js          island, water, sky, vegetation, shrines, home plot, obstacles
-    creatureMesh.js   procedural creature meshes + concept-expressive animations
-    navigation.js     pure island layout, trail graph, trail-only routing, nearest stop
-    stops.js          the places you can travel to (trail bar data)
-    player.js         avatar walking routes + fixed-angle follow camera
-  ui/ui.js            HUD, collection book/encyclopedia, mic dialog, piano fallback
-  ui/piano.js         playable keyboard component (real buttons, spoken names)
+    rewards.js, stats.js
+  ui/ui.js            HUD, collection book, mic dialog, piano fallback
+  ui/piano.js         playable keyboard component
   ui/theory/          Chord Workshop, Harmony Hall, Circle of Fifths screens + shared host
-tests/                node:test unit tests for all pure modules
+tests/                node:test unit tests
+docs/VIBE_BRIEF.md    scope and rules for Vibe's visual-polish branch
 ```
 
 ## Privacy
@@ -130,4 +122,4 @@ Nothing is recorded, stored, uploaded, or shared. No accounts, no purchases, no 
 
 ## License / assets
 
-All code and procedural art are original. Built with [three.js](https://threejs.org) (MIT).
+All code and art are original (hand-written SVG/CSS). No third-party runtime libraries.

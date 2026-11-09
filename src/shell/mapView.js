@@ -41,7 +41,7 @@ export function createMapView({ root, creatures, getCaught, getItemIcons, onArri
       page.appendChild(b);
     }
     markPins();
-    if (current && !travel) placeAvatar(placeById(current));
+    if (current && !travel) placeAvatar(standAt(placeById(current)));
   }
   const shortName = (p) => (p.kind === 'habitat' ? p.name.replace(/’s .*/, '') : p.name.replace(' Observatory', ''));
 
@@ -53,6 +53,9 @@ export function createMapView({ root, creatures, getCaught, getItemIcons, onArri
     }
   }
 
+  // Standing at a place, the avatar steps to one side so it never hides
+  // the creature or landmark it came to visit.
+  const standAt = (p) => ({ x: p.x + (p.x > 700 ? -78 : 78), y: p.y + 8 });
   function placeAvatar(pt, angle = 0) {
     if (!avatar || !pt) return;
     const flip = Math.cos(angle) < -0.2 ? -1 : 1;
@@ -120,7 +123,7 @@ export function createMapView({ root, creatures, getCaught, getItemIcons, onArri
     travel = null;
     current = to;
     avatar?.classList.remove('walking');
-    placeAvatar(placeById(to));
+    placeAvatar(standAt(placeById(to)));
     follow(placeById(to));
     markPins();
     showCard();
@@ -129,7 +132,7 @@ export function createMapView({ root, creatures, getCaught, getItemIcons, onArri
 
   return {
     render,
-    setPlace(id, { scroll: doScroll = true } = {}) { current = id; travel = null; placeAvatar(placeById(id)); markPins(); showCard(); if (doScroll) follow(placeById(id), false); },
+    setPlace(id, { scroll: doScroll = true } = {}) { current = id; travel = null; placeAvatar(standAt(placeById(id))); markPins(); showCard(); if (doScroll) follow(placeById(id), false); },
     get current() { return current; },
     get traveling() { return !!travel; },
     goTo: tapPlace,

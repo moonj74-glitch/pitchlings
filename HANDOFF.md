@@ -1,4 +1,83 @@
-# Pitchlings — guided trails and interactive music theory (PITCHLINGS CLAUDEv2)
+# Pitchlings — illustrated storybook world (PITCHLINGS VISUALv2)
+
+Date: November 9, 2026. Branch `claude/adoring-bell-qnl0a6`. **Not merged; nothing deployed.**
+Main is unchanged at `43e3a7c`.
+
+## What changed
+
+| Commit | Work |
+| --- | --- |
+| `a9fc99a` (fast-forward) | Vibe's `vibe/mobile-usability-08d041` merged after review: 44 px targets, scrolling piano strip, readable staff widths, reload/recovery tests. |
+| `7fb5d0d` | Review fix to Vibe's piano: a touch plays on lift without movement, so scrolling the strip never adds or removes a Workshop note. |
+| `346dd2a` | **The 3D island is gone.** Illustrated 2.5D storybook map (HTML/CSS/SVG, no engine), tap a place to travel along winding paths, place card with one start button, creatures that sleep until befriended, isometric Home Settlement with migration. three.js removed (app JS 655 kB → 159 kB). |
+| (this commit) | Avatar stands beside a place instead of covering its creature; docs and Vibe's brief. |
+
+Presentation and logic are separate: `src/map` (pure places/paths/routes), `src/art` (pure SVG),
+`src/shell` (DOM). The music engine (`src/game`, `src/core`, `src/audio`, `src/ui/theory`) was not
+changed except the save sanitiser below. Removed with the 3D world (still in Git history):
+`src/world/*`, `src/game/building.js`, and their tests.
+
+## Save migration (documented)
+
+- **Location:** 3D-era trail stops map to places — `plaza`/`plot` → `settlement`, `shrine-0..3` →
+  `arpeggio`, `staccato`, `legato`, `fermata`, `circle` → `observatory`; unknown → `settlement`.
+- **Buildings** (`src/game/settlement.js`, `migratePlacements`): each `{ id, itemId, x, z, rotY }`
+  gains `cell: [col, row]` on a 7 × 7 garden. Inside the old Home Plot fence (centre −18, 20;
+  16 × 14 m) → same relative cell; anywhere else → nearest free cell to the clamped position;
+  collisions → nearest free cell; board full → `stored: true` (shown in the tray, placeable later).
+  Nothing is deleted; original `x`, `z`, `rotY` stay in the save. Running it twice changes nothing.
+- **Storage fix:** the loader used to drop any placement without `x`/`z`; grid placements and
+  stored items now survive reload (found in a browser run, regression-tested).
+
+## Verification
+
+- `npm test` **227/227**; `npm run build` passes.
+- New tests: `map` (every place to every place on continuous winding paths, routes symmetric,
+  paths wind and stay on the page, travel timing, legacy locations), `settlement` (migration of
+  inside/outside/colliding/overflowing placements, idempotent, economy, move/remove, locks, draw
+  order, save/reload of grid placements), updated `mobileReliability` and `uiTargets`.
+- **Real browser: headless Chromium, 390 × 844 touch (and 844 × 390), desktop Linux:**
+  - an old 3D-era save loads at the right place, with buildings on sensible tiles;
+  - tap-to-travel animates along the path (second tap arrives in under 50 ms);
+  - Arpeggio befriended through five note-ID rounds wakes up on the map and in the card;
+  - the Chord Workshop opens in the saved key; rhythm notation lights during playback;
+  - the fake-mic singing challenge releases the mic on close;
+  - Harmony Hall, the Observatory and the collection book open;
+  - the settlement places a decoration by a real finger tap, then moves and removes;
+  - back on the map the garden shows the decorations; reload keeps location, creatures, placements,
+    shards, stats and theory progress exactly;
+  - no page errors.
+  - Found and fixed in these runs: pins offset from landmarks, solid observatory ring, HUD covering
+    the settlement's Map button, decorations lost on reload, settlement sky seam, avatar covering
+    creatures.
+
+## Still unverified / limitations
+
+- Nothing on a real iPhone yet: Safari rendering, animation smoothness, scrolling feel, tap accuracy.
+- Settlement tiles are about 52 × 26 px on a 390 px phone (below the 44 px guideline); taps work
+  because tiles touch, but Vibe's brief asks for a better touch target.
+- One SVG blur filter (region glows) may cost frames on older iPhones; brief asks Vibe to measure.
+- The collection book still uses emoji swatches, not the new creature drawings.
+- Only the four catchable creatures have bespoke drawings; future creatures fall back to a blob.
+
+## Collaboration
+
+Vibe's brief: `docs/VIBE_BRIEF.md` (branch `vibe/visual-polish-08d041`; owns `src/art`,
+`src/shell`, the ILLUSTRATED WORLD CSS; not the music engine or save format). Claude reviews and
+merges Vibe's branch into this one. Until then Claude will not edit `src/art`, `src/shell` or that
+CSS section, to avoid conflicts.
+
+## Next step
+
+Jason's look on an iPhone after a private deploy, Vibe's polish branch, then (if approved) the
+creature drawings in the collection book and creatures performing progressions at the settlement.
+
+---
+
+# Pitchlings — guided trails and interactive music theory (PITCHLINGS CLAUDEv2, preserved)
+
+> Superseded for presentation: the 3D island, trail bar and fixed camera described below were
+> replaced by the illustrated map in `346dd2a`. The music-theory activities stand unchanged.
 
 Date: November 9, 2026. Branch `claude/adoring-bell-qnl0a6`, continuing from `2a44aeb`.
 **Not merged; nothing deployed.** Main is unchanged at `43e3a7c`.
