@@ -1,4 +1,21 @@
-# Pitchlings — Vibe's polish integrated (PITCHLINGS VIBEPOLISHv3)
+# Pitchlings — deployment-ready checkpoint (PITCHLINGS PREDEPLOYv1)
+
+Date: November 9, 2026. Branch `claude/adoring-bell-qnl0a6`, verified code commit `e04b53b`.
+Main unchanged at `43e3a7c`; draft PR #1 left open and unmerged; nothing deployed.
+**Deployment instructions: `docs/DEPLOY_HANDOFF.md`.**
+
+- Browser acceptance (headless Chromium, 5 screen sizes, full journey, 18 functional checks)
+  found and fixed: collapsed Workshop quest list and squashed rhythm staff at 320 px; settlement
+  opening on the cottage only on short phones; overlays not behaving as dialogs (focus, inert
+  background, Escape); map animation load (30 fps at 6× CPU throttle → 60; paused under panels).
+- Added `npm run check` (tests + build + `scripts/verify-dist.mjs` static-output check).
+- `npm test` 253/253; build 4 files, ~201 kB; no backend; relative paths; HTTPS for the mic.
+- No new work handed to Vibe: its polish is integrated and nothing needed a separate review.
+- Remaining: real-iPhone Safari test (not done by anyone yet); garden tile-size judgement.
+
+---
+
+# Pitchlings — Vibe's polish integrated (PITCHLINGS VIBEPOLISHv3, preserved)
 
 Date: November 9, 2026. Branch `claude/adoring-bell-qnl0a6`. Main unchanged at `43e3a7c`; nothing deployed.
 

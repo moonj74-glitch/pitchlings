@@ -21,6 +21,12 @@ until Jason approves them.
 The `.openai/hosting.json` manifest identifies the private HTTPS playtest deployment.
 The hosting repository is a deployment mirror; continue development in the GitHub repository.
 
+## Deploy
+
+Static site, no backend. See **`docs/DEPLOY_HANDOFF.md`** for the exact commit, build, output
+directory (`dist/`), HTTPS/microphone notes, keeping it separate from the existing playtest, and
+the smoke test.
+
 ## Run it
 
 ```bash
@@ -41,7 +47,8 @@ binds to loopback by default; it is not automatically exposed to other devices.
 ## Test
 
 ```bash
-npm test             # node --test: 227 tests — map, settlement, theory, staff, workshop, harmony, circle, DSP, lifecycle, UI
+npm test             # node --test: 253 tests — map, settlement, theory, staff, workshop, harmony, circle, DSP, lifecycle, UI
+npm run check        # tests + production build + static-output check (scripts/verify-dist.mjs)
 ```
 
 `tests/map.test.js` checks that every place reaches every other place along continuous winding
