@@ -431,3 +431,39 @@ html, body {
 .ws-book-row { display: flex; flex-wrap: wrap; gap: 5px; }
 .ws-book-chip { font-size: 11px; padding: 3px 8px; border-radius: 999px; background: rgba(255,255,255,0.08); opacity: 0.6; }
 .ws-book-chip.found { background: rgba(110, 231, 160, 0.25); opacity: 1; }
+
+/* harmony hall */
+.hall-section { display: flex; flex-direction: column; gap: 8px; border-top: 1px solid rgba(255,255,255,0.15); padding-top: 10px; }
+.hall-section h3, .hall-head h3 { margin: 0; font-size: 17px; }
+.hall-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.ch-btn.small { font-size: 13px; padding: 6px 10px; }
+.hall-seven, .hall-palette { display: grid; grid-template-columns: repeat(7, 1fr); gap: 5px; }
+.hall-chord { font: inherit; cursor: pointer; border-radius: 12px; border: 2px solid rgba(255,255,255,0.3); padding: 8px 2px; color: var(--text);
+  display: flex; flex-direction: column; align-items: center; gap: 2px; min-height: 52px; }
+.hall-chord.small { min-height: 40px; padding: 6px 2px; font-weight: bold; font-size: 15px; }
+.hall-num { font-size: 18px; font-weight: bold; font-family: Georgia, 'Times New Roman', serif; }
+.hall-sym { font-size: 11px; opacity: 0.9; }
+.q-maj, .q-maj7, .q-dom7 { background: rgba(255, 209, 102, 0.22); }
+.q-min, .q-min7 { background: rgba(126, 240, 255, 0.18); }
+.q-dim, .q-m7b5 { background: rgba(201, 139, 255, 0.25); }
+.hall-chord.on, .hall-slot.on { border-color: var(--accent); box-shadow: 0 0 0 2px rgba(255, 209, 102, 0.4); }
+.hall-info-main { font-size: 15px; text-align: center; }
+.hall-why { font-size: 13px; opacity: 0.9; line-height: 1.45; background: rgba(255,255,255,0.06); border-radius: 10px; padding: 8px 10px; }
+.hall-inv { display: flex; gap: 6px; flex-wrap: wrap; }
+.hall-facts { display: grid; grid-template-columns: repeat(2, 1fr); gap: 6px; }
+.hall-fact { display: flex; flex-direction: column; background: var(--panel-light); border-radius: 10px; padding: 6px 8px; border: 2px solid transparent; }
+.hall-fact span { font-size: 11px; opacity: 0.8; }
+.hall-fact b { font-size: 18px; }
+.hall-fact.root { border-color: #8e7bff; }
+.hall-fact.bass { border-color: #1f9d68; }
+.hall-presets { display: flex; gap: 6px; flex-wrap: wrap; }
+.hall-sub { font-size: 12px; opacity: 0.85; }
+.hall-slots { display: flex; gap: 6px; flex-wrap: wrap; min-height: 54px; align-items: center; }
+.hall-slot { font: inherit; cursor: pointer; color: var(--text); border-radius: 12px; border: 2px solid rgba(255,255,255,0.3); padding: 6px 10px;
+  display: flex; flex-direction: column; align-items: center; min-width: 56px; font-family: Georgia, serif; font-size: 17px; }
+.hall-slot small { font-family: inherit; font-size: 11px; opacity: 0.85; }
+.hall-slot.playing { border-color: var(--good); transform: scale(1.08); }
+.hall-edit { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; background: rgba(255,255,255,0.06); border-radius: 12px; padding: 8px; }
+.hall-edit .ch-btn { font-size: 13px; padding: 7px 10px; }
+.hall-cadence { text-align: center; font-size: 15px; padding: 6px; border-radius: 10px; background: rgba(255,255,255,0.06); }
+.hall-cadence.c-authentic, .hall-cadence.c-plagal { color: var(--good); }
