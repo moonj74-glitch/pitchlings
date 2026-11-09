@@ -91,7 +91,7 @@ html, body {
 /* ---------- Overlays / panels ---------- */
 .overlay {
   position: absolute; inset: 0; z-index: 30;
-  background: rgba(10, 6, 30, 0.55); backdrop-filter: blur(3px);
+  background: rgba(10, 6, 30, 0.72); /* no backdrop-filter: blur is frame-costly on iOS */
   display: flex; align-items: center; justify-content: center; padding: 12px;
 }
 .panel {
@@ -275,7 +275,7 @@ html, body {
 .notation .rest-stroke { fill: none; stroke: #cfc4f5; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
 .notation .nev.lit .head, .notation .nev.lit .flag, .notation .nev.lit .dot { fill: var(--accent); stroke: var(--accent); }
 .notation .nev.lit .stem, .notation .nev.lit .tie { stroke: var(--accent); }
-.notation .nev.lit .head { filter: drop-shadow(0 0 5px var(--accent)); }
+.notation .nev.lit .head { stroke-width: 2.5; }
 .notation .nev.tapped .head, .notation .nev.tapped .flag, .notation .nev.tapped .dot { fill: var(--good); stroke: var(--good); }
 .notation .nev.tapped .stem, .notation .nev.tapped .tie { stroke: var(--good); }
 .notation .head.hollow { fill: none !important; }
@@ -495,6 +495,7 @@ html, body {
 /* map art details */
 #world-map .island-cliff { fill: #6b4a2c; }
 #world-map .island-sand { fill: #f3dfb0; }
+#world-map .island-foam { fill: none; stroke: rgba(255, 255, 255, 0.55); stroke-width: 4; stroke-dasharray: 6 18; animation: flow 6s linear infinite; }
 #world-map .atm-sea path { fill: none; stroke: rgba(255, 255, 255, 0.25); stroke-width: 3; }
 #world-map .river-bank { fill: none; stroke: #e9d7a8; stroke-width: 34; stroke-linecap: round; }
 #world-map .river { fill: none; stroke: url(#g-river); stroke-width: 24; stroke-linecap: round; }
@@ -627,7 +628,34 @@ html, body {
 .st-item.s-locked, .st-item.s-expensive { opacity: 0.5; }
 
 @media (prefers-reduced-motion: reduce) {
-  #world-map *, .st-svg *, .creature * { animation: none !important; }
+  #world-map *, .st-svg *, .creature *, #map-view *, #place-card, .toast, .hud-btn, .place-pin { animation: none !important; transition: none !important; }
+  #map-scroll { scroll-behavior: auto !important; }
 }
 /* while decorating, toasts sit under the header instead of over the garden */
 body.in-settlement #toast-area { bottom: auto; top: calc(178px + env(safe-area-inset-top)); }
+
+/* wide screens / iPad: the map is a centred storybook card over a starry sky */
+@media (min-width: 900px) {
+  #map-view {
+    background:
+      radial-gradient(1.6px 1.6px at 12% 22%, rgba(255,255,255,0.9), transparent 60%),
+      radial-gradient(1.2px 1.2px at 32% 68%, rgba(255,255,255,0.7), transparent 60%),
+      radial-gradient(1.8px 1.8px at 55% 12%, rgba(255,246,216,0.9), transparent 60%),
+      radial-gradient(1.2px 1.2px at 74% 48%, rgba(255,255,255,0.65), transparent 60%),
+      radial-gradient(1.6px 1.6px at 90% 30%, rgba(255,255,255,0.85), transparent 60%),
+      radial-gradient(1.2px 1.2px at 84% 82%, rgba(255,255,255,0.6), transparent 60%),
+      linear-gradient(180deg, #120a33 0%, #3a2481 22%, #2a5fa8 45%, #1d4f8f 100%);
+  }
+  #map-page { border-radius: 0 0 28px 28px; overflow: hidden; box-shadow: 0 0 90px rgba(0, 0, 0, 0.55); }
+}
+
+/* very narrow phones (iPhone SE 320px): keep the place card readable */
+@media (max-width: 360px) {
+  #place-card { grid-template-columns: 58px 1fr; padding: 8px 10px 10px; gap: 4px 8px; }
+  #place-card .pc-art { width: 58px; height: 54px; }
+  #place-card .pc-art svg { width: 58px; height: 54px; }
+  #place-card .pc-title { font-size: 17px; }
+  #place-card .pc-blurb { font-size: 12px; }
+  .place-pin .pin-label { font-size: 11px; padding: 3px 7px; }
+  .resource-chip { font-size: 15px; padding: 5px 10px; }
+}
