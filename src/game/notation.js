@@ -189,7 +189,9 @@ export function renderNotationSvg(model, { leftPad = 62, staffY = 48, height = 7
   }
   const width = r1(x + 6);
   const parts = [];
-  parts.push(`<svg viewBox="0 0 ${width} ${height}" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="${esc(describeNotation(model))}">`);
+  // Readable floor proportional to the drawing: one bar always fits a 320 px
+  // phone whole; a two-bar steady beat may scroll a little.
+  parts.push(`<svg viewBox="0 0 ${width} ${height}" style="min-width:${Math.round(width * 0.75)}px" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="${esc(describeNotation(model))}">`);
   // Percussion (neutral) clef + time signature.
   parts.push(`<rect class="clef" x="8" y="${staffY - 10}" width="3.5" height="20"/><rect class="clef" x="14.5" y="${staffY - 10}" width="3.5" height="20"/>`);
   parts.push(`<text class="ts" x="34" y="${staffY - 4}" font-size="22" font-weight="bold" text-anchor="middle">${model.beatsPerBar}</text>`);

@@ -1,7 +1,7 @@
 {
   "name": "pitchlings",
-  "version": "0.1.1",
-  "description": "Pitchlings - a 3D musical creature-collecting adventure game. Teach by doing: real pitch, rhythm, harmony and building gameplay.",
+  "version": "0.3.0",
+  "description": "Pitchlings - an illustrated musical creature-collecting adventure. Teach by doing: real pitch, rhythm, harmony and building gameplay.",
   "type": "module",
   "license": "UNLICENSED",
   "private": true,
@@ -10,7 +10,9 @@
     "build": "vite build",
     "preview": "vite preview",
     "serve": "node server.js",
-    "test": "node --test \"tests/*.test.js\""
+    "test": "node --test \"tests/*.test.js\"",
+    "verify:dist": "node scripts/verify-dist.mjs",
+    "check": "npm test && npm run build && npm run verify:dist"
   },
   "devDependencies": {
     "vite": "^8.3.6"

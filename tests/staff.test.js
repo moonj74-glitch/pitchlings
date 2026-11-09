@@ -58,3 +58,14 @@ test('several chords lay out left to right with labels', () => {
   assert.equal(count(svg, /class="staff-chord /g), 4);
   assert.equal(count(svg, /class="chord-label"/g), 4);
 });
+
+test('staffs carry a proportional readable floor: one or two chords fit a 320 px phone, seven may scroll', async () => {
+  const { renderNotationSvg, buildNotation } = await import('../src/game/notation.js');
+  const floor = (svg) => Number(svg.match(/min-width:(\d+)px/)[1]);
+  const two = renderStaff({ chords: [{ notes: buildChord(N('A4'), 'maj') }, { notes: buildChord(N('A4'), 'min') }] });
+  assert.ok(floor(two) <= 260, `start/now staff fits (${floor(two)} px)`);
+  const seven = renderStaff({ chords: Array.from({ length: 7 }, () => ({ notes: buildChord(N('C4'), 'maj') })), chordGap: 50 });
+  assert.ok(floor(seven) > floor(two));
+  const bar = renderNotationSvg(buildNotation([1, 1, 1, 1].map((b) => ({ beats: b, note: true }))));
+  assert.ok(floor(bar) <= 260, `one rhythm bar fits (${floor(bar)} px)`);
+});

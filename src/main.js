@@ -13,6 +13,7 @@ import { openTheory, closeTheory } from './ui/theory/index.js';
 import { startChallenge } from './game/challenges.js';
 import { createMapView } from './shell/mapView.js';
 import { createSettlementView } from './shell/settlementView.js';
+import { installOverlayFocus } from './shell/overlays.js';
 import { UI } from './ui/ui.js';
 
 const $ = (s) => document.querySelector(s);
@@ -172,6 +173,13 @@ const theoryCtx = {
   onRewards: () => ui.updateResources(),
   open: (kind) => { closeTheory(); openTheory(kind, theoryCtx); },
 };
+
+// Overlays behave as modal dialogs: focus moves in, the world behind is inert,
+// Escape closes, focus returns.
+installOverlayFocus({
+  overlays: ['challenge-overlay', 'theory-overlay', 'collection-overlay', 'mic-overlay', 'modal-overlay'].map((id) => document.getElementById(id)),
+  background: [$('#map-view'), $('#settlement-view'), $('#hud-top-right')], // toasts stay readable
+});
 
 // ---------- title screen ----------
 $('#btn-start').onclick = async () => {

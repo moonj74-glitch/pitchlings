@@ -84,7 +84,10 @@ const regionAt = (x, y) => {
 
 function tree(x, y, s, rng) {
   const greens = [['#3f9b62', '#57b878'], ['#2f8a57', '#4caf6f'], ['#4aa36b', '#6cc788']][rng.int(0, 2)];
-  const fruit = rng.next() < 0.45 ? `<circle class="sc-fruit" cx="${f(x + 10 * s)}" cy="${f(y - 52 * s)}" r="${f(4 * s)}" style="animation-delay:${f(rng.range(0, 3))}s"/>` : '';
+  // Only about a third of the fruit pulses (chosen by position, so the seeded
+  // layout is unchanged); the rest glow steadily. Keeps phones at 60 fps.
+  const pulse = Math.floor(x * 7 + y * 13) % 3 === 0 ? ' pulse' : '';
+  const fruit = rng.next() < 0.45 ? `<circle class="sc-fruit${pulse}" cx="${f(x + 10 * s)}" cy="${f(y - 52 * s)}" r="${f(4 * s)}" style="animation-delay:${f(rng.range(0, 3))}s"/>` : '';
   return `<g class="sc-tree"><ellipse class="sc-shadow" cx="${f(x)}" cy="${f(y + 2)}" rx="${f(24 * s)}" ry="${f(6 * s)}"/>`
     + `<rect fill="#8b5e34" x="${f(x - 4 * s)}" y="${f(y - 24 * s)}" width="${f(8 * s)}" height="${f(26 * s)}" rx="2"/>`
     + `<circle fill="${greens[0]}" cx="${f(x)}" cy="${f(y - 46 * s)}" r="${f(28 * s)}"/>`
@@ -146,7 +149,7 @@ function stars(rng) {
   let out = '';
   for (let i = 0; i < 70; i++) {
     const x = rng.range(10, 990), y = rng.range(10, 470);
-    out += `<circle class="atm-star" cx="${f(x)}" cy="${f(y)}" r="${f(rng.range(1, 2.8))}" style="animation-delay:${f(rng.range(0, 4))}s"/>`;
+    out += `<circle class="atm-star${i % 3 ? ' still' : ''}" cx="${f(x)}" cy="${f(y)}" r="${f(rng.range(1, 2.8))}" style="animation-delay:${f(rng.range(0, 4))}s"/>`;
   }
   return out;
 }
@@ -243,7 +246,7 @@ export function mapSvg({ creatures = [], caught = new Set(), itemIcons = [], cel
   <circle cx="500" cy="60" r="0" fill="none"/>
   <g class="landmarks">${landmarks}</g>
   <g class="region-labels">${regionLabels}</g>
-  <g class="atm-fireflies">${fireflies(rng, 270, 1150, 16)}${fireflies(rng, 780, 1150, 8)}${fireflies(rng, 500, 1560, 6)}</g>
+  <g class="atm-fireflies">${fireflies(rng, 270, 1150, 9)}${fireflies(rng, 780, 1150, 5)}${fireflies(rng, 500, 1560, 3)}</g>
   <g class="atm-notes"><text x="230" y="1240">♪</text><text x="330" y="1020">♫</text><text x="820" y="1080">♪</text><text x="160" y="1120">♩</text><text x="700" y="520">♫</text></g>
   <rect width="${MAP_W}" height="${MAP_H}" fill="url(#g-vignette)" pointer-events="none"/>
   <g id="map-avatar" transform="translate(500 1585)">${avatarSvg()}</g>

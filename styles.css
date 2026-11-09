@@ -114,6 +114,9 @@ html, body {
 /* ---------- Challenge ---------- */
 .challenge-panel { width: min(520px, 94vw); }
 #ch-body { display: flex; flex-direction: column; gap: 12px; align-items: center; }
+/* sections inside scrolling panels keep their natural height (a scrollable
+   child of a flex column could otherwise shrink to nothing at 320 px) */
+#ch-body > *, #theory-body > *, .ws-card > *, .cof-info > *, .hall-section > * { flex-shrink: 0; }
 .ch-instructions { text-align: center; font-size: 15px; line-height: 1.45; opacity: 0.95; }
 .ch-rounds { display: flex; gap: 6px; }
 .ch-rounds .dot { width: 14px; height: 14px; border-radius: 50%; background: rgba(255,255,255,0.2); }
@@ -261,7 +264,7 @@ html, body {
 /* ---------- rhythm notation view ---------- */
 /* Light symbols on the dark challenge panel; highlight = sounding, green = tapped. */
 .notation { width: 100%; max-width: 460px; background: rgba(255, 255, 255, 0.07); border: 2px solid rgba(255, 255, 255, 0.2); border-radius: 14px; padding: 6px 4px; overflow-x: auto; -webkit-overflow-scrolling: touch; }
-.notation svg { width: 100%; height: auto; min-height: 64px; min-width: 440px; display: block; }
+.notation svg { width: 100%; height: auto; min-height: 64px; display: block; } /* min-width is set per staff by the renderer */
 .notation .staff, .notation .bar { stroke: var(--text); stroke-width: 2; }
 .notation .clef, .notation .bar-final, .notation .beam { fill: var(--text); }
 .notation .ts { fill: var(--text); font-family: Georgia, 'Times New Roman', serif; }
@@ -310,7 +313,7 @@ html, body {
 .key-picker option { color: #111; }
 .reader-toggle input { width: 24px; height: 24px; }
 .staff-view { width: 100%; background: #fbf8ff; border-radius: 14px; padding: 4px 6px; overflow-x: auto; -webkit-overflow-scrolling: touch; }
-.staff-view svg { width: 100%; height: auto; max-height: 190px; min-width: 560px; display: block; }
+.staff-view svg { width: 100%; height: auto; max-height: 190px; display: block; } /* min-width is set per staff by the renderer */
 .staff-view .staff-line, .staff-view .ledger { stroke: #2a1b4e; stroke-width: 1.2; }
 .staff-view .clef { fill: none; stroke: #2a1b4e; stroke-width: 2.4; stroke-linecap: round; }
 .staff-view .clef-dot { fill: #2a1b4e; }
@@ -505,7 +508,8 @@ html, body {
 #world-map .path-main { fill: none; stroke: #f6e3b4; stroke-width: 22; stroke-linecap: round; }
 #world-map .path-dots { fill: none; stroke: #e4c98f; stroke-width: 5; stroke-linecap: round; stroke-dasharray: 2 16; }
 #world-map .sc-shadow, #world-map .lm-shadow, #world-map .cr-shadow, .it-shadow { fill: rgba(30, 20, 60, 0.22); }
-#world-map .sc-fruit { fill: #ffe27a; animation: glow 3s ease-in-out infinite; }
+#world-map .sc-fruit { fill: #ffe27a; opacity: 0.85; }
+#world-map .sc-fruit.pulse { animation: glow 3s ease-in-out infinite; }
 #world-map .lm-window { fill: #ffe9a0; }
 #world-map .lm-numerals { fill: #6b52c9; font: bold 15px Georgia, serif; }
 #world-map .lm-orb, #world-map .lm-ring circle { fill: #ffd166; }
@@ -528,6 +532,7 @@ html, body {
 #world-map .bridge { filter: none; }
 #world-map .region-label { font: italic bold 34px Georgia, 'Times New Roman', serif; fill: #fff6e6; stroke: rgba(40, 25, 80, 0.75); stroke-width: 7px; paint-order: stroke; letter-spacing: 1px; }
 #world-map .atm-star { fill: #fff; animation: twinkle 3.2s ease-in-out infinite; }
+#world-map .atm-star.still { animation: none; opacity: 0.7; }
 #world-map .atm-aurora { animation: aurora 9s ease-in-out infinite; }
 #world-map .atm-cloud, .st-svg .atm-cloud { fill: rgba(255, 255, 255, 0.75); animation: drift 80s linear infinite; }
 #world-map .atm-firefly { fill: #fff3a0; animation: firefly 5s ease-in-out infinite; }
@@ -664,3 +669,8 @@ body.in-settlement #toast-area { bottom: auto; top: calc(178px + env(safe-area-i
   .place-pin .pin-label { font-size: 11px; padding: 3px 7px; }
   .resource-chip { font-size: 15px; padding: 5px 10px; }
 }
+
+/* Performance (measured with 4-6x CPU throttling): the map's ambient
+   animation pauses while a panel covers it (the map is inert then), so
+   activities — especially rhythm timing — get the whole frame budget. */
+#map-view[inert] *, #map-view.hidden * { animation-play-state: paused !important; }

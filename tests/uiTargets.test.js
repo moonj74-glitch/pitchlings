@@ -51,9 +51,10 @@ test('form controls are thumb-sized', () => {
 
 test('notation and staff stay readable on narrow screens (scroll, not shrink)', () => {
   assert.ok(has(block('.notation'), 'overflow-x', 'auto'));
-  assert.ok(px(block('.notation svg'), 'min-width') >= 400);
+  assert.equal(px(block('.notation svg'), 'min-width'), null, 'no fixed floor: it hid half a bar at 320 px');
   assert.ok(has(block('.staff-view'), 'overflow-x', 'auto'));
-  assert.ok(px(block('.staff-view svg'), 'min-width') >= 500);
+  assert.equal(px(block('.staff-view svg'), 'min-width'), null, 'no fixed floor: it hid the Workshop result chord at 320 px');
+  assert.ok(/#theory-body > \*[^{]*\{[^}]*flex-shrink:\s*0/.test(css), 'panel sections never collapse');
 });
 
 test('piano strip scrolls instead of shrinking keys', () => {

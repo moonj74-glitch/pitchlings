@@ -237,6 +237,7 @@ export function createSettlementView({ root, state, save, toast, onRewards, onBa
       // On a narrow phone the garden is wider than the screen: start centred
       // on the cottage and the middle of the plot, not at the left edge.
       scene.scrollLeft = Math.max(0, (scene.scrollWidth - scene.clientWidth) / 2);
+      scene.scrollTop = Math.max(0, (scene.scrollHeight - scene.clientHeight) / 2); // short phones: show the plot, not only the cottage
     },
     close() { root.classList.add('hidden'); },
     draw,

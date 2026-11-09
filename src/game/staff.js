@@ -5,6 +5,7 @@
 // activities can highlight what changed, the root and the bass.
 import { LETTERS, accidentalText, noteName } from '../core/theory.js';
 
+export const MIN_SCALE = 0.75; // smallest on-screen scale before the staff scrolls
 const GAP = 10;             // distance between staff lines
 const TOP = 34;             // y of the top line (F5)
 const BOTTOM = TOP + 4 * GAP;
@@ -52,7 +53,9 @@ export function renderStaff({ keySig = null, chords = [], chordGap = 74, aria = 
   const startX = 46 + sigWidth + 22;
   const width = Math.max(160, startX + chords.length * chordGap);
   const height = 132;
-  const parts = [`<svg viewBox="0 0 ${width} ${height}" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="${esc(aria)}">`];
+  // Readable floor: 75% of the drawing's own width. Short staffs (a chord or
+  // two) always fit a 320 px phone whole; long ones (seven chords) scroll.
+  const parts = [`<svg viewBox="0 0 ${width} ${height}" style="min-width:${Math.round(width * MIN_SCALE)}px" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="${esc(aria)}">`];
   for (let i = 0; i < 5; i++) parts.push(`<line class="staff-line" x1="4" y1="${TOP + i * GAP}" x2="${width - 4}" y2="${TOP + i * GAP}"/>`);
   parts.push(trebleClef(8));
   if (sigWidth) {

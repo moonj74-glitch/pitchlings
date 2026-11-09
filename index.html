@@ -29,7 +29,7 @@
         <button class="hud-btn hidden" id="btn-mic" title="Microphone">🎙️</button>
       </div>
       <div id="objective-banner" class="hidden"></div>
-      <div id="toast-area"></div>
+      <div id="toast-area" role="status" aria-live="polite"></div>
     </div>
 
     <!-- ============ TITLE SCREEN ============ -->
@@ -45,10 +45,10 @@
 
     <!-- ============ CHALLENGE OVERLAY ============ -->
     <div id="challenge-overlay" class="overlay hidden">
-      <div class="panel challenge-panel">
+      <div class="panel challenge-panel" role="dialog" aria-modal="true" aria-labelledby="ch-title">
         <div class="panel-header">
           <h2 id="ch-title">Challenge</h2>
-          <button class="close-btn" id="ch-close">✖</button>
+          <button class="close-btn" id="ch-close" aria-label="Close">✖</button>
         </div>
         <div id="ch-body"></div>
       </div>
@@ -56,7 +56,7 @@
 
     <!-- ============ MUSIC THEORY ACTIVITIES (workshop, hall, circle) ============ -->
     <div id="theory-overlay" class="overlay hidden">
-      <div class="panel theory-panel">
+      <div class="panel theory-panel" role="dialog" aria-modal="true" aria-labelledby="theory-title">
         <div class="panel-header">
           <h2 id="theory-title">Music</h2>
           <button class="close-btn" id="theory-close" aria-label="Close">✖</button>
@@ -67,10 +67,10 @@
 
     <!-- ============ COLLECTION BOOK ============ -->
     <div id="collection-overlay" class="overlay hidden">
-      <div class="panel wide-panel">
+      <div class="panel wide-panel" role="dialog" aria-modal="true" aria-labelledby="collection-title">
         <div class="panel-header">
-          <h2>📖 Creature Collection <span id="collection-count"></span></h2>
-          <button class="close-btn" id="col-close">✖</button>
+          <h2 id="collection-title">📖 Creature Collection <span id="collection-count"></span></h2>
+          <button class="close-btn" id="col-close" aria-label="Close">✖</button>
         </div>
         <div id="collection-grid"></div>
         <div id="creature-detail" class="hidden"></div>
@@ -79,18 +79,18 @@
 
     <!-- ============ MIC DIALOG ============ -->
     <div id="mic-overlay" class="overlay hidden">
-      <div class="panel">
-        <div class="panel-header"><h2>🎙️ Microphone</h2></div>
+      <div class="panel" role="dialog" aria-modal="true" aria-labelledby="mic-title">
+        <div class="panel-header"><h2 id="mic-title">🎙️ Microphone</h2></div>
         <div id="mic-body"></div>
       </div>
     </div>
 
     <!-- ============ GENERIC MODAL ============ -->
     <div id="modal-overlay" class="overlay hidden">
-      <div class="panel">
+      <div class="panel" role="dialog" aria-modal="true" aria-labelledby="modal-title">
         <div class="panel-header">
           <h2 id="modal-title">Info</h2>
-          <button class="close-btn" id="modal-close">✖</button>
+          <button class="close-btn" id="modal-close" aria-label="Close">✖</button>
         </div>
         <div id="modal-body"></div>
       </div>
