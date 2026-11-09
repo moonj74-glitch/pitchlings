@@ -434,3 +434,23 @@ npm run build && npm run serve   # http://localhost:8080 (PORT env overrides)
 # phone on same Wi-Fi: http://<computer-LAN-IP>:8080  (mic needs https or localhost)
 npm run dev              # vite dev server
 ```
+
+## Vibe branch vibe/visual-polish-08d041 (on top of 56ce5f9)
+
+Visual polish inside the brief's ownership (src/art, src/shell, styles.css
+world section, index.html shell; ui/ui.js touched only for the collection
+portrait swap). Commits:
+- `b51f512` Settlement garden tiles are real ~96x48px targets (svg renders at
+  full 740px min-width, pans on phones) + nearest-tile tap selection; no
+  invisible hitboxes; 7x7 model, rules, blueprints, saves untouched.
+  tests/settlementView.test.js.
+- `874fe69` Creature personality animations per concept (noteSteps/hopBurst/
+  glide/holdStill), befriending celebration burst, sparkle travel trail,
+  collection book shows real SVG portraits, Starlight Peak map label added.
+  tests/art.test.js.
+- `cbaeec4` Beauty/perf/responsive: blur filter replaced by radial-gradient
+  region glows, shoreline foam, vignette, no backdrop-filter on overlays,
+  iPad starry-gutter card, 320px SE layout, reduced-motion widened.
+  tests/worldBeauty.test.js.
+246/246 tests pass, vite build OK (160 kB JS / 57 kB gzip). Still unverified
+on a real iPhone (no browser in the build environment).

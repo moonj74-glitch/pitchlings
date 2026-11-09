@@ -159,14 +159,17 @@ function fireflies(rng, cx, cy, n) {
 }
 
 // ---------------- the whole page ----------------
-// caught: Set of befriended creature ids; itemIcons: emoji of placed items.
-export function mapSvg({ creatures = [], caught = new Set(), itemIcons = [] } = {}) {
+// caught: Set of befriended creature ids; itemIcons: emoji of placed items;
+// celebrate: Set of creature ids befriended since the last render (burst fx).
+export function mapSvg({ creatures = [], caught = new Set(), itemIcons = [], celebrate = new Set() } = {}) {
   const rng = makeRng(11);
+  // Region glows use radial gradients (cheap on mobile) instead of a
+  // feGaussianBlur filter, which the polish brief flagged as frame-costly.
   const regionGlows = Object.entries(REGIONS).map(([id, r]) => {
     const ps = PLACES.filter((p) => p.region === id);
     if (!ps.length) return '';
     const cx = ps.reduce((s, p) => s + p.x, 0) / ps.length, cy = ps.reduce((s, p) => s + p.y, 0) / ps.length;
-    return `<ellipse cx="${f(cx)}" cy="${f(cy)}" rx="${ps.length > 1 ? 260 : 200}" ry="${ps.length > 1 ? 260 : 170}" fill="${r.tint}" opacity="0.35" filter="url(#soft)"/>`;
+    return `<ellipse cx="${f(cx)}" cy="${f(cy)}" rx="${ps.length > 1 ? 260 : 200}" ry="${ps.length > 1 ? 260 : 170}" fill="url(#g-glow-${id})"/>`;
   }).join('');
   const paths = CURVES.map((c) => {
     const d = curvePathD(c);
@@ -185,11 +188,11 @@ export function mapSvg({ creatures = [], caught = new Set(), itemIcons = [] } = 
     if (p.kind === 'circle') return lm(p, LM.observatory(), 1);
     const def = creatures.find((c) => c.id === p.creatureId);
     const home = LM.habitat[p.creatureId]?.() ?? '';
-    const cr = def ? creatureSvg(def, { mood: caught.has(def.id) ? 'awake' : 'shy', scale: 0.92 }) : '';
+    const cr = def ? creatureSvg(def, { mood: caught.has(def.id) ? 'awake' : 'shy', scale: 0.92, celebrate: celebrate.has(def.id) }) : '';
     return lm(p, `${home}${cr}`, 1);
   }).join('');
   const regionLabels = [
-    ['Pitch Grove', 150, 1095], ['Rhythm Valley', 790, 1010], ['Chord Meadow', 230, 520], ['Harmony Heights', 780, 400], ['Home Settlement', 500, 1745],
+    ['Pitch Grove', 150, 1095], ['Rhythm Valley', 790, 1010], ['Chord Meadow', 230, 520], ['Harmony Heights', 780, 400], ['Starlight Peak', 662, 252], ['Home Settlement', 500, 1745],
   ].map(([t, x, y]) => `<text class="region-label" x="${x}" y="${y}" text-anchor="middle">${t}</text>`).join('');
 
   return `<svg id="world-map" viewBox="0 0 ${MAP_W} ${MAP_H}" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Map of the Pitchlings island">
@@ -209,7 +212,8 @@ export function mapSvg({ creatures = [], caught = new Set(), itemIcons = [] } = 
     <linearGradient id="g-aurora" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#6ee7a0" stop-opacity="0"/><stop offset="0.5" stop-color="#7ef0ff" stop-opacity="0.55"/><stop offset="1" stop-color="#c98bff" stop-opacity="0"/></linearGradient>
     <radialGradient id="g-moon"><stop offset="0.6" stop-color="#fff6d8"/><stop offset="1" stop-color="#fff6d8" stop-opacity="0"/></radialGradient>
     <radialGradient id="g-glow"><stop offset="0" stop-color="#fff3b0" stop-opacity="0.9"/><stop offset="1" stop-color="#fff3b0" stop-opacity="0"/></radialGradient>
-    <filter id="soft" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="40"/></filter>
+    <radialGradient id="g-vignette" cx="0.5" cy="0.42" r="0.85"><stop offset="0.55" stop-color="#0a0628" stop-opacity="0"/><stop offset="1" stop-color="#0a0628" stop-opacity="0.38"/></radialGradient>
+    ${Object.entries(REGIONS).map(([id, r]) => `<radialGradient id="g-glow-${id}"><stop offset="0" stop-color="${r.tint}" stop-opacity="0.5"/><stop offset="1" stop-color="${r.tint}" stop-opacity="0"/></radialGradient>`).join('')}
   </defs>
   <rect width="${MAP_W}" height="${MAP_H}" fill="url(#g-sky)"/>
   <g class="atm-stars">${stars(rng)}</g>
@@ -225,6 +229,7 @@ export function mapSvg({ creatures = [], caught = new Set(), itemIcons = [] } = 
   <path d="M640 290 L720 360 L700 356 L688 370 L668 350 Z" fill="#fff" opacity="0.7"/>
   <path class="island-cliff" d="${islandPath(22, 6)}"/>
   <path class="island-sand" d="${islandPath(8, 10)}"/>
+  <path class="island-foam" d="${islandPath(5, 13)}"/>
   <path class="island-land" d="${islandPath(0, 0)}" fill="url(#g-land)"/>
   <path d="M370 470 L500 300 L640 470 Z" fill="url(#g-mtn)"/>
   <path d="M500 300 L528 340 L508 334 L496 350 L478 336 Z" fill="#fff" opacity="0.85"/>
@@ -240,6 +245,7 @@ export function mapSvg({ creatures = [], caught = new Set(), itemIcons = [] } = 
   <g class="region-labels">${regionLabels}</g>
   <g class="atm-fireflies">${fireflies(rng, 270, 1150, 16)}${fireflies(rng, 780, 1150, 8)}${fireflies(rng, 500, 1560, 6)}</g>
   <g class="atm-notes"><text x="230" y="1240">♪</text><text x="330" y="1020">♫</text><text x="820" y="1080">♪</text><text x="160" y="1120">♩</text><text x="700" y="520">♫</text></g>
+  <rect width="${MAP_W}" height="${MAP_H}" fill="url(#g-vignette)" pointer-events="none"/>
   <g id="map-avatar" transform="translate(500 1585)">${avatarSvg()}</g>
 </svg>`;
 }
