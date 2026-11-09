@@ -1,5 +1,5 @@
 // Placeable building items. Each has a cost in Star Shards and a mesh builder
-// id handled in building.js. Add new items here + a builder case to extend.
+// drawing in src/art/items.js. Add new items here + a drawing there to extend.
 export const BUILDABLES = [
   { id: 'note-tree', emoji: '🌳', name: 'Note Tree', cost: 10 },
   { id: 'mushroom-house', emoji: '🍄', name: 'Mushroom House', cost: 15 },

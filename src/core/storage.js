@@ -30,7 +30,7 @@ export function defaultState() {
       singMemory: freshChallengeStats(),
     },
     achievements: [], // strings
-    location: 'plaza', // trail stop the player stands at (see world/stops.js)
+    location: 'settlement', // map place the player is at (see map/places.js; older ids are migrated)
     theory: freshTheory(),
     seenIntro: false,
     playTimeMs: 0,
@@ -119,19 +119,29 @@ export function migrate(parsed) {
   merged.inventory = Object.fromEntries(Object.entries(isRecord(parsed.inventory) ? parsed.inventory : {})
     .filter(([id, count]) => isId(id) && Number.isInteger(count) && count >= 0));
   const placementIds = new Set();
+  // A placement has a position as old 3D world metres (x, z), a garden-grid
+  // cell [col, row] (illustrated settlement), or is kept in storage.
+  const validCell = (c) => Array.isArray(c) && c.length === 2 && c.every((n) => Number.isInteger(n) && n >= 0 && n < 64);
   merged.placed = Array.isArray(parsed.placed) ? parsed.placed
     .filter((entry) => {
-      if (!isRecord(entry) || !isId(entry.id) || !isId(entry.itemId)
-        || !Number.isFinite(entry.x) || !Number.isFinite(entry.z) || placementIds.has(entry.id)) return false;
+      if (!isRecord(entry) || !isId(entry.id) || !isId(entry.itemId) || placementIds.has(entry.id)) return false;
+      const hasWorld = Number.isFinite(entry.x) && Number.isFinite(entry.z);
+      if (!hasWorld && !validCell(entry.cell) && entry.stored !== true) return false;
       placementIds.add(entry.id);
       return true;
     })
-    .map((entry) => ({ ...entry, rotY: Number.isFinite(entry.rotY) ? entry.rotY : 0 })) : [];
+    .map((entry) => {
+      const out = { ...entry };
+      if ('rotY' in out || Number.isFinite(out.x)) out.rotY = Number.isFinite(entry.rotY) ? entry.rotY : 0;
+      if (out.cell !== undefined && !validCell(out.cell)) delete out.cell;
+      if (out.stored !== undefined && out.stored !== true) delete out.stored;
+      return out;
+    }) : [];
   merged.achievements = Array.isArray(parsed.achievements) ? parsed.achievements.filter(isId) : [];
   merged.createdAt = nonNegative(parsed.createdAt, base.createdAt);
   merged.playTimeMs = nonNegative(parsed.playTimeMs);
   merged.seenIntro = parsed.seenIntro === true;
-  merged.location = isId(parsed.location) ? parsed.location : 'plaza';
+  merged.location = isId(parsed.location) ? parsed.location : 'settlement';
   merged.theory = migrateTheory(parsed.theory);
   merged.version = SAVE_VERSION;
   return merged;

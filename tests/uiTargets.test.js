@@ -35,8 +35,11 @@ test('core touch targets are at least 44px (48 for HUD buttons)', () => {
   assert.ok(px(block('.ws-quest'), 'min-height') >= 44);
   assert.ok(px(block('.cof-key.inner'), 'min-width') >= 44);
   assert.ok(px(block('.cof-key.outer'), 'min-width') >= 44);
-  assert.ok(px(block('.stop-chip'), 'min-height') >= 56);
-  assert.ok(has(block('#build-actions button, #build-exit'), 'min-height', '44px'));
+  assert.ok(px(block('.place-pin .pin-hit'), 'width') >= 64 && px(block('.place-pin .pin-hit'), 'height') >= 64, 'map places are big targets');
+  assert.ok(px(block('#place-card .pc-action'), 'min-height') >= 44);
+  assert.ok(px(block('.st-back'), 'min-height') >= 44);
+  assert.ok(has(block('.st-actions button'), 'min-height', '44px'));
+  assert.ok(px(block('.st-item'), 'min-height') >= 44 && px(block('.st-item'), 'width') >= 44);
 });
 
 test('form controls are thumb-sized', () => {
@@ -57,17 +60,19 @@ test('piano strip scrolls instead of shrinking keys', () => {
   assert.ok(has(block('.piano'), 'overflow-x', 'auto'));
 });
 
-test('portrait phones: toasts clear the stop card + trail bar', () => {
+test('portrait phones: toasts clear the place card', () => {
   const m = css.match(/@media[^{]*orientation:\s*portrait[^{]*\{([\s\S]*?)\n\}/);
   assert.ok(m, 'portrait media query exists');
-  assert.ok(/#toast-area\s*\{[^}]*bottom:\s*calc\(2[4-9]\dpx/.test(m[1]), 'toast-area raised above stop card in portrait');
+  assert.ok(/#toast-area\s*\{[^}]*bottom:\s*calc\(2[4-9]\dpx/.test(m[1]), 'toast-area raised above the place card in portrait');
 });
 
 test('short landscape phones: panels use nearly full height, chrome is tightened', () => {
   const m = css.match(/@media[^{]*orientation:\s*landscape[^{]*\{([\s\S]*?)\n\}/);
   assert.ok(m, 'landscape media query exists');
   assert.ok(/\.panel\s*\{[^}]*max-height:\s*9[0-9]vh/.test(m[1]));
-  assert.ok(/#trail-bar\s*\{[^}]*bottom:/.test(m[1]));
+  assert.ok(/#toast-area\s*\{[^}]*bottom:/.test(m[1]));
+  const card = css.match(/@media \(orientation: landscape\) and \(max-height: 520px\) \{([\s\S]*?)\n\}/);
+  assert.ok(card && /#place-card\s*\{[^}]*right:/.test(card[1]), 'landscape place card moves to the side');
 });
 
 test('index.html: iOS viewport locked with safe-area support, no pinch zoom', () => {
