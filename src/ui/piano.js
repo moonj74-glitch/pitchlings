@@ -4,6 +4,9 @@
 const BLACK = new Set([1, 3, 6, 8, 10]);
 const SHARP = ['C', 'C♯', 'D', 'D♯', 'E', 'F', 'F♯', 'G', 'G♯', 'A', 'A♯', 'B'];
 const FLAT = ['C', 'D♭', 'D', 'E♭', 'E', 'F', 'G♭', 'G', 'A♭', 'A', 'B♭', 'B'];
+// Minimum width of a white key in px: keeps every key thumb-tappable on a
+// phone; the strip scrolls horizontally instead of shrinking keys.
+export const MIN_WHITE_KEY_PX = 36;
 
 export function keyLabel(midi) {
   const pc = ((midi % 12) + 12) % 12;
@@ -37,10 +40,20 @@ export function createPiano({ lo = 60, hi = 83, onPress = () => {}, ariaLabel = 
     } else {
       b.style.width = `${w}%`;
     }
-    b.addEventListener('click', () => onPress(m));
+    // Touch responds on pointerdown (no 300 ms click delay); the synthetic
+    // click that follows a touch is swallowed, mouse clicks still work.
+    let touchAt = 0;
+    b.addEventListener('pointerdown', (e) => {
+      if (e.pointerType && e.pointerType !== 'mouse') { touchAt = Date.now(); onPress(m); }
+    });
+    b.addEventListener('click', () => {
+      if (Date.now() - touchAt < 600) return;
+      onPress(m);
+    });
     keys.set(m, b);
     el.appendChild(b);
   }
+  el.style.minWidth = `${whites.length * MIN_WHITE_KEY_PX}px`;
   return {
     el,
     keys,

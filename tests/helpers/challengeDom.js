@@ -7,6 +7,11 @@ export class Element {
     this.children = [];
     this.style = {};
     this.disabled = false;
+    this.dataset = {};
+    this.attrs = {};
+    this.type = '';
+    this.value = '';
+    this.checked = false;
     this.handlers = new Map();
     this.classList = {
       contains: (name) => this.className.split(/\s+/).includes(name),
@@ -58,6 +63,8 @@ export class Element {
   dispatch(type, data = {}) {
     for (const fn of [...(this.handlers.get(type) ?? [])]) fn({ target: this, currentTarget: this, preventDefault() {}, ...data });
   }
+  setAttribute(name, value) { this.attrs[name] = String(value); if (name === 'id') this.id = String(value); }
+  getAttribute(name) { return name in this.attrs ? this.attrs[name] : null; }
   click() { if (!this.disabled) return this.onclick?.(); }
   scrollIntoView() {}
 }
