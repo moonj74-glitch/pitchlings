@@ -31,8 +31,22 @@ export function defaultState() {
     },
     achievements: [], // strings
     location: 'plaza', // trail stop the player stands at (see world/stops.js)
+    theory: freshTheory(),
     seenIntro: false,
     playTimeMs: 0,
+  };
+}
+
+// Music-theory progress (Chord Workshop, Harmony Hall, Circle of Fifths).
+export function freshTheory() {
+  return {
+    key: 'C',          // selected major key, shared by all theory activities (spelled, e.g. 'F#', 'Bb')
+    readsMusic: false, // "I already read music": skip explanations, open advanced work
+    chordsFound: {},   // chord type -> times built (the Chord Book)
+    quests: {},        // workshop transformation id -> true once completed
+    keysVisited: [],   // major keys explored on the circle
+    progressions: 0,   // progressions completed in Harmony Hall
+    unlocks: [],       // building unlocks earned by theory work
   };
 }
 
@@ -118,8 +132,25 @@ export function migrate(parsed) {
   merged.playTimeMs = nonNegative(parsed.playTimeMs);
   merged.seenIntro = parsed.seenIntro === true;
   merged.location = isId(parsed.location) ? parsed.location : 'plaza';
+  merged.theory = migrateTheory(parsed.theory);
   merged.version = SAVE_VERSION;
   return merged;
+}
+
+const KEY_TEXT = /^[A-G](#|b)?$/;
+function migrateTheory(raw) {
+  const base = freshTheory();
+  const t = isRecord(raw) ? raw : {};
+  return {
+    key: typeof t.key === 'string' && KEY_TEXT.test(t.key) ? t.key : base.key,
+    readsMusic: t.readsMusic === true,
+    chordsFound: Object.fromEntries(Object.entries(isRecord(t.chordsFound) ? t.chordsFound : {})
+      .filter(([k, v]) => isId(k) && Number.isInteger(v) && v > 0)),
+    quests: Object.fromEntries(Object.entries(isRecord(t.quests) ? t.quests : {}).filter(([k, v]) => isId(k) && v === true)),
+    keysVisited: Array.isArray(t.keysVisited) ? [...new Set(t.keysVisited.filter((k) => typeof k === 'string' && KEY_TEXT.test(k)))] : [],
+    progressions: nonNegative(t.progressions),
+    unlocks: Array.isArray(t.unlocks) ? [...new Set(t.unlocks.filter(isId))] : [],
+  };
 }
 
 export function resetState(backend) {

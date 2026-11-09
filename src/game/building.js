@@ -1,7 +1,7 @@
 // Building mode: pick an item from the palette, tap the ground to place it,
 // tap a placed object to move or remove it. Everything persists via state.placed.
 import * as THREE from 'three';
-import { BUILDABLES, buildableById } from './data/buildables.js';
+import { BUILDABLES, buildableById, isUnlocked } from './data/buildables.js';
 
 function lam(color, opts = {}) { return new THREE.MeshLambertMaterial({ color, ...opts }); }
 
@@ -95,6 +95,63 @@ export function buildItemMesh(itemId) {
       }
       break;
     }
+    case 'chord-chime': {
+      const bar = new THREE.Mesh(new THREE.BoxGeometry(2.4, 0.12, 0.12), lam(0x8b5e34));
+      bar.position.y = 2.2;
+      g.add(bar);
+      for (const [k, c] of [[-0.8, 0xff8fb3], [0, 0xffd166], [0.8, 0x7ef0ff]]) {
+        const post = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 0.9 + Math.abs(k), 6), lam(0xd8ccff));
+        post.position.set(k, 2.2 - (0.9 + Math.abs(k)) / 2, 0);
+        const bell = new THREE.Mesh(new THREE.ConeGeometry(0.25, 0.4, 10), glow(c));
+        bell.position.set(k, 2.2 - (0.9 + Math.abs(k)) - 0.1, 0);
+        g.add(post, bell);
+      }
+      for (const x of [-1.2, 1.2]) {
+        const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.1, 2.2, 6), lam(0x8b5e34));
+        leg.position.set(x, 1.1, 0);
+        g.add(leg);
+      }
+      break;
+    }
+    case 'seventh-tower': {
+      const cols = [0xff8fb3, 0xffd166, 0x6ee7a0, 0x8e7bff];
+      cols.forEach((c, i) => {
+        const tier = new THREE.Mesh(new THREE.CylinderGeometry(0.9 - i * 0.15, 1 - i * 0.15, 0.8, 8), lam(c));
+        tier.position.y = 0.4 + i * 0.85;
+        g.add(tier);
+      });
+      const top = new THREE.Mesh(new THREE.OctahedronGeometry(0.35), glow(0xffffff));
+      top.position.y = 3.9;
+      g.add(top);
+      break;
+    }
+    case 'cadence-bridge': {
+      const curve = new THREE.Mesh(new THREE.TorusGeometry(2, 0.22, 8, 24, Math.PI), lam(0xd9a05b));
+      curve.position.y = 0;
+      g.add(curve);
+      for (let i = 0; i < 7; i++) {
+        const a = (i / 6) * Math.PI;
+        const plank = new THREE.Mesh(new THREE.BoxGeometry(0.35, 0.1, 1.4), lam(0xb9855a));
+        plank.position.set(Math.cos(a) * 2, Math.sin(a) * 2 + 0.15, 0);
+        plank.rotation.z = a - Math.PI / 2;
+        g.add(plank);
+      }
+      break;
+    }
+    case 'fifths-lantern': {
+      const post = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.14, 2.4, 8), lam(0x5b4a8a));
+      post.position.y = 1.2;
+      const lamp = new THREE.Mesh(new THREE.DodecahedronGeometry(0.45), glow(0xffb347));
+      lamp.position.y = 2.7;
+      g.add(post, lamp);
+      for (let i = 0; i < 12; i++) {
+        const a = (i / 12) * Math.PI * 2;
+        const dot = new THREE.Mesh(new THREE.SphereGeometry(0.07, 6, 4), glow(0xffd166));
+        dot.position.set(Math.cos(a) * 0.75, 2.7, Math.sin(a) * 0.75);
+        g.add(dot);
+      }
+      break;
+    }
     default: {
       const b = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), lam(0xffffff));
       b.position.y = 0.5;
@@ -179,6 +236,14 @@ export class BuildingSystem {
     const pal = document.getElementById('build-palette');
     pal.innerHTML = '';
     for (const item of BUILDABLES) {
+      if (!isUnlocked(item, this.state)) {
+        const b = document.createElement('div');
+        b.className = 'build-item locked';
+        b.innerHTML = `<span class="emoji">${item.emoji}</span>${item.name}<br/><span class="cost">🔒 earn it</span>`;
+        b.onclick = () => this.toast(`🔒 ${item.name}: ${item.how}`);
+        pal.appendChild(b);
+        continue;
+      }
       const owned = (this.state.inventory[item.id] ?? 0) > 0;
       const afford = this.state.resources.shards >= item.cost;
       const b = document.createElement('div');
