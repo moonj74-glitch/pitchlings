@@ -358,3 +358,76 @@ html, body {
   #stop-card { left: auto; right: 10px; transform: none; width: min(320px, 42vw); bottom: calc(86px + env(safe-area-inset-bottom)); }
   #stop-card-action { font-size: 16px; padding: 9px 14px; }
 }
+
+/* ---------- music-theory activities (shared) ---------- */
+.theory-panel { width: min(760px, 96vw); max-height: 92vh; }
+#theory-body { display: flex; flex-direction: column; gap: 12px; }
+.key-picker, .reader-toggle { font-size: 14px; font-weight: bold; display: inline-flex; align-items: center; gap: 6px; }
+.key-picker select { font: inherit; font-size: 16px; padding: 6px 8px; border-radius: 10px; background: var(--panel-light); color: var(--text); border: 2px solid rgba(255,255,255,0.35); }
+.key-picker option { color: #111; }
+.reader-toggle input { width: 20px; height: 20px; }
+.staff-view { width: 100%; background: #fbf8ff; border-radius: 14px; padding: 4px 6px; }
+.staff-view svg { width: 100%; height: auto; max-height: 190px; display: block; }
+.staff-view .staff-line, .staff-view .ledger { stroke: #2a1b4e; stroke-width: 1.2; }
+.staff-view .clef { fill: none; stroke: #2a1b4e; stroke-width: 2.4; stroke-linecap: round; }
+.staff-view .clef-dot { fill: #2a1b4e; }
+.staff-view .acc, .staff-view .chord-label, .staff-view .chord-sub { fill: #2a1b4e; }
+.staff-view .chord-sub { opacity: 0.65; }
+.staff-view .sn ellipse { fill: none; stroke: #2a1b4e; stroke-width: 2.6; }
+.staff-view .sn.root ellipse { stroke: #5b3fd6; }
+.staff-view .sn.lowered ellipse, .staff-view .sn.raised ellipse, .staff-view .sn.added ellipse { stroke: #e0477a; stroke-width: 3.2; }
+.staff-view .acc.lowered, .staff-view .acc.raised, .staff-view .acc.added { fill: #e0477a; }
+.staff-view .sn.was ellipse { stroke: #9a90b8; stroke-dasharray: 3 2; }
+.staff-view .sn.bass ellipse { stroke: #1f9d68; stroke-width: 3.2; }
+.staff-view .staff-chord.on .chord-label { fill: #e0477a; }
+
+/* piano */
+.piano { position: relative; display: flex; width: 100%; height: 118px; user-select: none; -webkit-user-select: none; touch-action: manipulation; }
+.pkey { position: relative; border: 1px solid #2a1b4e; border-radius: 0 0 7px 7px; cursor: pointer; padding: 0; font: inherit; display: flex; align-items: flex-end; justify-content: center; }
+.pkey.white { height: 100%; background: linear-gradient(#fff, #e9e4ff); color: #2a1b4e; }
+.pkey.black { position: absolute; top: 0; height: 62%; z-index: 2; background: linear-gradient(#4a3a7e, #1d1240); color: #fff; }
+.pkey-tag { font-size: 11px; font-weight: bold; padding-bottom: 5px; pointer-events: none; }
+.pkey.on.white { background: linear-gradient(#ffe9a8, #ffd166); }
+.pkey.on.black { background: linear-gradient(#ffd166, #b98a1a); color: #2a1b4e; }
+.pkey.on.root { box-shadow: inset 0 -6px 0 #8e7bff; }
+.pkey.on.lowered, .pkey.on.raised, .pkey.on.added { background: linear-gradient(#ffc2d6, #ff7b9c) !important; color: #2a1b4e; }
+.pkey.on.bass { box-shadow: inset 0 -6px 0 #1f9d68; }
+.pkey.hint { outline: 3px dashed #6ee7a0; outline-offset: -4px; }
+.pkey.flash { animation: pop 0.25s ease-out; }
+
+/* chord workshop */
+.ws-top { display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: center; justify-content: space-between; }
+.ws-quests { display: flex; gap: 10px; overflow-x: auto; padding-bottom: 4px; align-items: flex-start; }
+.ws-tier { display: flex; flex-direction: column; gap: 5px; flex: 0 0 auto; }
+.ws-tier-name { font-size: 11px; opacity: 0.8; font-weight: bold; text-transform: uppercase; letter-spacing: 0.04em; }
+.ws-tier-note { font-size: 12px; opacity: 0.8; align-self: center; max-width: 180px; }
+.ws-quest { font: inherit; font-size: 13px; font-weight: bold; padding: 7px 10px; border-radius: 10px; cursor: pointer; color: var(--text);
+  background: var(--panel-light); border: 2px solid rgba(255,255,255,0.25); white-space: nowrap; }
+.ws-quest.on { border-color: var(--accent); background: rgba(255, 209, 102, 0.25); }
+.ws-quest.done { color: var(--good); }
+.ws-quest:disabled { opacity: 0.4; }
+.ws-card { display: flex; flex-direction: column; gap: 10px; align-items: stretch; }
+.ws-goal { font-weight: bold; font-size: 15px; text-align: center; }
+.ws-hint { font-size: 14px; text-align: center; color: var(--accent); }
+.ws-name { font-size: 26px; font-weight: bold; text-align: center; }
+.ws-symbol { display: inline-block; margin-left: 8px; padding: 1px 10px; border-radius: 999px; background: var(--accent2); font-size: 18px; vertical-align: middle; }
+.ws-tiles { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; }
+.ws-tile { min-width: 84px; background: var(--panel-light); border: 2px solid rgba(255,255,255,0.3); border-radius: 14px; padding: 6px; text-align: center; }
+.ws-tile.root { border-color: var(--accent2); }
+.ws-tile.lowered, .ws-tile.raised, .ws-tile.added { border-color: #ff7b9c; background: rgba(255, 123, 156, 0.18); }
+.ws-tile.removed { opacity: 0.5; border-style: dashed; text-decoration: line-through; }
+.ws-tile.hint { outline: 3px dashed #6ee7a0; }
+.ws-tile-note { font-size: 22px; font-weight: bold; }
+.ws-tile-role { font-size: 11px; opacity: 0.85; }
+.ws-tile-ops { display: flex; gap: 4px; justify-content: center; margin-top: 4px; }
+.ws-op { font: inherit; min-width: 36px; min-height: 36px; border-radius: 10px; border: 2px solid rgba(255,255,255,0.35); background: rgba(255,255,255,0.12); color: var(--text); font-size: 15px; cursor: pointer; }
+.ws-controls { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; }
+.ws-controls .ch-btn { font-size: 14px; padding: 8px 12px; }
+.ws-result { min-height: 24px; }
+.ws-discovery, .ws-nudge { text-align: center; font-size: 15px; line-height: 1.4; }
+.ws-nudge { opacity: 0.85; font-size: 13px; margin-top: 4px; }
+.ws-explain { margin-top: 6px; opacity: 0.95; }
+.ws-book-title { font-weight: bold; margin-bottom: 6px; }
+.ws-book-row { display: flex; flex-wrap: wrap; gap: 5px; }
+.ws-book-chip { font-size: 11px; padding: 3px 8px; border-radius: 999px; background: rgba(255,255,255,0.08); opacity: 0.6; }
+.ws-book-chip.found { background: rgba(110, 231, 160, 0.25); opacity: 1; }
