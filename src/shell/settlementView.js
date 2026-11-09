@@ -8,12 +8,31 @@ import { buildableById } from '../game/data/buildables.js';
 import { itemSvg } from '../art/items.js';
 import { cottage } from '../art/landmarks.js';
 
-const TW = 88, TH = 44, OX = 400, OY = 250;
-const tileCenter = (c, r) => ({ x: OX + (c - r) * (TW / 2), y: OY + (c + r) * (TH / 2) + TH / 2 });
-const tilePoly = (c, r) => {
+// Tile geometry in SVG units. The svg is rendered at >= VB.w CSS px (see
+// .st-svg min-width in styles.css), so on a phone every tile is a real
+// TW x TH (~96 x 48) px tap target — no scaled-down diamonds, no invisible
+// hitboxes. The 7x7 model and all rules stay in game/settlement.js.
+export const TW = 96, TH = 48, OX = 400, OY = 250;
+export const VB = { x: 30, y: 120, w: 740, h: 620 };
+export const tileCenter = (c, r) => ({ x: OX + (c - r) * (TW / 2), y: OY + (c + r) * (TH / 2) + TH / 2 });
+export const tilePoly = (c, r) => {
   const { x, y } = tileCenter(c, r);
   return `${x},${y - TH / 2} ${x + TW / 2},${y} ${x},${y + TH / 2} ${x - TW / 2},${y}`;
 };
+
+// Nearest garden cell to a point in viewBox coordinates (used when a tap
+// lands between diamonds). Returns null when farther than ~3/4 of a tile.
+export function nearestCell(vx, vy, grid = GRID, tw = TW, th = TH) {
+  let best = null, bd = Infinity;
+  for (let r = 0; r < grid; r++) {
+    for (let c = 0; c < grid; c++) {
+      const { x, y } = tileCenter(c, r);
+      const d = Math.hypot(x - vx, y - vy);
+      if (d < bd) { bd = d; best = { c, r }; }
+    }
+  }
+  return bd <= Math.max(tw, th) * 0.75 ? best : null;
+}
 
 export function createSettlementView({ root, state, save, toast, onRewards, onBack }) {
   root.innerHTML = `
@@ -74,7 +93,7 @@ export function createSettlementView({ root, state, save, toast, onRewards, onBa
     }
     // Cropped to the floating island so the garden fills a phone screen; the
     // sky is the view's own background (no seam).
-    return `<svg viewBox="70 110 660 600" xmlns="http://www.w3.org/2000/svg" class="st-svg" role="group" aria-label="Your garden">
+    return `<svg viewBox="${VB.x} ${VB.y} ${VB.w} ${VB.h}" xmlns="http://www.w3.org/2000/svg" class="st-svg" role="group" aria-label="Your garden">
       <defs>
         <linearGradient id="st-earth" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#a77c52"/><stop offset="1" stop-color="#6b4a2c"/></linearGradient>
       </defs>
@@ -164,16 +183,29 @@ export function createSettlementView({ root, state, save, toast, onRewards, onBa
 
   const onTap = (target) => {
     const it = target.closest?.('[data-id]');
-    if (it && mode !== 'placing' && mode !== 'moving') { selectedId = it.dataset.id; mode = 'selected'; draw(); return; }
+    if (it && mode !== 'placing' && mode !== 'moving') { selectedId = it.dataset.id; mode = 'selected'; draw(); return true; }
     if (it && (mode === 'placing' || mode === 'moving')) {
       const p = state.placed.find((x) => x.id === it.dataset.id);
       if (p?.cell) tapCell(...p.cell);
-      return;
+      return true;
     }
     const t = target.closest?.('[data-c]');
-    if (t) tapCell(Number(t.dataset.c), Number(t.dataset.r));
+    if (t) { tapCell(Number(t.dataset.c), Number(t.dataset.r)); return true; }
+    return false;
   };
-  scene.addEventListener('click', (e) => onTap(e.target));
+  scene.addEventListener('click', (e) => {
+    if (onTap(e.target)) return;
+    // Tapped between diamonds: select the nearest real tile (selection
+    // behaviour, not an invisible overlay — the tiles themselves are big).
+    const svg = scene.querySelector('svg');
+    if (!svg?.getBoundingClientRect) return;
+    const rect = svg.getBoundingClientRect();
+    if (!rect.width) return;
+    const vx = VB.x + ((e.clientX - rect.left) / rect.width) * VB.w;
+    const vy = VB.y + ((e.clientY - rect.top) / rect.height) * VB.h;
+    const cell = nearestCell(vx, vy);
+    if (cell) tapCell(cell.c, cell.r);
+  });
   scene.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onTap(e.target); } });
 
   return {
