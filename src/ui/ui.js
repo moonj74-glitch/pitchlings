@@ -98,7 +98,7 @@ export class UI {
       const card = el('div', 'creature-card' + (mine.length ? '' : ' unknown'));
       const rarity = mine.length ? mine[mine.length - 1].rarity : null;
       card.innerHTML = mine.length
-        ? `<div class="swatch" style="background:#${def.colors.body.toString(16).padStart(6, '0')}">${creaturePortrait(def, 'awake')}</div>
+        ? `<div class="swatch portrait" style="--tint:#${def.colors.accent.toString(16).padStart(6, '0')}">${creaturePortrait(def, 'awake')}</div>
            <div class="cname">${def.name}</div>
            <div class="rarity rarity-${rarity}">${rarity}${mine.length > 1 ? ` ×${mine.length}` : ''}</div>`
         : `<div class="swatch">❓</div><div class="cname">???</div><div class="rarity">not found</div>`;

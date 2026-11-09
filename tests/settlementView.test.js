@@ -5,7 +5,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { TW, TH, VB, tileCenter, tilePoly, nearestCell, isTap } from '../src/shell/settlementView.js';
+import { TW, TH, VB, tileCenter, tilePoly, nearestCell, isTap, acceptClick } from '../src/shell/settlementView.js';
 import { GRID } from '../src/game/settlement.js';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
@@ -81,4 +81,12 @@ test('isTap separates taps from scrolls (garden panning must not place items)', 
   assert.equal(isTap(down, { x: 102, y: 201, t: 2200 }), false, 'too slow (long press)');
   assert.equal(isTap(null, { x: 1, y: 1, t: 1 }), false);
   assert.equal(isTap(down, null), false);
+});
+
+test('garden clicks: drags are ignored, but activation without a pointer-down still works (Claude review fix)', () => {
+  const down = { x: 100, y: 200, t: 1000 };
+  assert.equal(acceptClick(down, { x: 103, y: 202, t: 1100 }), true, 'a tap acts');
+  assert.equal(acceptClick(down, { x: 180, y: 200, t: 1100 }), false, 'a pan does not place anything');
+  assert.equal(acceptClick(down, { x: 100, y: 200, t: 2000 }), false, 'a long press does not act');
+  assert.equal(acceptClick(null, { x: 5, y: 5, t: 9999 }), true, 'VoiceOver / scripted activation is not dropped');
 });

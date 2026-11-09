@@ -26,6 +26,11 @@ export function isTap(down, up, maxDist = 12, maxMs = 600) {
   return Math.hypot(up.x - down.x, up.y - down.y) <= maxDist && up.t - down.t <= maxMs;
 }
 
+// Should a click on the garden act? Only a positively observed drag or long
+// press is rejected; a click with no recorded pointer-down (VoiceOver,
+// Switch Control, scripted activation) is a deliberate activation.
+export const acceptClick = (down, up) => !down || isTap(down, up);
+
 // Nearest garden cell to a point in viewBox coordinates (used when a tap
 // lands between diamonds). Returns null when farther than ~3/4 of a tile.
 export function nearestCell(vx, vy, grid = GRID, tw = TW, th = TH) {
@@ -200,13 +205,17 @@ export function createSettlementView({ root, state, save, toast, onRewards, onBa
     return false;
   };
   // Track pointer-down so a pan/scroll of the garden never becomes a placement.
+  // A click is rejected only when we positively saw a drag; clicks without a
+  // recorded pointer-down (assistive technology, scripted activation) count.
   let sceneDown = null;
   scene.addEventListener('pointerdown', (e) => {
     sceneDown = { x: e.clientX, y: e.clientY, t: performance.now() };
   });
+  scene.addEventListener('pointercancel', () => { sceneDown = null; }); // the browser took over a scroll
   scene.addEventListener('click', (e) => {
-    if (!isTap(sceneDown, { x: e.clientX, y: e.clientY, t: performance.now() })) return; // was a scroll
+    const down = sceneDown;
     sceneDown = null;
+    if (!acceptClick(down, { x: e.clientX, y: e.clientY, t: performance.now() })) return; // was a pan
     if (onTap(e.target)) return;
     // Tapped between diamonds: select the nearest real tile (selection
     // behaviour, not an invisible overlay — the tiles themselves are big).
@@ -222,7 +231,13 @@ export function createSettlementView({ root, state, save, toast, onRewards, onBa
   scene.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onTap(e.target); } });
 
   return {
-    open() { reset(); root.classList.remove('hidden'); },
+    open() {
+      reset();
+      root.classList.remove('hidden');
+      // On a narrow phone the garden is wider than the screen: start centred
+      // on the cottage and the middle of the plot, not at the left edge.
+      scene.scrollLeft = Math.max(0, (scene.scrollWidth - scene.clientWidth) / 2);
+    },
     close() { root.classList.add('hidden'); },
     draw,
   };

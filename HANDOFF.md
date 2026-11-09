@@ -1,4 +1,34 @@
-# Pitchlings — illustrated storybook world (PITCHLINGS VISUALv2)
+# Pitchlings — Vibe's polish integrated (PITCHLINGS VIBEPOLISHv3)
+
+Date: November 9, 2026. Branch `claude/adoring-bell-qnl0a6`. Main unchanged at `43e3a7c`; nothing deployed.
+
+- **PR #3** (`vibe/visual-polish-08d041`, head `244e35f`) reviewed and merged with a normal merge
+  commit (`601d41b`). All changes were inside Vibe's brief; music engine, save format and place ids
+  untouched. Accepted: filter-free region glows and overlays, creature personality animations,
+  befriending celebration, collection portraits, 96 × 48 px garden tiles with nearest-tile taps
+  and a drag guard, iPhone SE / iPad / reduced-motion layout, 23 tests.
+- **Review fixes (this commit):**
+  - garden clicks without a recorded pointer-down (VoiceOver, Switch Control, scripted activation)
+    were silently ignored, and a cancelled scroll left a stale pointer-down that could reject the next
+    real tap; now only a positively seen drag or long press is rejected (`acceptClick`, tested);
+  - the travel sparkle added one element every frame and drew over the avatar; now about 14 per
+    second, behind the avatar;
+  - the garden is wider than a phone at the new tile size and opened at its left edge, hiding the
+    cottage; it now opens centred;
+  - creature shadows rendered as black blobs in the collection book and place card (my earlier bug),
+    and portraits disappeared on swatches of their own body colour; both fixed.
+- **Verification:** `npm test` 251/251, `npm run build` passes. Real headless Chromium at 390 × 844:
+  full journey with an old 3D-era save (travel, skip, befriend Arpeggio through five note-ID rounds,
+  Workshop in the saved key, settlement place/move/remove, reload identical); real finger tap places
+  on a 96 × 48 px tile; Arpeggio gets the `celebrate` burst after befriending; collection shows three
+  SVG portraits; rhythm, singing (fake mic released on close), Hall, Observatory open; no page errors.
+- **Decision for Jason's iPhone test:** Vibe's bigger garden tiles are much better tap targets but
+  make the garden wider than a phone, so its outer corners need a short sideways swipe. If that
+  feels fiddly, the alternative is smaller tiles that fit the screen.
+
+---
+
+# Pitchlings — illustrated storybook world (PITCHLINGS VISUALv2, preserved)
 
 Date: November 9, 2026. Branch `claude/adoring-bell-qnl0a6`. **Not merged; nothing deployed.**
 Main is unchanged at `43e3a7c`.

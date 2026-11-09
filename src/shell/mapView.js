@@ -106,7 +106,7 @@ export function createMapView({ root, creatures, getCaught, getItemIcons, onArri
     if (!fx) {
       fx = document.createElementNS('http://www.w3.org/2000/svg', 'g');
       fx.id = 'trail-fx';
-      svg.appendChild(fx);
+      svg.insertBefore(fx, avatar ?? null); // behind the avatar, not over it
     }
     const c = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
     c.setAttribute('cx', pt.x.toFixed(1));
@@ -141,7 +141,8 @@ export function createMapView({ root, creatures, getCaught, getItemIcons, onArri
       const pt = pointAlong(travel.route.points, eased);
       placeAvatar(pt, pt.angle);
       avatar?.classList.add('walking');
-      if (!reducedMotion()) sparkle(pt);
+      // About 14 sparkles a second (not one per frame) keeps the DOM light.
+      if (!reducedMotion() && now - (travel.lastSpark ?? 0) > 70) { travel.lastSpark = now; sparkle(pt); }
       follow(pt);
       if (t >= 1) finish(); else travel.raf = requestAnimationFrame(step);
     };
