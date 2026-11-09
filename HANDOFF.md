@@ -1,4 +1,72 @@
-# Pitchlings — iPhone playtest repairs (Claude Code review of Vibe PR #1)
+# Pitchlings — guided trails and interactive music theory (PITCHLINGS CLAUDEv2)
+
+Date: November 9, 2026. Branch `claude/adoring-bell-qnl0a6`, continuing from `2a44aeb`.
+**Not merged; nothing deployed.** Main is unchanged at `43e3a7c`.
+
+## What changed, in the order built
+
+| Commit | Work |
+| --- | --- |
+| `f797c8f` | **Guided trails replace free-roam.** Joystick, keyboard movement, camera drag/orbit, compass/Go menu, camera-reset button and `src/world/input.js` removed. Trail bar of named stops; one tap walks there along the trail (13 m/s), a second tap arrives at once; a stop card holds the one button that starts that stop's activity. Fixed-angle follow camera (never rotates); frames the whole Home Plot when building. Strict trail-only routing. Three new pavilions. Saved `location`. |
+| `05d78cb` | **Theory core.** Spelled notes/intervals/chords/keys (`src/core/theory.js`), treble-staff renderer (`src/game/staff.js`), piano component, `theory` save record with migration, four theory-earned buildables. |
+| `9148f3c` | **Chord Workshop.** Raise/lower/remove/add real notes, live sound, renaming, change marking on tiles + piano + staff, 16 tiered transformations, discoveries, Chord Book, hints, rewards. |
+| `20aa1e8` | **Harmony Hall.** Seven diatonic chords by numeral with the stacked-thirds reason for case, 7ths, positions with Root/Bass/Position/Function kept separate, progression builder with presets, substitutions and cadences. |
+| `0eca0f9` | **Circle of Fifths.** Interactive circle with diatonic wedge, key signature, scale, relative minor, neighbours, I–IV–V, links into Workshop and Hall with the same key. |
+
+Jason's examples all work as written: A major → A minor by lowering C♯ to C; → A7 by adding
+G; → Amaj7 by adding G♯; → Asus4 (C♯ raised and respelled D); → A5 by removing C♯; A minor → Am7
+by adding G. C major's chords read I C, ii Dm, iii Em, IV F, V G, vi Am, vii° B°, and change with the key.
+
+Settlement tie-ins (kept small on purpose): major→minor unlocks 🔔 Chord Chimes; a seventh
+chord unlocks the 🗼 Seventh Tower; a V → I progression unlocks the 🌉 Cadence Bridge; six keys
+explored on the circle unlock the 🏮 Fifths Lantern. Shards for first completions and discoveries.
+
+## Verification (November 9, 2026)
+
+- `npm test`: **218/218 pass**; `npm run build` passes. New suites: `theory` (all 15 keys,
+  signatures, circle order and relative minors, every chord type on every root, inversions,
+  numerals), `staff`, `workshop` (every transformation solvable from every root, spelled the usual
+  way), `harmony`, `circle`, `navigation` (no free movement, fixed camera direction while walking
+  every way, frame-rate-independent walking, skip, freeze), `trails` (every stop to every stop on
+  the real island along obstacle-free trail corridors), storage migration of `theory`/`location`.
+- **Real browser: headless Chromium, SwiftShader WebGL, 390×844 touch viewport (plus 844×390),
+  desktop Linux.** Visited all nine stops (camera direction identical at every stop); second
+  tap skips the walk; tapping the current stop's chip does not start anything; every original
+  challenge opens from its stop and closes cleanly; backgrounding closes an open theory activity;
+  Workshop transformations above performed with real buttons and keys, with the sounded MIDI
+  notes checked (A–C–E = 69 72 76 after lowering C♯); Hall: V in A = E3 + E4 G♯4 B4, V⁶ has G♯ in
+  the bass, ii–V–I named authentic and unlocking the bridge, swap to vi named deceptive, E♭ key
+  respells everything; Circle: A shows 3 sharps and the D/A/E + Bm/F♯m/C♯m wedge, F♯ ↔ G♭ flip
+  respells neighbours (C♯ / D♭, C♭); links open the Workshop in the same key; Chord Chimes earned
+  and placed; an old main-format save keeps creature, building, stats and range; reload restores
+  the stop. No page errors.
+- Found and fixed during browser runs: tapping the chip of the stop you stand at started its
+  activity (now chips only travel); walking too slow (raised); "here" chip unreadable over grass;
+  the landscape stop card covered the view; staff too wide in landscape.
+- A Playwright quirk, not a game bug: pulsing elements (the "walking to" chip) are never "stable",
+  so the harness taps them with `force`.
+
+## Still unverified (needs Jason on a real iPhone)
+
+Safari rendering and frame rate of the island with the new camera; how the trail bar, stop card,
+piano keys (two octaves on a phone) and circle feel under real fingers; sound quality and timing
+of chord playback on the device; that chord changes are easy to hear on phone speakers (headphones
+recommended); live microphone singing (unchanged since the last pass, still unverified on device).
+
+## Next step
+
+Jason's iPhone pass on this branch, after a private deploy by whoever manages the playtest
+hosting. Then, if approved: chord inversions in the Workshop (move notes into the bass and watch
+the Roman numeral stay the same), seventh-chord positions in progressions, short optional
+discover-by-doing lessons that string the three places together, and creatures performing the
+player's progressions at the Home Plot.
+
+---
+
+# Pitchlings — iPhone playtest repairs (Claude Code review of Vibe PR #1, preserved)
+
+> Superseded for navigation: the compass/tap-to-walk/free camera described below was replaced by
+> guided trails in `f797c8f` at Jason's direction. The note-ID, rhythm and building repairs stand.
 
 Date: November 8, 2026. Working branch: `claude/adoring-bell-qnl0a6`, built on Vibe's
 `vibe/iphone-playtest-fixes-08d041` (`1d3212d`), which is built on main `43e3a7c`.

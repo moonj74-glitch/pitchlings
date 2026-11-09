@@ -1,19 +1,21 @@
 # 🎵 Pitchlings
 
-A 3D musical creature-collecting adventure for the browser (desktop + iPhone).
-Players explore a magical island, meet creatures that each embody a real music-theory
-concept, and complete **real** musical challenges — note identification, microphone
-singing, and rhythm — to earn creatures, resources, and building materials.
+A musical creature-collecting and building adventure for the browser (desktop + iPhone).
+Players travel guided trails on a small 3D island, meet creatures that each embody a real
+music concept, complete **real** musical challenges (note identification, singing, rhythm),
+and build chords, progressions and keys in three hands-on music-theory places. What they
+learn unlocks things for their own settlement at the Home Plot.
 
 Teach by doing: discover → experiment → succeed → understand → apply.
 
 ## Current source and scope
 
 The authoritative source is [moonj74-glitch/pitchlings](https://github.com/moonj74-glitch/pitchlings).
-Version 0.1.1 is ChatGPT's bounded repair of Vibe's original build, not a replacement.
-The original island, four catchable creatures and four challenge types are retained.
-New minigames, creatures and composition ideas from the independent reviews are on hold
-until Jason discusses and approves them. See `HANDOFF.md` for repairs and verification limits.
+Main is v0.1.1 (ChatGPT's bounded repair of Vibe's original build). Claude Code's working branch
+`claude/adoring-bell-qnl0a6` carries Vibe's playtest PR, its review and repairs, guided-trail
+navigation and the music-theory activities; it is **not merged** yet. See `HANDOFF.md`.
+The four original creatures and challenge types are kept. Other review ideas stay on hold
+until Jason approves them.
 
 The `.openai/hosting.json` manifest identifies the private HTTPS playtest deployment.
 The hosting repository is a deployment mirror; continue development in the GitHub repository.
@@ -38,11 +40,12 @@ binds to loopback by default; it is not automatically exposed to other devices.
 ## Test
 
 ```bash
-npm test             # node --test: 178 tests — music, DSP, lifecycle, UI, scene, navigation, notation
+npm test             # node --test: 218 tests — theory, staff, workshop, harmony, circle, trails, DSP, lifecycle, UI
 ```
 
-`tests/trails.test.js` builds the real island headlessly and checks that every shrine,
-the Home Plot and the fountain are reachable along obstacle-free routes.
+`tests/trails.test.js` builds the real island headlessly and checks that every stop is reachable
+from every other stop strictly along obstacle-free trails. `tests/theory.test.js` checks spelled
+chords, key signatures for all 15 keys, the circle of fifths and Roman numerals.
 
 Unit tests cover: note↔frequency↔name math (all 12 chromatic pitch classes, sharp/flat
 naming, cents), YIN pitch detection on synthesized signals (sine/voice-like/noise,
@@ -52,24 +55,31 @@ data integrity. The repair pass also tests actual worklet code with synthetic re
 quanta, mocked capture/UI lifecycles, input reset, building movement and terrain raycasts.
 **These are not a full browser playthrough or a real iPhone microphone test** — see HANDOFF.md.
 
-## Controls (mobile-friendly)
+## How to play (mobile-first)
 
-- Move: **WASD / arrow keys**, the on-screen **joystick**, or **tap the ground** to walk there.
-  Tapping on or beside a shrine walks to it. Walks go straight when clear, otherwise along the trails.
-- The **➤ compass** points to the nearest shrine you haven't befriended yet. **Tap it** for the
-  Go-to menu (four shrines, 🏠 Home Plot, ⛲ Fountain) and you walk there along the glowing trail.
-  Joystick or keys take over at any time.
-- Camera: follows behind you while you move; **drag** to look around (it stays put until you
-  walk again); tap 🎥 to reset.
-- Building: 🔨 walks you into the 🏠 Home Plot; pick an item from the strip and tap inside the fence.
-- Note challenges: **🧭 Guided practice** (3 tries; wrong answers narrow the choices 12 → 4 → 2,
-  the answer always among them) or **🎯 Test myself** (one try, all 12 choices, no hints). The mode is
-  fixed for the whole challenge once you answer. Every round ends with the answer, your pick, how far
-  apart they were, buttons to hear both, and a Next round / See results button. Hinted wins are
-  recorded separately and do not raise difficulty.
-- Rhythm challenges show the pattern on a **single-line percussion staff** (4/4, proper note values,
-  beams and ties) that lights each note as its click sounds and turns green as you tap it back.
-  It is rhythm notation only, not pitched staff reading.
+- **Getting around:** no joystick and no camera to steer. The trail bar at the bottom lists every
+  place: ⛲ Tonic Plaza, the four creature shrines, 🎹 Chord Workshop, 🏛️ Harmony Hall,
+  🔭 Circle of Fifths and 🏠 Home Plot. Tap one and you walk there along the trail (a few seconds);
+  tap it again to arrive at once. Tapping a place in the scene does the same. The camera keeps one
+  fixed angle and simply follows. Your current place is saved.
+- **Starting things:** the card above the trail bar shows where you are and one big button for
+  that place's activity. Chips only travel; they never start an activity by accident.
+- **Creature challenges:** note ID (🧭 Guided practice with 12 → 4 → 2 hints, or 🎯 Test myself),
+  rhythm tap-back with a synchronised rhythm staff, singing and sing-from-memory (microphone).
+- **🎹 Chord Workshop:** start from a chord you hear and change its actual notes — raise, lower or
+  remove a note, or tap a piano key to add one. Every change plays immediately, renames the chord,
+  and marks exactly what changed on the keyboard and a treble staff. 16 transformations in four
+  tiers (major/minor/5 → sus and sevenths → diminished/augmented → colour chords) on any root.
+  A wrong turn is just another chord to hear and compare.
+- **🏛️ Harmony Hall:** the seven chords of a key by Roman numeral (and why I is upper-case, ii
+  lower-case, vii° diminished), chord positions with Root, Bass, Position and Function shown
+  separately, and a progression builder with presets, substitutions and named cadences.
+- **🔭 Circle of Fifths:** pick a key to see and hear its scale, key signature, relative minor,
+  neighbouring keys, I–IV–V and diatonic chords. The key you pick carries into the Workshop and Hall.
+- **I read music:** a switch in each theory activity hides explanations and opens advanced work.
+- **🏠 Home Plot:** 🔨 walks you there and starts building; the camera frames the whole plot.
+  Chord Chimes, the Seventh Tower, the Cadence Bridge and the Fifths Lantern are earned through
+  the theory activities.
 
 ## Project layout
 
@@ -81,6 +91,7 @@ src/
   main.js             boot, game loop, shrine interaction, mic/build wiring
   core/
     notes.js          pure music math (midi/freq/names/cents/scales/chords)
+    theory.js         pure SPELLED theory: notes, intervals, chords, keys, circle, numerals
     rng.js            seedable RNG (mulberry32)
     storage.js        save/load/migrate (localStorage, injectable backend)
   audio/
@@ -90,6 +101,10 @@ src/
     data/creatures.js data-driven creature definitions (add entries to extend)
     data/buildables.js placeable building items
     challenges.js     note-ID, rhythm tap-back, sing-match, sing-from-memory runners
+    workshop.js       pure Chord Workshop model: edits, naming, diffs, quests, rewards
+    harmony.js        pure Harmony Hall model: numerals, positions, cadences, substitutions
+    circle.js         pure circle-of-fifths relations and key-visit rewards
+    staff.js          pure treble-staff SVG renderer (key signatures, chords, accidentals)
     noteId.js         pure note-ID logic: answer check, guided hints, verdict/interval text
     notation.js       pure rhythm notation model (values, beams, ties, rests) + SVG renderer
     rhythm.js         pure rhythm scoring + pattern generation
@@ -99,10 +114,12 @@ src/
   world/
     world.js          island, water, sky, vegetation, shrines, home plot, obstacles
     creatureMesh.js   procedural creature meshes + concept-expressive animations
-    navigation.js     pure island layout, trail graph, route planning (straight or via trails)
-    player.js         avatar, movement, collision, route following, follow camera (+reset)
-    input.js          keyboard + touch joystick + camera drag
+    navigation.js     pure island layout, trail graph, trail-only routing, nearest stop
+    stops.js          the places you can travel to (trail bar data)
+    player.js         avatar walking routes + fixed-angle follow camera
   ui/ui.js            HUD, collection book/encyclopedia, mic dialog, piano fallback
+  ui/piano.js         playable keyboard component (real buttons, spoken names)
+  ui/theory/          Chord Workshop, Harmony Hall, Circle of Fifths screens + shared host
 tests/                node:test unit tests for all pure modules
 ```
 
