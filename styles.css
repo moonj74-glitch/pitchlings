@@ -467,3 +467,31 @@ html, body {
 .hall-edit .ch-btn { font-size: 13px; padding: 7px 10px; }
 .hall-cadence { text-align: center; font-size: 15px; padding: 6px; border-radius: 10px; background: rgba(255,255,255,0.06); }
 .hall-cadence.c-authentic, .hall-cadence.c-plagal { color: var(--good); }
+
+/* circle of fifths */
+.cof { position: relative; width: min(360px, 88vw); aspect-ratio: 1; margin: 4px auto; }
+.cof-rings { position: absolute; inset: 0; width: 100%; height: 100%; }
+.cof-rings circle { fill: none; stroke: rgba(255,255,255,0.18); stroke-width: 0.5; }
+.cof-wedge { fill: rgba(255, 209, 102, 0.16); stroke: rgba(255, 209, 102, 0.6); stroke-width: 0.5; }
+.cof-key { position: absolute; transform: translate(-50%, -50%); font: inherit; cursor: pointer; color: var(--text);
+  border-radius: 999px; border: 2px solid rgba(255,255,255,0.3); display: flex; flex-direction: column; align-items: center; justify-content: center; line-height: 1.05; }
+.cof-key.outer { width: 15%; height: 15%; min-width: 46px; min-height: 46px; font-size: 16px; font-weight: bold; background: var(--panel); }
+.cof-key.outer small { font-size: 10px; opacity: 0.75; font-weight: normal; }
+.cof-key.inner { width: 11%; height: 11%; min-width: 38px; min-height: 38px; font-size: 12px; background: rgba(30, 20, 66, 0.75); }
+.cof-key.sel { background: var(--accent); color: var(--ink); border-color: #fff; box-shadow: 0 0 12px rgba(255, 209, 102, 0.7); }
+.cof-key.role-V, .cof-key.role-IV { border-color: var(--accent); }
+.cof-key.inner.role-vi, .cof-key.inner.role-ii, .cof-key.inner.role-iii { border-color: #7ef0ff; }
+.cof-key[data-role]::after { content: attr(data-role); position: absolute; bottom: -14px; font-size: 10px; font-family: Georgia, serif; color: var(--accent); }
+.cof-key.inner[data-role]::after { color: #7ef0ff; bottom: -13px; }
+.cof-centre { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); text-align: center; pointer-events: none; }
+.cof-centre b { display: block; font-size: 26px; }
+.cof-centre small { opacity: 0.8; }
+.cof-info { display: flex; flex-direction: column; gap: 8px; }
+.cof-info h3 { margin: 0; font-size: 16px; text-align: center; }
+.cof-rels { display: flex; flex-direction: column; gap: 6px; }
+.cof-rel { display: flex; align-items: center; gap: 8px; background: var(--panel-light); border-radius: 12px; padding: 6px 10px; }
+.cof-rel-text { flex: 1; display: flex; flex-direction: column; }
+.cof-rel-text span { font-size: 11px; opacity: 0.8; }
+.cof-rel-text b { font-size: 16px; }
+.ws-op.wide { padding: 0 10px; white-space: nowrap; }
+.staff-view svg { max-width: 640px; margin: 0 auto; }
