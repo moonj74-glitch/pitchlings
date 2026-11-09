@@ -23,18 +23,19 @@
       <div id="hud-top-right">
         <button class="hud-btn" id="btn-collection" title="Collection">📖</button>
         <button class="hud-btn" id="btn-build" title="Build">🔨</button>
-        <button class="hud-btn" id="btn-cam-reset" title="Reset camera">🎥</button>
         <button class="hud-btn" id="btn-sound" title="Sound on/off">🔊</button>
         <button class="hud-btn hidden" id="btn-mic" title="Microphone">🎙️</button>
       </div>
       <div id="objective-banner" class="hidden"></div>
-      <button id="compass" class="hidden" aria-haspopup="true" aria-expanded="false" aria-label="Where to go"><span id="compass-arrow" aria-hidden="true">➤</span><span id="compass-label"></span></button>
-      <div id="travel-menu" class="hidden" role="menu" aria-label="Go to"></div>
+      <!-- guided trails: where you are, and every place you can go -->
+      <div id="stop-card" class="hidden" role="status" aria-live="polite">
+        <div id="stop-card-title"></div>
+        <div id="stop-card-blurb"></div>
+        <button id="stop-card-action" class="hidden"></button>
+      </div>
+      <nav id="trail-bar" aria-label="Places on the island"></nav>
       <div id="toast-area"></div>
 
-      <!-- touch controls -->
-      <div id="joystick-zone"><div id="joystick-base"><div id="joystick-knob"></div></div></div>
-      <button id="btn-interact" class="hidden">✨</button>
 
       <!-- build mode -->
       <div id="build-bar" class="hidden">
@@ -67,6 +68,17 @@
           <button class="close-btn" id="ch-close">✖</button>
         </div>
         <div id="ch-body"></div>
+      </div>
+    </div>
+
+    <!-- ============ MUSIC THEORY ACTIVITIES (workshop, hall, circle) ============ -->
+    <div id="theory-overlay" class="overlay hidden">
+      <div class="panel theory-panel">
+        <div class="panel-header">
+          <h2 id="theory-title">Music</h2>
+          <button class="close-btn" id="theory-close" aria-label="Close">✖</button>
+        </div>
+        <div id="theory-body"></div>
       </div>
     </div>
 

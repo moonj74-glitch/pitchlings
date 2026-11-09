@@ -1,17 +1,19 @@
-// Trail navigation against the REAL island: every shrine, the Home Plot and
-// the fountain are reachable from around the island along obstacle-free
-// segments, trees/rocks stay off the trails and out of the Home Plot, and a
-// simulated player actually arrives inside each shrine's interaction radius.
-// (Headless Three.js scene graph — not a rendering or device test.)
+// Guided trails against the REAL island (headless Three.js scene graph — not a
+// rendering or device test): every stop is reachable from every other stop
+// strictly along obstacle-free trails, the walk stays on the trail corridor,
+// vegetation keeps off the trails, and arrivals land where activities start.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import { buildWorld } from '../src/world/world.js';
 import { Player } from '../src/world/player.js';
+import { buildStops } from '../src/world/stops.js';
+import { catchableCreatures } from '../src/game/data/creatures.js';
 import {
-  planRoute, destinationPoint, segmentClear, onTrailCorridor, inPlot, buildTrailGraph, PLOT, TRAIL_CLEARANCE,
+  trailRoute, destinationPoint, segmentClear, onTrailCorridor, inPlot, nearestStop, pointSegmentDistance, PLOT,
 } from '../src/world/navigation.js';
 
+let cached = null;
 function realWorld(t) {
   const previous = Object.getOwnPropertyDescriptor(globalThis, 'document');
   const ctx2d = new Proxy({}, { get: () => () => {}, set: () => true });
@@ -25,103 +27,105 @@ function realWorld(t) {
     if (previous) Object.defineProperty(globalThis, 'document', previous); else delete globalThis.document;
     globalThis.innerWidth = oldW; globalThis.innerHeight = oldH;
   });
-  const world = buildWorld(new THREE.Scene());
-  world.frozen = false;
-  return world;
+  cached ??= buildWorld(new THREE.Scene());
+  cached.frozen = false;
+  return cached;
 }
+const stopIds = () => buildStops(catchableCreatures()).map((s) => s.id);
 
-const destinations = (world) => [
-  ...world.shrines.map((s, i) => ({ name: `shrine-${i}`, shrine: s })),
-  { name: 'plot' }, { name: 'fountain' },
-];
-
-function starts(world) {
-  const pts = [{ x: 0, z: 14 }]; // spawn
-  for (const s of world.shrines) pts.push(destinationPoint(world.nav, `shrine-${world.shrines.indexOf(s)}`));
-  pts.push(destinationPoint(world.nav, 'plot'));
-  // a ring of open-ground points around the island
-  for (let i = 0; i < 24; i++) {
-    const a = (i / 24) * Math.PI * 2, r = 12 + (i % 3) * 9;
-    const p = { x: Math.cos(a) * r, z: Math.sin(a) * r };
-    if (world.obstacles.every((o) => Math.hypot(p.x - o.x, p.z - o.z) > o.r + 1)) pts.push(p);
-  }
-  return pts;
-}
-
-test('every trail segment is free of trees, rocks, shrines and the fountain', (t) => {
+test('every stop has a trail destination', (t) => {
   const world = realWorld(t);
-  for (const [a, b] of world.nav.segments) assert.ok(segmentClear(a, b, world.obstacles), `blocked trail segment near ${a.x.toFixed(1)},${a.z.toFixed(1)}`);
+  for (const id of stopIds()) assert.ok(destinationPoint(world.nav, id), `no trail end for ${id}`);
+});
+
+test('every trail segment is free of trees, rocks, shrines, pavilions and the fountain', (t) => {
+  const world = realWorld(t);
+  for (const [a, b] of world.nav.segments) assert.ok(segmentClear(a, b, world.obstacles), `blocked near ${a.x.toFixed(1)},${a.z.toFixed(1)}`);
 });
 
 test('vegetation keeps off the trails and out of the Home Plot', (t) => {
   const world = realWorld(t);
-  // tree/rock obstacles are the small ones away from shrines/fountain
-  const shrineAndFountain = (o) => Math.hypot(o.x, o.z) < 0.01 || world.shrines.some((s) => Math.hypot(o.x - s.x, o.z - s.z) < 3.5);
-  const plants = world.obstacles.filter((o) => !shrineAndFountain(o));
+  const structures = [{ x: 0, z: 0 }, ...world.shrines, ...world.places];
+  const plants = world.obstacles.filter((o) => !structures.some((s) => Math.hypot(o.x - s.x, o.z - s.z) < 3.5));
   assert.ok(plants.length >= 30, 'trees and rocks still exist');
   for (const o of plants) {
     assert.ok(!onTrailCorridor(world.nav, o.x, o.z, o.r), 'tree/rock on a trail');
-    assert.ok(!inPlot(o.x, o.z, -(o.r)), 'tree/rock inside the Home Plot');
+    assert.ok(!inPlot(o.x, o.z, -o.r), 'tree/rock inside the Home Plot');
   }
 });
 
-test('routes to every destination from around the island are obstacle-free', (t) => {
+test('every stop to every stop: obstacle-free, on the trail corridor, ends at the stop', (t) => {
   const world = realWorld(t);
-  for (const from of starts(world)) {
-    for (const d of destinations(world)) {
-      const to = destinationPoint(world.nav, d.name);
-      const { points } = planRoute(world.nav, from, to, world.obstacles);
-      let cur = from;
-      for (const p of points) {
-        assert.ok(segmentClear(cur, p, world.obstacles), `${d.name} from ${from.x.toFixed(1)},${from.z.toFixed(1)} blocked`);
+  const ids = stopIds();
+  const onCorridor = (p) => world.nav.segments.some(([a, b]) => pointSegmentDistance(p, a, b) < 1.05);
+  for (const from of ids) {
+    for (const to of ids) {
+      if (from === to) continue;
+      const start = destinationPoint(world.nav, from);
+      const route = trailRoute(world.nav, start, to);
+      assert.ok(route?.length, `${from} -> ${to}: no route`);
+      let cur = start;
+      for (const p of route) {
+        assert.ok(segmentClear(cur, p, world.obstacles), `${from} -> ${to}: crosses an obstacle`);
+        for (let k = 1; k < 8; k++) {
+          const q = { x: cur.x + (p.x - cur.x) * k / 8, z: cur.z + (p.z - cur.z) * k / 8 };
+          assert.ok(onCorridor(q), `${from} -> ${to}: leaves the trail`);
+        }
         cur = p;
       }
-      assert.ok(Math.hypot(cur.x - to.x, cur.z - to.z) < 1e-9);
+      const end = destinationPoint(world.nav, to);
+      assert.ok(Math.hypot(cur.x - end.x, cur.z - end.z) < 1e-9);
     }
   }
 });
 
-test('shrine destinations are outside the shrine core and inside its interaction radius', (t) => {
+test('stop positions: shrine stops in interaction range, Home Plot inside the fence, places outside their pavilion', (t) => {
   const world = realWorld(t);
   world.shrines.forEach((s, i) => {
     const p = destinationPoint(world.nav, `shrine-${i}`);
     const d = Math.hypot(p.x - s.x, p.z - s.z);
-    assert.ok(d > 3.2 + 0.55 && d < s.radius - 0.9, `shrine ${i} approach at ${d.toFixed(2)} m`);
+    assert.ok(d > 3.2 + 0.55 && d < s.radius - 0.9, `shrine ${i} stop at ${d.toFixed(2)} m`);
   });
-  const plot = destinationPoint(world.nav, 'plot');
-  assert.ok(inPlot(plot.x, plot.z), 'Home Plot destination is inside the fence');
-  for (const s of world.shrines) assert.ok(Math.hypot(plot.x - s.x, plot.z - s.z) > s.radius + 1, 'arriving home does not trigger a shrine');
-});
-
-test('a simulated player walks from spawn to each shrine and arrives in range', (t) => {
-  const world = realWorld(t);
-  const input = { moveVector: () => ({ x: 0, y: 0, moving: false }), consumeCamDrag: () => ({ dx: 0, dy: 0 }) };
-  world.shrines.forEach((s, i) => {
-    for (const from of [{ x: 0, z: 14 }, ...world.shrines.filter((o) => o !== s).map((o) => destinationPoint(world.nav, `shrine-${world.shrines.indexOf(o)}`))]) {
-      const player = new Player(new THREE.Scene(), world);
-      player.pos.set(from.x, world.groundHeight(from.x, from.z), from.z);
-      const to = destinationPoint(world.nav, `shrine-${i}`);
-      player.setTravelRoute(planRoute(world.nav, player.pos, to, world.obstacles).points);
-      for (let k = 0; k < 60 * 30 && !player.travelArrived && !player.travelBlocked; k++) player.update(1 / 60, input, null);
-      assert.equal(player.travelBlocked, false, `blocked on the way to shrine ${i}`);
-      assert.equal(player.travelArrived, true, `arrived at shrine ${i}`);
-      assert.ok(Math.hypot(player.pos.x - s.x, player.pos.z - s.z) < s.radius);
-    }
-  });
-});
-
-test('plan goes straight when clear and uses trails when an obstacle is in the way', () => {
-  const nav = buildTrailGraph();
-  const obstacles = [{ x: 0, z: 0, r: 3.8 }];
-  assert.equal(planRoute(nav, { x: 10, z: 10 }, { x: 12, z: 12 }, obstacles).viaTrail, false);
-  const across = planRoute(nav, { x: 0, z: 8 }, { x: 0, z: -8 }, obstacles);
-  assert.equal(across.viaTrail, true, 'goes around the fountain');
-  let cur = { x: 0, z: 8 };
-  for (const p of across.points) { assert.ok(segmentClear(cur, p, obstacles)); cur = p; }
-});
-
-test('the Home Plot constant matches the world plot and the clearance is sane', (t) => {
-  const world = realWorld(t);
+  assert.ok(inPlot(...Object.values(destinationPoint(world.nav, 'plot'))));
+  for (const pl of world.places) {
+    const p = destinationPoint(world.nav, pl.id);
+    assert.ok(Math.hypot(p.x - pl.x, p.z - pl.z) > 2.3 + 0.55, `${pl.id} stop clear of the pavilion`);
+  }
   assert.deepEqual({ x: world.plot.x, z: world.plot.z, w: world.plot.w, d: world.plot.d }, PLOT);
-  assert.ok(TRAIL_CLEARANCE > 1);
+});
+
+test('a walking player reaches every stop from the plaza in a few seconds', (t) => {
+  const world = realWorld(t);
+  for (const id of stopIds().slice(1)) {
+    const player = new Player(new THREE.Scene(), world);
+    const start = destinationPoint(world.nav, 'plaza');
+    player.teleportTo(start.x, start.z);
+    player.setTravelRoute(trailRoute(world.nav, player.pos, id));
+    let secs = 0;
+    while (!player.travelArrived && secs < 20) { player.update(1 / 60); secs += 1 / 60; }
+    assert.equal(player.travelArrived, true, `arrived at ${id}`);
+    assert.ok(secs < 4, `${id} took ${secs.toFixed(1)} s`);
+  }
+});
+
+test('mid-walk re-routing joins the trail from where the player is', (t) => {
+  const world = realWorld(t);
+  const player = new Player(new THREE.Scene(), world);
+  const start = destinationPoint(world.nav, 'shrine-0');
+  player.teleportTo(start.x, start.z);
+  player.setTravelRoute(trailRoute(world.nav, player.pos, 'shrine-2'));
+  for (let i = 0; i < 40; i++) player.update(1 / 60);
+  const route = trailRoute(world.nav, player.pos, 'workshop');
+  let cur = { x: player.pos.x, z: player.pos.z };
+  for (const p of route) { assert.ok(segmentClear(cur, p, world.obstacles)); cur = p; }
+});
+
+test('tapping near a place in the scene picks that stop', (t) => {
+  const world = realWorld(t);
+  const ids = stopIds();
+  for (const id of ids) {
+    const p = destinationPoint(world.nav, id);
+    assert.equal(nearestStop(world.nav, ids, { x: p.x + 1, z: p.z - 1 }, 7), id);
+  }
+  assert.equal(nearestStop(world.nav, ids, { x: 40, z: 40 }, 7), null, 'empty ground far from any stop does nothing');
 });

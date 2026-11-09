@@ -6,6 +6,7 @@ import { buildCreatureMesh } from './creatureMesh.js';
 import { catchableCreatures } from '../game/data/creatures.js';
 import {
   buildTrailGraph, onTrailCorridor, inPlot, shrinePosition, trailStones, FOUNTAIN, PLOT, PLOT_ENTRANCE, SHRINE_CORE_RADIUS,
+  THEORY_PLACES, placePosition,
 } from './navigation.js';
 
 export const ISLAND_RADIUS = 46;      // playable radius (m)
@@ -143,7 +144,9 @@ export function buildWorld(scene) {
   // Trails and the Home Plot are laid out first so trees and rocks can be kept
   // off the walking routes and out of the building area.
   const nav = buildTrailGraph({ shrineCount: catchableCreatures().length });
-  const blocksTravel = (x, z, r) => onTrailCorridor(nav, x, z, r) || inPlot(x, z, -(r + 0.8));
+  const placeSpots = THEORY_PLACES.map((d) => ({ ...placePosition(d), r: d.coreR + 1.5 }));
+  const blocksTravel = (x, z, r) => onTrailCorridor(nav, x, z, r) || inPlot(x, z, -(r + 0.8))
+    || placeSpots.some((p) => Math.hypot(x - p.x, z - p.z) < p.r + r);
   const clearSpot = (draw) => {
     let spot = draw();
     for (let tries = 0; tries < 40 && blocksTravel(spot.x, spot.z, spot.r); tries++) spot = draw();
@@ -352,6 +355,43 @@ export function buildWorld(scene) {
     shrines.push({ def, group: shrine, creatureGroup: cg, x, y, z, radius: 5.5 });
   });
 
+  // ---------- Music-theory places: Chord Workshop, Harmony Hall, Circle of Fifths ----------
+  const PLACE_STYLE = {
+    workshop: { label: '🎹 Chord Workshop', roof: 0xff8fb3, accent: 0xffd166 },
+    hall: { label: '🏛️ Harmony Hall', roof: 0x8e7bff, accent: 0x7ef0ff },
+    circle: { label: '🔭 Circle of Fifths', roof: 0x6ee7a0, accent: 0xc98bff },
+  };
+  const places = [];
+  for (const def of THEORY_PLACES) {
+    const { x, z } = placePosition(def);
+    const style = PLACE_STYLE[def.id];
+    const g = new THREE.Group();
+    g.position.set(x, groundHeight(x, z), z);
+    const floor = new THREE.Mesh(new THREE.CylinderGeometry(def.coreR + 0.3, def.coreR + 0.5, 0.3, 20), lambert(0xf3ecff));
+    floor.position.y = 0.15;
+    g.add(floor);
+    for (let k = 0; k < 6; k++) {
+      const a = (k / 6) * Math.PI * 2;
+      const col = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.18, 2.4, 8), lambert(0xe9e1ff));
+      col.position.set(Math.cos(a) * def.coreR, 1.5, Math.sin(a) * def.coreR);
+      g.add(col);
+    }
+    const roof = new THREE.Mesh(new THREE.ConeGeometry(def.coreR + 0.9, 1.8, 6), lambert(style.roof));
+    roof.position.y = 3.6;
+    g.add(roof);
+    const gem = new THREE.Mesh(new THREE.OctahedronGeometry(0.45),
+      new THREE.MeshLambertMaterial({ color: style.accent, emissive: style.accent, emissiveIntensity: 0.9 }));
+    gem.position.y = 1.4;
+    g.add(gem);
+    const sign = makeTextSprite(style.label, style.accent);
+    sign.position.y = 5.4;
+    g.add(sign);
+    dynamic.push((t) => { gem.rotation.y = t * 1.4; gem.position.y = 1.4 + Math.sin(t * 2 + x) * 0.15; });
+    scene.add(g);
+    obstacles.push({ x, z, r: def.coreR });
+    places.push({ id: def.id, x, z, group: g, accent: style.accent });
+  }
+
   // ---------- Central fountain ("Tonic home") ----------
   const fx = FOUNTAIN.x, fz = FOUNTAIN.z, fy = groundHeight(fx, fz);
   const fountain = new THREE.Group();
@@ -397,10 +437,12 @@ export function buildWorld(scene) {
   const stoneGeo = new THREE.CircleGeometry(0.5, 10).rotateX(-Math.PI / 2);
   const stoneMat = lambert(0xf3ecff);
   const trailGeo = new THREE.CircleGeometry(0.95, 12).rotateX(-Math.PI / 2);
-  const hidden = [{ x: fx, z: fz, r: FOUNTAIN.r }, ...shrines.map((s) => ({ x: s.x, z: s.z, r: SHRINE_CORE_RADIUS }))];
+  const hidden = [{ x: fx, z: fz, r: FOUNTAIN.r }, ...shrines.map((s) => ({ x: s.x, z: s.z, r: SHRINE_CORE_RADIUS })),
+    ...places.map((p) => ({ x: p.x, z: p.z, r: 2.6 }))];
   const trailTargets = [
     ...shrines.map((s) => ({ x: s.x, z: s.z, color: s.def.colors.accent })),
     { x: PLOT_ENTRANCE.x, z: PLOT_ENTRANCE.z, color: 0xffd166 },
+    ...places.map((p) => ({ x: p.x, z: p.z, color: p.accent })),
   ];
   trailTargets.forEach((target, ti) => {
     const trailMat = new THREE.MeshLambertMaterial({
@@ -422,7 +464,7 @@ export function buildWorld(scene) {
     for (const fn of dynamic) fn(t, dt);
   }
 
-  return { scene, terrain, obstacles, shrines, plot, nav, groundHeight, update, islandRadius: ISLAND_RADIUS };
+  return { scene, terrain, obstacles, shrines, places, plot, nav, groundHeight, update, islandRadius: ISLAND_RADIUS };
 }
 
 function makeTextSprite(text, color = 0xffffff) {

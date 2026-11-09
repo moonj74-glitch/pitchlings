@@ -1,146 +1,118 @@
-// Navigation tests: tap-to-travel, obstacle blocking, manual override,
-// island clamping, and the HUD compass angle math. Uses the real terrain
-// sampler + Player with a stub input — no browser needed.
+// Guided-trail travel: the avatar only walks routes, never moves freely, and
+// the camera keeps one fixed angle (no rotation, no drag) while following.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import { createTerrain, ISLAND_RADIUS } from '../src/world/world.js';
-import { Player, compassAngleDeg } from '../src/world/player.js';
+import { Player, CAM_YAW, WALK_SPEED } from '../src/world/player.js';
+import { buildStops, isStopId, HUB_STOP } from '../src/world/stops.js';
+import { catchableCreatures } from '../src/game/data/creatures.js';
 
-function setupPlayer(t) {
+function setupPlayer(t, size = [390, 844]) {
   const oldW = globalThis.innerWidth, oldH = globalThis.innerHeight;
-  globalThis.innerWidth = 390; globalThis.innerHeight = 844;
+  globalThis.innerWidth = size[0]; globalThis.innerHeight = size[1];
   t.after(() => { globalThis.innerWidth = oldW; globalThis.innerHeight = oldH; });
   const { groundHeight } = createTerrain();
-  const world = {
-    groundHeight,
-    obstacles: [{ x: 0, z: 0, r: 3.8 }], // the fountain
-    islandRadius: ISLAND_RADIUS,
-    frozen: false,
-  };
-  const player = new Player(new THREE.Scene(), world);
-  const input = {
-    moveVector: () => ({ x: 0, y: 0, moving: false }),
-    consumeCamDrag: () => ({ dx: 0, dy: 0 }),
-  };
-  return { player, input, world };
+  const world = { groundHeight, obstacles: [], islandRadius: ISLAND_RADIUS, frozen: false };
+  return { player: new Player(new THREE.Scene(), world), world };
 }
+const step = (player, seconds, dt = 1 / 60) => { for (let i = 0; i < Math.round(seconds / dt); i++) player.update(dt); };
+const viewDir = (p) => p.camera.getWorldDirection(new THREE.Vector3());
 
-const step = (player, input, seconds) => {
-  const dt = 1 / 60;
-  for (let i = 0; i < Math.round(seconds / dt); i++) player.update(dt, input, null);
-};
-
-test('compassAngleDeg: ahead/right/left/behind map to up/right/left/down', () => {
-  const camYaw = Math.PI; // camera south of player looking north (+z is ahead)
-  assert.ok(Math.abs(compassAngleDeg(0, 0, 0, 10, camYaw) - -90) < 1, 'ahead = up');
-  assert.ok(Math.abs(compassAngleDeg(0, 0, -10, 0, camYaw) - 0) < 1, 'right = right (facing +z, right is -x)');
-  assert.ok(Math.abs(Math.abs(compassAngleDeg(0, 0, 10, 0, camYaw)) - 180) < 1, 'left = 180');
-  assert.ok(Math.abs(compassAngleDeg(0, 0, 0, -10, camYaw) - 90) < 1, 'behind = down');
-});
-
-test('tap-to-travel: avatar walks to the tapped point and stops there', (t) => {
-  const { player, input } = setupPlayer(t);
-  player.pos.set(0, 0, 14);
-  player.setTravelTarget(0, 6);
-  assert.ok(player.travelTarget, 'target set');
-  assert.ok(player.marker.visible, 'marker shown');
-  step(player, input, 5);
-  assert.equal(player.travelTarget, null, 'target cleared on arrival');
-  const d = Math.hypot(player.pos.x - 0, player.pos.z - 6);
-  assert.ok(d < 1.0, `arrived within 1m (d=${d.toFixed(2)})`);
-  assert.equal(player.marker.visible, false);
-});
-
-test('tap-to-travel: blocked by the fountain -> stops at its edge and reports blocked', (t) => {
-  const { player, input } = setupPlayer(t);
-  player.pos.set(0, 0, 14);
-  player.setTravelTarget(0, -10); // behind the fountain: unreachable head-on
-  let blocked = false;
-  const dt = 1 / 60;
-  for (let i = 0; i < Math.round(6 / dt); i++) {
-    player.update(dt, input, null);
-    if (player.travelBlocked) { blocked = true; break; }
-  }
-  assert.ok(blocked, 'travelBlocked reported when stuck');
-  assert.equal(player.travelTarget, null);
-  assert.ok(player.pos.z >= 4.3, `never passed through the fountain (z=${player.pos.z.toFixed(2)}, blocks at z=4.35)`);
-  // And a target at the fountain edge is still reachable (arrives, not blocked):
-  const p2 = setupPlayer(t).player;
-  p2.pos.set(0, 0, 14);
-  p2.setTravelTarget(0, 0); // pushed to edge (0, 4.7), reachable
-  step(p2, { moveVector: () => ({ x: 0, y: 0, moving: false }), consumeCamDrag: () => ({ dx: 0, dy: 0 }) }, 5);
-  assert.equal(p2.travelTarget, null, 'edge target reached');
-  assert.ok(Math.abs(p2.pos.z - 4.7) < 1.0, `stopped at edge (z=${p2.pos.z.toFixed(2)})`);
-});
-
-test('manual movement cancels tap-to-travel immediately', (t) => {
+test('the player has no free movement: update() with no route never moves', (t) => {
   const { player } = setupPlayer(t);
-  player.pos.set(0, 0, 14);
-  player.setTravelTarget(0, 0);
-  const manual = { moveVector: () => ({ x: 0, y: 1, moving: true }), consumeCamDrag: () => ({ dx: 0, dy: 0 }) };
-  player.update(1 / 60, manual, null);
-  assert.equal(player.travelTarget, null);
+  player.teleportTo(3, 5);
+  step(player, 3);
+  assert.equal(player.pos.x, 3);
+  assert.equal(player.pos.z, 5);
+  assert.equal(player.moving, false);
 });
 
-test('setTravelTarget clamps to the island and out of obstacles', (t) => {
+test('route walking: points in order, constant speed, arrival flag', (t) => {
   const { player } = setupPlayer(t);
-  player.setTravelTarget(1000, 1000);
-  const r = Math.hypot(player.travelTarget.x, player.travelTarget.z);
-  assert.ok(r <= ISLAND_RADIUS - 1.5 + 1e-6, `clamped to island (r=${r.toFixed(2)})`);
-  player.setTravelTarget(0, 0);
-  const d = Math.hypot(player.travelTarget.x, player.travelTarget.z);
-  assert.ok(d >= 3.8 + 0.9 - 1e-6, `pushed out of the fountain (d=${d.toFixed(2)})`);
-});
-
-const yawError = (player) => {
-  let dy = player.camYaw - (player.heading + Math.PI);
-  while (dy > Math.PI) dy -= Math.PI * 2;
-  while (dy < -Math.PI) dy += Math.PI * 2;
-  return Math.abs(dy);
-};
-
-test('standing still, the camera stays where the player looked (no pull-back)', (t) => {
-  const { player, input } = setupPlayer(t);
-  player.pos.set(0, 0, 14);
-  player.heading = 0;
-  player.camYaw = 1.0; // the player deliberately looked sideways
-  step(player, input, 3);
-  assert.ok(Math.abs(player.camYaw - 1.0) < 1e-9);
-});
-
-test('while travelling the camera eases behind the avatar, pausing briefly after a drag', (t) => {
-  const { player, input } = setupPlayer(t);
-  player.pos.set(0, 0, 14);
-  player.camYaw = 0;
-  player.setTravelTarget(20, 14);
-  let drag = { dx: 40, dy: 0 };
-  input.consumeCamDrag = () => { const d = drag; drag = { dx: 0, dy: 0 }; return d; };
-  step(player, input, 0.5);
-  const held = player.camYaw;
-  step(player, input, 0.4);
-  assert.ok(Math.abs(player.camYaw - held) < 1e-9, 'camera waits after a manual look-around');
-  step(player, input, 1.5);
-  assert.ok(yawError(player) < 0.25, `then follows behind (err=${yawError(player).toFixed(3)})`);
-});
-
-test('travel route: walks through each point in order and reports arrival', (t) => {
-  const { player, input } = setupPlayer(t);
-  player.pos.set(0, 0, 14);
-  player.setTravelRoute([{ x: 8, z: 14 }, { x: 8, z: 22 }]);
-  step(player, input, 0.6);
-  assert.ok(player.pos.z < 15, 'first leg first');
-  step(player, input, 4);
-  assert.ok(Math.hypot(player.pos.x - 8, player.pos.z - 22) < 1);
+  player.teleportTo(0, 10);
+  player.setTravelRoute([{ x: 9, z: 10 }, { x: 9, z: 19 }]);
+  step(player, 0.5);
+  assert.ok(Math.abs(player.pos.x - WALK_SPEED * 0.5) < 0.05, 'first leg at walking speed');
+  step(player, 2);
   assert.equal(player.travelArrived, true);
-  assert.equal(player.marker.visible, false);
+  assert.ok(Math.hypot(player.pos.x - 9, player.pos.z - 19) < 1e-6, 'exactly at the stop');
+  assert.equal(player.traveling, false);
 });
 
-test('travel pauses while a challenge/overlay freezes the world', (t) => {
-  const { player, input, world } = setupPlayer(t);
-  player.pos.set(0, 0, 14);
-  player.setTravelTarget(20, 14);
+test('frame rate does not change where the walk ends up', (t) => {
+  const a = setupPlayer(t).player, b = setupPlayer(t).player;
+  for (const p of [a, b]) { p.teleportTo(0, 10); p.setTravelRoute([{ x: 6, z: 10 }, { x: 6, z: 2 }]); }
+  step(a, 1, 1 / 30); step(b, 1, 1 / 120);
+  assert.ok(Math.hypot(a.pos.x - b.pos.x, a.pos.z - b.pos.z) < 0.02);
+});
+
+test('tapping the destination again skips the walk', (t) => {
+  const { player } = setupPlayer(t);
+  player.teleportTo(0, 10);
+  player.setTravelRoute([{ x: 20, z: 10 }, { x: 20, z: -10 }]);
+  step(player, 0.2);
+  assert.equal(player.finishTravel(), true);
+  assert.deepEqual([player.pos.x, player.pos.z], [20, -10]);
+  assert.equal(player.travelArrived, true);
+});
+
+test('travel pauses while a challenge or activity freezes the world', (t) => {
+  const { player, world } = setupPlayer(t);
+  player.teleportTo(0, 10);
+  player.setTravelRoute([{ x: 20, z: 10 }]);
   world.frozen = true;
-  step(player, input, 2);
-  assert.ok(Math.abs(player.pos.x) < 1e-9, 'no walking behind a challenge panel');
+  step(player, 2);
+  assert.equal(player.pos.x, 0);
+});
+
+test('camera: one fixed angle while walking in every direction (no rotation)', (t) => {
+  const { player } = setupPlayer(t);
+  player.teleportTo(0, 10);
+  step(player, 1);
+  const ref = viewDir(player);
+  for (const dest of [{ x: 20, z: 10 }, { x: 20, z: -15 }, { x: -18, z: -15 }, { x: -18, z: 18 }]) {
+    player.setTravelRoute([dest]);
+    step(player, 6);
+    const d = viewDir(player);
+    assert.ok(d.angleTo(ref) < 0.01, `view direction changed by ${d.angleTo(ref)} rad`);
+  }
+  assert.equal(player.camYaw, CAM_YAW);
+});
+
+test('camera follows the avatar smoothly and frames a focus point when building', (t) => {
+  const { player } = setupPlayer(t);
+  player.teleportTo(0, 10);
+  step(player, 2);
+  const before = player.camera.position.clone();
+  player.teleportTo(10, 10); // teleport resets the camera to its target
+  assert.ok(Math.abs(player.camera.position.x - before.x - 10) < 0.01);
+  player.focus = { x: -18, z: 20 };
+  step(player, 3);
+  const dir = viewDir(player);
+  const toFocus = new THREE.Vector3(-18, player.world.groundHeight(-18, 20) + 1, 20).sub(player.camera.position).normalize();
+  assert.ok(dir.angleTo(toFocus) < 0.02, 'looks at the focus point');
+});
+
+test('camera stays above the ground and the avatar is in view (portrait and landscape)', (t) => {
+  for (const size of [[390, 844], [844, 390]]) {
+    const { player } = setupPlayer(t, size);
+    player.teleportTo(0, 8);
+    step(player, 2);
+    const cam = player.camera.position;
+    assert.ok(cam.y > player.world.groundHeight(cam.x, cam.z) + 5);
+    const ndc = player.avatar.position.clone().project(player.camera);
+    assert.ok(Math.abs(ndc.x) < 0.5 && Math.abs(ndc.y) < 0.6, `avatar near screen centre (${size})`);
+  }
+});
+
+test('stops: one per creature plus hub, three theory places and the Home Plot', () => {
+  const stops = buildStops(catchableCreatures());
+  const ids = stops.map((s) => s.id);
+  assert.equal(new Set(ids).size, ids.length, 'unique ids');
+  assert.equal(ids[0], HUB_STOP);
+  for (const id of ['workshop', 'hall', 'circle', 'plot']) assert.ok(ids.includes(id));
+  assert.equal(stops.filter((s) => s.kind === 'challenge').length, catchableCreatures().length);
+  assert.ok(stops.filter((s) => s.kind !== 'hub').every((s) => s.action), 'every activity has a start button');
+  assert.equal(isStopId(stops, 'nowhere'), false);
 });

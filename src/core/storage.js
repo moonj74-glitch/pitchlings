@@ -30,6 +30,7 @@ export function defaultState() {
       singMemory: freshChallengeStats(),
     },
     achievements: [], // strings
+    location: 'plaza', // trail stop the player stands at (see world/stops.js)
     seenIntro: false,
     playTimeMs: 0,
   };
@@ -116,6 +117,7 @@ export function migrate(parsed) {
   merged.createdAt = nonNegative(parsed.createdAt, base.createdAt);
   merged.playTimeMs = nonNegative(parsed.playTimeMs);
   merged.seenIntro = parsed.seenIntro === true;
+  merged.location = isId(parsed.location) ? parsed.location : 'plaza';
   merged.version = SAVE_VERSION;
   return merged;
 }

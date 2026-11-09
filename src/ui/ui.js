@@ -29,7 +29,6 @@ export class UI {
     $('#btn-collection').onclick = () => this.showCollection();
     $('#col-close').onclick = () => this.setOverlayVisible('collection-overlay', false);
     $('#btn-build').onclick = () => ctx.toggleBuild();
-    $('#btn-cam-reset').onclick = () => ctx.resetCamera();
     $('#btn-sound').onclick = () => ctx.toggleSound();
     $('#btn-mic').onclick = () => this.showMicDialog();
     $('#mic-overlay').addEventListener('click', (e) => { if (e.target.id === 'mic-overlay') this.closeMicDialog(); });
@@ -78,22 +77,6 @@ export class UI {
     b.classList.remove('hidden');
     clearTimeout(this._bannerT);
     if (ms > 0) this._bannerT = setTimeout(() => b.classList.add('hidden'), ms);
-  }
-
-  setInteract(visible, label = '✨') {
-    const b = $('#btn-interact');
-    if (visible) { b.classList.remove('hidden'); b.textContent = label; }
-    else b.classList.add('hidden');
-  }
-
-  setCompass(deg, label, visible) {
-    const c = $('#compass');
-    if (!c) return;
-    c.classList.toggle('hidden', !visible);
-    if (visible) {
-      $('#compass-arrow').style.transform = `rotate(${deg}deg)`;
-      $('#compass-label').textContent = label;
-    }
   }
 
   // ---------------- Collection book / encyclopedia ----------------

@@ -18,6 +18,18 @@ export const TRAIL_CLEARANCE = 1.7;      // kept free of trees/rocks either side
 const RING_RADIUS = FOUNTAIN.r + 1.9;
 const SHRINE_APPROACH = SHRINE_CORE_RADIUS + 1.25; // inside the 5.5 m interaction radius
 
+// The music-theory places, each at the end of its own trail from the
+// fountain, in the gaps between the shrine trails.
+export const THEORY_PLACES = [
+  { id: 'workshop', angle: 0.29, radius: 19.5, coreR: 2.3 },   // Chord Workshop
+  { id: 'circle', angle: -1.29, radius: 19.5, coreR: 2.3 },    // Circle of Fifths
+  { id: 'hall', angle: 1.68, radius: 19.5, coreR: 2.3 },       // Harmony Hall
+];
+const PLACE_APPROACH = 2.3 + 1.4;
+export function placePosition(place) {
+  return { x: Math.cos(place.angle) * place.radius, z: Math.sin(place.angle) * place.radius };
+}
+
 export function shrinePosition(i) {
   const a = SHRINE_ANGLES[i] ?? i * (Math.PI / 2);
   return { x: Math.cos(a) * SHRINE_RING_RADIUS, z: Math.sin(a) * SHRINE_RING_RADIUS };
@@ -73,7 +85,9 @@ export function buildTrailGraph({ shrineCount = 4, shrines = null } = {}) {
   const link = (a, b) => { const w = dist(nodes[a], nodes[b]); adj[a].push([b, w]); adj[b].push([a, w]); };
   const destinations = {};
   const ring = []; // [angle, nodeId]
-  const keepOut = [{ ...FOUNTAIN, r: FOUNTAIN.r + 0.9 }, ...S.map((s) => ({ x: s.x, z: s.z, r: SHRINE_CORE_RADIUS + 0.9 }))];
+  const places = THEORY_PLACES.map((p) => ({ ...p, ...placePosition(p) }));
+  const keepOut = [{ ...FOUNTAIN, r: FOUNTAIN.r + 0.9 }, ...S.map((s) => ({ x: s.x, z: s.z, r: SHRINE_CORE_RADIUS + 0.9 })),
+    ...places.map((p) => ({ x: p.x, z: p.z, r: p.coreR + 0.9 }))];
   const usable = (p) => keepOut.every((o) => dist(p, o) > o.r);
 
   const trail = (target, endPoint, name) => {
@@ -98,6 +112,10 @@ export function buildTrailGraph({ shrineCount = 4, shrines = null } = {}) {
     trail(s, { x: s.x - ux * SHRINE_APPROACH, z: s.z - uz * SHRINE_APPROACH }, `shrine-${i}`);
   });
   trail(PLOT_ENTRANCE, PLOT_ENTRANCE, 'plot');
+  for (const p of places) {
+    const d = Math.hypot(p.x, p.z);
+    trail(p, { x: p.x - (p.x / d) * PLACE_APPROACH, z: p.z - (p.z / d) * PLACE_APPROACH }, p.id);
+  }
 
   // Ring path around the fountain joining every trail start.
   for (let k = 0; k < 12; k++) {
@@ -107,11 +125,13 @@ export function buildTrailGraph({ shrineCount = 4, shrines = null } = {}) {
   ring.sort((p, q) => p[0] - q[0]);
   for (let k = 0; k < ring.length; k++) link(ring[k][1], ring[(k + 1) % ring.length][1]);
   destinations.fountain = ring[0][1];
+  // Tonic Plaza: the hub stop on the camera side (south, +z) of the fountain.
+  destinations.plaza = ring.reduce((best, r) => (Math.abs(r[0] - Math.PI / 2) < Math.abs(best[0] - Math.PI / 2) ? r : best))[1];
 
   // Every trail polyline (for keeping vegetation off the trails).
   const segments = [];
   for (let a = 0; a < adj.length; a++) for (const [b] of adj[a]) if (a < b) segments.push([nodes[a], nodes[b]]);
-  return { nodes, adj, destinations, segments, shrines: S };
+  return { nodes, adj, destinations, segments, shrines: S, places };
 }
 
 // True when a circle at (x, z) with radius r would sit on a trail corridor.
@@ -180,4 +200,52 @@ export function planRoute(graph, from, to, obstacles, { reach = 16 } = {}) {
 export function destinationPoint(graph, name) {
   const id = graph.destinations[name];
   return id == null ? null : { x: graph.nodes[id].x, z: graph.nodes[id].z };
+}
+
+// Guided travel: the route to a named stop strictly along the trails (no
+// shortcuts across the grass). From the current position the walk joins the
+// nearest trail point, then follows the trail graph. Points are thinned only
+// where the walk stays on the trail corridor.
+export function trailRoute(graph, from, toName, { corridor = 1.0 } = {}) {
+  const dest = graph.destinations[toName];
+  if (dest == null) return null;
+  const sources = [];
+  graph.nodes.forEach((nd, id) => {
+    const d = dist(from, nd);
+    if (d < 6) sources.push([id, d * 3]);
+  });
+  if (!sources.length) {
+    let best = 0;
+    graph.nodes.forEach((nd, id) => { if (dist(from, nd) < dist(from, graph.nodes[best])) best = id; });
+    sources.push([best, 0]);
+  }
+  const path = dijkstra(graph.adj, sources, new Map([[dest, 0]]));
+  if (!path) return null;
+  const pts = path.map((id) => ({ x: graph.nodes[id].x, z: graph.nodes[id].z }));
+  const out = [];
+  let i = 0;
+  let cur = from;
+  while (i < pts.length) {
+    let j = Math.min(pts.length - 1, i + 3);
+    for (; j > i; j--) {
+      const a = cur, b = pts[j];
+      if (pts.slice(i, j).every((p) => pointSegmentDistance(p, a, b) <= corridor)) break;
+    }
+    out.push(pts[j]);
+    cur = pts[j];
+    i = j + 1;
+  }
+  return out;
+}
+
+// The stop nearest to a world point (for "tap a place in the scene").
+export function nearestStop(graph, names, point, maxDist = Infinity) {
+  let best = null, bd = maxDist;
+  for (const n of names) {
+    const p = destinationPoint(graph, n);
+    if (!p) continue;
+    const d = dist(p, point);
+    if (d < bd) { bd = d; best = n; }
+  }
+  return best;
 }

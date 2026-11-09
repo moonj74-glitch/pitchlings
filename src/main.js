@@ -5,9 +5,10 @@ import { loadState, saveState } from './core/storage.js';
 import { catchableCreatures, creatureById } from './game/data/creatures.js';
 import { CHORDS, midiToName } from './core/notes.js';
 import { buildWorld } from './world/world.js';
-import { Player, compassAngleDeg } from './world/player.js';
-import { planRoute, destinationPoint, inPlot } from './world/navigation.js';
-import { Input } from './world/input.js';
+import { Player } from './world/player.js';
+import { trailRoute, destinationPoint, nearestStop } from './world/navigation.js';
+import { buildStops, isStopId, HUB_STOP } from './world/stops.js';
+import { openTheory, closeTheory } from './ui/theory/index.js';
 import { BuildingSystem } from './game/building.js';
 import { startChallenge } from './game/challenges.js';
 import { UI } from './ui/ui.js';
@@ -27,7 +28,6 @@ scene.background = new THREE.Color(0x9fd0ff);
 
 const world = buildWorld(scene);
 const player = new Player(scene, world);
-const input = new Input(renderer.domElement);
 
 const engine = new AudioEngine();
 const state = loadState();
@@ -39,12 +39,9 @@ let uiBlocked = false;
 let frozen = true;
 let ui;
 world.frozen = true;
-input.setEnabled?.(false);
 function refreshPause() {
   frozen = !started || challengeFrozen || uiBlocked || document.hidden;
   world.frozen = frozen;
-  input.setEnabled?.(!frozen);
-  if (frozen) { input.reset?.(); ui?.setInteract(false); }
 }
 const setFrozen = (v) => {
   challengeFrozen = v;
@@ -79,7 +76,7 @@ ui = new UI({
   toast: (m, c) => ui.toast(m, c),
   playCreatureDemo,
   onRewards: () => ui.updateResources(),
-  toggleBuild, resetCamera, toggleSound, setUIBlocked,
+  toggleBuild: () => buildButton(), resetCamera: () => {}, toggleSound, setUIBlocked,
 });
 ui.updateResources();
 ui.updateSoundBtn();
@@ -131,25 +128,30 @@ async function ensureMic() {
 }
 function stopMic() { ui.stopMic(); }
 
-// ---------- build mode ----------
+// ---------- build mode (only at the Home Plot) ----------
 let buildMode = false;
-function toggleBuild() {
-  buildMode = !buildMode;
-  closeTravelMenu();
-  player.clearTravel();
-  if (buildMode && !inPlot(player.pos.x, player.pos.z, 1.5)) { // build where you can see the plot
-    travelTo(destinationPoint(world.nav, 'plot'), '🏠 Home Plot');
-  }
-  input.buildMode = buildMode;
-  input.reset?.(); // the joystick is hidden while building: drop any held direction
+function setBuildMode(on) {
+  if (on === buildMode) return;
+  buildMode = on;
   $('#hud').classList.toggle('building', buildMode);
   $('#btn-build').classList.toggle('active', buildMode);
   $('#build-bar').classList.toggle('hidden', !buildMode);
   building.setActive(buildMode);
-  ui.banner(buildMode ? '🔨 Build mode: pick an item, then tap inside the 🏠 Home Plot fence. Tap a placed item to move/remove.' : 'Exploring…', buildMode ? 0 : 4000);
+  // The fixed camera frames the whole plot while building.
+  player.focus = buildMode ? { x: world.plot.x, z: world.plot.z } : null;
+  if (buildMode) ui.banner('🔨 Pick an item, then tap inside the 🏠 Home Plot fence. Tap a placed item to move/remove.', 0);
+  else $('#objective-banner').classList.add('hidden');
+  renderTrailUi();
+}
+let buildOnArrival = false;
+// The 🔨 HUD button: build here, or walk to the Home Plot and start building.
+function buildButton() {
+  if (buildMode) { setBuildMode(false); return; }
+  if (currentStop === 'plot') { setBuildMode(true); return; }
+  buildOnArrival = true;
+  goTo('plot');
 }
 
-function resetCamera() { player.resetCamera(); }
 function toggleSound() {
   state.settings.muted = !state.settings.muted;
   engine.setMuted(state.settings.muted);
@@ -164,24 +166,106 @@ renderer.domElement.addEventListener('pointermove', (e) => {
 renderer.domElement.addEventListener('pointerdown', (e) => {
   if (buildMode && !frozen) building.onPointerDown(e.clientX, e.clientY, renderer.domElement);
 });
+$('#build-exit').onclick = () => setBuildMode(false);
+$('#build-move').onclick = () => building.moveSelected();
+$('#build-remove').onclick = () => building.removeSelected();
+$('#build-cancel').onclick = () => { building.selectedPlaced = null; document.getElementById('build-actions').classList.add('hidden'); };
 
-// ---------- travel: tap the ground, or pick a place from the compass menu ----------
-// A walk goes straight when nothing is in the way, otherwise along the trails.
-// Joystick / keys take over at any time.
-function travelTo(target, label = null) {
-  const goal = player.reachablePoint(target.x, target.z);
-  const route = planRoute(world.nav, player.pos, goal, world.obstacles);
-  player.setTravelRoute(route.points);
-  travelLabel = label;
-  closeTravelMenu();
+// ---------- guided trails ----------
+// The avatar is always at a stop or walking the trail between two stops.
+// One tap on a stop walks there; a second tap skips the walk.
+const stops = buildStops(catchableCreatures());
+const stopById = (id) => stops.find((s) => s.id === id) ?? null;
+let currentStop = isStopId(stops, state.location) ? state.location : HUB_STOP;
+let travelingTo = null;
+{
+  const p = destinationPoint(world.nav, currentStop) ?? destinationPoint(world.nav, HUB_STOP);
+  player.teleportTo(p.x, p.z);
 }
-let travelLabel = null;
-// A tap on or right next to a shrine means "take me to that shrine".
-function shrineNear(x, z) {
-  return world.shrines.find((s) => Math.hypot(x - s.x, z - s.z) < s.radius + 1.5) ?? null;
-}
-const shrineTarget = (s) => destinationPoint(world.nav, `shrine-${world.shrines.indexOf(s)}`) ?? { x: s.x, z: s.z };
 
+function goTo(id) {
+  if (frozen || buildMode || !stopById(id)) return;
+  if (travelingTo === id) { player.finishTravel(); return; }
+  if (!travelingTo && currentStop === id) { pulseStopCard(); return; } // chips only travel; the card button starts things
+  const route = trailRoute(world.nav, player.pos, id);
+  if (!route) return;
+  travelingTo = id;
+  currentStop = null;
+  player.setTravelRoute(route);
+  renderTrailUi();
+}
+
+function arrive() {
+  currentStop = travelingTo ?? currentStop ?? HUB_STOP;
+  travelingTo = null;
+  state.location = currentStop;
+  save();
+  renderTrailUi();
+  if (buildOnArrival && currentStop === 'plot') setBuildMode(true);
+  buildOnArrival = false;
+}
+
+let cancelChallenge = null;
+function activateStop(id) {
+  const stop = stopById(id);
+  if (!stop || frozen || travelingTo || currentStop !== id) return;
+  if (stop.kind === 'challenge') {
+    const def = creatureById(stop.creatureId);
+    if (def) cancelChallenge = startChallenge(def, challengeCtx);
+  } else if (stop.kind === 'build') {
+    setBuildMode(true);
+  } else if (['workshop', 'hall', 'circle'].includes(stop.kind)) {
+    openTheory(stop.kind, theoryCtx);
+  }
+}
+
+function pulseStopCard() {
+  const card = $('#stop-card');
+  card.classList.remove('pulse');
+  void card.offsetWidth; // restart the animation
+  card.classList.add('pulse');
+}
+
+const caughtIds = () => new Set(state.collection.map((c) => c.speciesId));
+function renderTrailUi() {
+  const bar = $('#trail-bar');
+  const caught = caughtIds();
+  bar.innerHTML = '';
+  for (const stop of stops) {
+    const b = document.createElement('button');
+    b.className = 'stop-chip';
+    b.dataset.stop = stop.id;
+    if (stop.id === currentStop) b.classList.add('here');
+    if (stop.id === travelingTo) b.classList.add('going');
+    const done = stop.kind === 'challenge' && caught.has(stop.creatureId);
+    b.innerHTML = `<span class="stop-icon" aria-hidden="true">${stop.icon}</span><span>${stop.label}</span>${done ? '<span class="stop-done" aria-hidden="true">✓</span>' : ''}`;
+    b.setAttribute('aria-label', `${stop.label}${done ? ' (befriended)' : ''}${stop.id === currentStop ? ', you are here' : ''}`);
+    if (stop.id === currentStop) b.setAttribute('aria-current', 'location');
+    b.onclick = () => goTo(stop.id);
+    bar.appendChild(b);
+  }
+  const card = $('#stop-card');
+  const title = $('#stop-card-title');
+  const blurb = $('#stop-card-blurb');
+  const action = $('#stop-card-action');
+  card.classList.remove('hidden');
+  if (travelingTo) {
+    const s = stopById(travelingTo);
+    title.textContent = `🚶 Walking to ${s.icon} ${s.label}…`;
+    blurb.textContent = `Tap ${s.label} again to arrive now.`;
+    action.classList.add('hidden');
+    return;
+  }
+  const s = stopById(currentStop);
+  const done = s.kind === 'challenge' && caught.has(s.creatureId);
+  title.textContent = `${s.icon} ${s.label}${done ? ' ✓' : ''}`;
+  blurb.textContent = s.blurb;
+  action.classList.toggle('hidden', !s.action);
+  action.textContent = s.action ?? '';
+  action.onclick = () => activateStop(s.id);
+}
+
+// Tap a place in the scene to walk to the nearest stop there.
 const raycaster = new THREE.Raycaster();
 let tapStart = null;
 renderer.domElement.addEventListener('pointerdown', (e) => {
@@ -194,95 +278,17 @@ renderer.domElement.addEventListener('pointerup', (e) => {
   const start = tapStart;
   tapStart = null;
   if (buildMode || frozen) return;
-  if (Math.hypot(e.clientX - start.x, e.clientY - start.y) > 14 || performance.now() - start.t > 600) return; // was a camera drag
-  if (!travelMenu.classList.contains('hidden')) { closeTravelMenu(); return; } // first tap just closes the menu
+  if (Math.hypot(e.clientX - start.x, e.clientY - start.y) > 14 || performance.now() - start.t > 600) return;
   const rect = renderer.domElement.getBoundingClientRect();
-  const ndc = new THREE.Vector2(
+  raycaster.setFromCamera(new THREE.Vector2(
     ((e.clientX - rect.left) / rect.width) * 2 - 1,
-    -((e.clientY - rect.top) / rect.height) * 2 + 1
-  );
-  raycaster.setFromCamera(ndc, player.camera);
-  const hits = raycaster.intersectObject(world.terrain);
-  if (hits.length > 0 && Math.hypot(hits[0].point.x, hits[0].point.z) < world.islandRadius - 1) {
-    const { x, z } = hits[0].point;
-    const shrine = shrineNear(x, z);
-    if (shrine) travelTo(shrineTarget(shrine), `${shrine.def.emoji} ${shrine.def.name}`);
-    else travelTo({ x, z });
-    try { navigator.vibrate?.(8); } catch { /* vibration is optional */ }
-  }
+    -((e.clientY - rect.top) / rect.height) * 2 + 1,
+  ), player.camera);
+  const hit = raycaster.intersectObject(world.terrain)[0];
+  if (!hit) return;
+  const id = nearestStop(world.nav, stops.map((s) => s.id), { x: hit.point.x, z: hit.point.z }, 7);
+  if (id && id !== currentStop) goTo(id);
 });
-
-// Compass "Go to" menu: the four shrines, the Home Plot and the fountain.
-const travelMenu = $('#travel-menu');
-function closeTravelMenu() { travelMenu.classList.add('hidden'); $('#compass').setAttribute('aria-expanded', 'false'); }
-function openTravelMenu() {
-  if (frozen) return;
-  const caught = new Set(state.collection.map((c) => c.speciesId));
-  const dist = (p) => `${Math.max(1, Math.round(Math.hypot(player.pos.x - p.x, player.pos.z - p.z)))}m`;
-  travelMenu.innerHTML = '';
-  const add = (text, go) => {
-    const b = document.createElement('button');
-    b.className = 'travel-item';
-    b.textContent = text;
-    b.onclick = (ev) => { ev.stopPropagation(); go(); };
-    travelMenu.appendChild(b);
-  };
-  world.shrines.forEach((s) => {
-    const p = shrineTarget(s);
-    add(`${s.def.emoji} ${s.def.name}${caught.has(s.def.id) ? ' ✓' : ''} · ${dist(p)}`, () => travelTo(p, `${s.def.emoji} ${s.def.name}`));
-  });
-  const plot = destinationPoint(world.nav, 'plot');
-  add(`🏠 Home Plot · ${dist(plot)}`, () => travelTo(plot, '🏠 Home Plot'));
-  const fountain = destinationPoint(world.nav, 'fountain');
-  add(`⛲ Fountain · ${dist(fountain)}`, () => travelTo(fountain, '⛲ Fountain'));
-  travelMenu.classList.remove('hidden');
-  $('#compass').setAttribute('aria-expanded', 'true');
-}
-$('#compass').onclick = () => { if (travelMenu.classList.contains('hidden')) openTravelMenu(); else closeTravelMenu(); };
-
-$('#build-exit').onclick = () => { if (buildMode) toggleBuild(); };
-$('#build-move').onclick = () => building.moveSelected();
-$('#build-remove').onclick = () => building.removeSelected();
-$('#build-cancel').onclick = () => { building.selectedPlaced = null; document.getElementById('build-actions').classList.add('hidden'); };
-
-// ---------- shrine interaction ----------
-let nearShrine = null;
-let cancelChallenge = null;
-function checkShrines() {
-  if (frozen || buildMode) { nearShrine = null; ui.setInteract(false); updateCompass(); return; }
-  nearShrine = null;
-  let best = Infinity;
-  for (const s of world.shrines) {
-    const d = Math.hypot(player.pos.x - s.x, player.pos.z - s.z);
-    if (d < s.radius && d < best) { best = d; nearShrine = s; }
-  }
-  ui.setInteract(!!nearShrine, nearShrine ? `${nearShrine.def.emoji}` : '✨');
-  updateCompass();
-}
-
-// HUD compass: points to the nearest shrine while exploring.
-// Points to the nearest shrine whose creature is not yet in the collection
-// (or the nearest shrine once all are caught). Tap it for the Go-to menu.
-function updateCompass() {
-  if (frozen || buildMode) { ui.setCompass(0, '', false); closeTravelMenu(); return; }
-  const caught = new Set(state.collection.map((c) => c.speciesId));
-  const pool = world.shrines.filter((s) => !caught.has(s.def.id));
-  let best = null, bestD = Infinity;
-  for (const s of pool.length ? pool : world.shrines) {
-    const d = Math.hypot(player.pos.x - s.x, player.pos.z - s.z);
-    if (d < bestD) { bestD = d; best = s; }
-  }
-  if (!best) { ui.setCompass(0, '', false); return; }
-  const deg = compassAngleDeg(player.pos.x, player.pos.z, best.x, best.z, player.camYaw);
-  ui.setCompass(deg, `${best.def.emoji} ${Math.max(1, Math.round(bestD))}m · Go ▾`, true);
-}
-$('#btn-interact').onclick = () => {
-  if (nearShrine && !frozen) {
-    player.clearTravel();
-    closeTravelMenu();
-    cancelChallenge = startChallenge(nearShrine.def, challengeCtx);
-  }
-};
 
 const challengeCtx = {
   engine, state, save,
@@ -292,22 +298,31 @@ const challengeCtx = {
   openMicDialog: () => ui.showMicDialog(),
   onRewards: () => ui.updateResources(),
   onChallengeStart: (cancel) => { cancelChallenge = cancel; },
-  onChallengeEnd: () => { cancelChallenge = null; },
+  onChallengeEnd: () => { cancelChallenge = null; renderTrailUi(); },
   playCreatureDemo,
   allSpeciesCount: () => catchableCreatures().length,
 };
 
+// Shared by the Chord Workshop, Harmony Hall and Circle of Fifths.
+const theoryCtx = {
+  engine, state, save,
+  toast: (m, c) => ui.toast(m, c),
+  setFrozen,
+  onRewards: () => ui.updateResources(),
+  // Activities link to each other (e.g. a key chosen on the circle opens in the workshop).
+  open: (kind) => { closeTheory(); openTheory(kind, theoryCtx); },
+};
+
 // ---------- objective hints ----------
 const HINTS = [
-  '✨ Find a glowing shrine and tap the button to meet a creature!',
-  '👆 Tip: tap the ground to walk there, or tap the ➤ compass to choose a shrine or your Home Plot.',
-  '👂 Note challenges: no reference note — trust your ears!',
+  '👇 Tap any place in the trail bar to walk there. Tap it again to skip the walk.',
+  '🎹 Chord Workshop: change one note and hear one chord turn into another.',
+  '🏛️ Harmony Hall: Roman numerals, progressions and inversions.',
+  '🔭 Circle of Fifths: pick a key and see its scale, signature and chords.',
   '🎙️ Singing challenges need the mic — enable it from the 🎙️ button.',
-  '🥁 Rhythm challenges: listen, then tap it back.',
   '📖 Open your collection book to see creatures and play their sounds.',
-  '🔨 Press the hammer to build and decorate your world (earn ⭐ first!).',
-  '🎥 Camera acting up? Tap the camera button to reset it.',
-];
+  '🔨 The hammer takes you to your Home Plot to build (earn ⭐ first!).',
+]
 let hintIdx = 0;
 function rotateHints() {
   ui.banner(HINTS[hintIdx % HINTS.length], 6500);
@@ -331,17 +346,18 @@ $('#btn-start').onclick = async () => {
   refreshPause();
   $('#title-screen').classList.add('hidden');
   ui.show();
+  renderTrailUi();
   rotateHints();
   setInterval(rotateHints, 14000);
   if (!state.seenIntro) {
     state.seenIntro = true;
     save();
     ui.modal('🎵 Welcome to Pitchlings! 🎵',
-      `<p>Explore the island, find the <b>glowing shrines</b> ✨, and meet musical creatures.</p>
-       <p>• Move: <b>WASD / arrow keys</b>, the <b>joystick</b> (bottom-left) 📱, or <b>tap the ground</b> to walk there automatically 👆<br/>
-       • Camera: <b>drag</b> the screen, or tap 🎥 to reset — it also settles behind you on its own<br/>
-       • The ➤ compass points to the next shrine — tap it to pick where to go and walk there along the trail<br/>
-       • Near a shrine, tap the big <b>✨ button</b> to start its musical challenge</p>
+      `<p>Meet musical creatures, build chords, and grow your own musical settlement.</p>
+       <p>• <b>Tap a place</b> in the trail bar at the bottom 👇 and you walk there along the trail. Tap it again to arrive straight away.<br/>
+       • At each place, the big button starts its activity: creature challenges ✨, the 🎹 Chord Workshop,
+       🏛️ Harmony Hall and the 🔭 Circle of Fifths.<br/>
+       • 🔨 takes you to your 🏠 Home Plot to build.</p>
        <p>🎙️ Singing challenges use your microphone (processed only on this device — never recorded or sent anywhere).
        If you skip the mic, the 🎹 piano playground is always there.</p>
        <p>🏆 Earn creatures, ⭐ shards and 🎵 note coins — then build your own corner of the island!</p>
@@ -354,7 +370,7 @@ function suspendSession() {
   cancelChallenge?.();
   ui.stopMic();
   engine.stopAll();
-  input.reset?.();
+  closeTheory();
   persist();
 }
 window.addEventListener('pagehide', suspendSession);
@@ -383,18 +399,11 @@ function loop() {
   requestAnimationFrame(loop);
   const dt = Math.min(0.05, clock.getDelta());
   elapsed += dt;
-  player.update(dt, input, renderer);
+  player.update(dt);
   world.update(elapsed, dt);
-  checkShrines();
-  if (player.travelBlocked) {
-    player.travelBlocked = false;
-    travelLabel = null;
-    ui.toast("Can't get any closer that way — try the 🧭 Go menu", 'bad');
-  }
   if (player.travelArrived) {
     player.travelArrived = false;
-    if (travelLabel) ui.toast(`Arrived: ${travelLabel}`, 'good');
-    travelLabel = null;
+    arrive();
   }
   if (started && !document.hidden) saveAccum += dt;
   if (saveAccum > 10) {
@@ -407,4 +416,4 @@ function loop() {
 loop();
 
 // Expose a tiny debug handle (handy for development; no secrets).
-window.__pitchlings = { state, engine, world, player, version: '0.1.1' };
+window.__pitchlings = { state, engine, world, player, goTo, stops, version: '0.2.0-dev' };
