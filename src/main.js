@@ -268,6 +268,7 @@ function renderTrailUi() {
 // Tap a place in the scene to walk to the nearest stop there.
 const raycaster = new THREE.Raycaster();
 let tapStart = null;
+let lastTapHint = 0;
 renderer.domElement.addEventListener('pointerdown', (e) => {
   if (e.pointerType === 'mouse' && e.button !== 0) { tapStart = null; return; }
   tapStart = (buildMode || frozen || tapStart) ? null : { x: e.clientX, y: e.clientY, t: performance.now(), id: e.pointerId };
@@ -287,7 +288,12 @@ renderer.domElement.addEventListener('pointerup', (e) => {
   const hit = raycaster.intersectObject(world.terrain)[0];
   if (!hit) return;
   const id = nearestStop(world.nav, stops.map((s) => s.id), { x: hit.point.x, z: hit.point.z }, 7);
-  if (id && id !== currentStop) goTo(id);
+  if (id && id !== currentStop) { goTo(id); return; }
+  // Tapped open ground far from any stop: point at the trail bar (throttled).
+  if (!id && performance.now() - lastTapHint > 8000) {
+    lastTapHint = performance.now();
+    ui.toast('👆 Tap a place in the bottom trail bar to walk there');
+  }
 });
 
 const challengeCtx = {
