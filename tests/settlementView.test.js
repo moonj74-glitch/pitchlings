@@ -5,7 +5,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { TW, TH, VB, tileCenter, tilePoly, nearestCell } from '../src/shell/settlementView.js';
+import { TW, TH, VB, tileCenter, tilePoly, nearestCell, isTap } from '../src/shell/settlementView.js';
 import { GRID } from '../src/game/settlement.js';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
@@ -61,4 +61,24 @@ test('nearestCell picks the exact cell at a centre and the nearer cell between c
 test('nearestCell returns null when the tap is far from any tile', () => {
   assert.equal(nearestCell(VB.x + 5, VB.y + 5), null);
   assert.equal(nearestCell(tileCenter(0, 0).x, tileCenter(0, 0).y + 500), null);
+});
+
+test('edge and corner tiles (0,0) (6,0) (0,6) (6,6) are selectable by exact and near taps', () => {
+  for (const [c, r] of [[0, 0], [GRID - 1, 0], [0, GRID - 1], [GRID - 1, GRID - 1]]) {
+    const p = tileCenter(c, r);
+    assert.deepEqual(nearestCell(p.x, p.y), { c, r }, `corner ${c},${r} exact`);
+    assert.deepEqual(nearestCell(p.x + TW * 0.2, p.y - TH * 0.2), { c, r }, `corner ${c},${r} near`);
+  }
+  // just outside the corner tile's reach -> null (no accidental neighbour pick)
+  const corner = tileCenter(GRID - 1, GRID - 1);
+  assert.equal(nearestCell(corner.x + TW * 0.9, corner.y + TH * 0.9), null);
+});
+
+test('isTap separates taps from scrolls (garden panning must not place items)', () => {
+  const down = { x: 100, y: 200, t: 1000 };
+  assert.equal(isTap(down, { x: 104, y: 203, t: 1200 }), true, 'small quick tap');
+  assert.equal(isTap(down, { x: 160, y: 260, t: 1300 }), false, 'drag/scroll distance');
+  assert.equal(isTap(down, { x: 102, y: 201, t: 2200 }), false, 'too slow (long press)');
+  assert.equal(isTap(null, { x: 1, y: 1, t: 1 }), false);
+  assert.equal(isTap(down, null), false);
 });

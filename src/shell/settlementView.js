@@ -20,6 +20,12 @@ export const tilePoly = (c, r) => {
   return `${x},${y - TH / 2} ${x + TW / 2},${y} ${x},${y + TH / 2} ${x - TW / 2},${y}`;
 };
 
+// A genuine tap vs a scroll/drag: small movement, short duration.
+export function isTap(down, up, maxDist = 12, maxMs = 600) {
+  if (!down || !up) return false;
+  return Math.hypot(up.x - down.x, up.y - down.y) <= maxDist && up.t - down.t <= maxMs;
+}
+
 // Nearest garden cell to a point in viewBox coordinates (used when a tap
 // lands between diamonds). Returns null when farther than ~3/4 of a tile.
 export function nearestCell(vx, vy, grid = GRID, tw = TW, th = TH) {
@@ -193,7 +199,14 @@ export function createSettlementView({ root, state, save, toast, onRewards, onBa
     if (t) { tapCell(Number(t.dataset.c), Number(t.dataset.r)); return true; }
     return false;
   };
+  // Track pointer-down so a pan/scroll of the garden never becomes a placement.
+  let sceneDown = null;
+  scene.addEventListener('pointerdown', (e) => {
+    sceneDown = { x: e.clientX, y: e.clientY, t: performance.now() };
+  });
   scene.addEventListener('click', (e) => {
+    if (!isTap(sceneDown, { x: e.clientX, y: e.clientY, t: performance.now() })) return; // was a scroll
+    sceneDown = null;
     if (onTap(e.target)) return;
     // Tapped between diamonds: select the nearest real tile (selection
     // behaviour, not an invisible overlay — the tiles themselves are big).
