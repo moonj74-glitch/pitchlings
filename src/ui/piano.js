@@ -40,11 +40,23 @@ export function createPiano({ lo = 60, hi = 83, onPress = () => {}, ariaLabel = 
     } else {
       b.style.width = `${w}%`;
     }
-    // Touch responds on pointerdown (no 300 ms click delay); the synthetic
-    // click that follows a touch is swallowed, mouse clicks still work.
+    // Touch: a key plays when the finger lifts without having moved, so a
+    // swipe to scroll the strip never adds or removes a chord note (the
+    // browser sends pointercancel when it takes over a scroll). The
+    // synthetic click that follows a touch is swallowed; mouse uses click.
     let touchAt = 0;
+    let down = null;
     b.addEventListener('pointerdown', (e) => {
-      if (e.pointerType && e.pointerType !== 'mouse') { touchAt = Date.now(); onPress(m); }
+      if (e.pointerType && e.pointerType !== 'mouse') down = { x: e.clientX ?? 0, y: e.clientY ?? 0 };
+    });
+    b.addEventListener('pointercancel', () => { down = null; });
+    b.addEventListener('pointerup', (e) => {
+      if (!down) return;
+      const moved = Math.hypot((e.clientX ?? 0) - down.x, (e.clientY ?? 0) - down.y);
+      down = null;
+      if (moved > 10) return;
+      touchAt = Date.now();
+      onPress(m);
     });
     b.addEventListener('click', () => {
       if (Date.now() - touchAt < 600) return;

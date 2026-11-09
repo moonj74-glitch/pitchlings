@@ -1,6 +1,6 @@
 // Piano interaction on phones: keys stay thumb-sized (the strip scrolls
-// instead of shrinking), and touch presses fire immediately on pointerdown
-// without a double-fire from the follow-up click.
+// instead of shrinking); a touch press fires on lift without movement, so a
+// scroll swipe never presses a key, and the follow-up click cannot double-fire.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { installDom } from './helpers/challengeDom.js';
@@ -25,13 +25,26 @@ test('piano keeps a minimum thumb-sized key width and scrolls instead', (t) => {
   assert.equal(big.el.style.minWidth, `${whites3 * MIN_WHITE_KEY_PX}px`);
 });
 
-test('touch pointerdown plays immediately and the follow-up click does not double-fire', (t) => {
+test('touch plays on lift without movement, once; the follow-up click does not double-fire', (t) => {
   const { piano, pressed } = setup(t);
   const key = piano.keys.get(60);
-  key.dispatch('pointerdown', { pointerType: 'touch' });
-  assert.deepEqual(pressed, [60], 'pointerdown fires the note');
-  key.dispatch("click"); // synthetic click right after the touch
+  key.dispatch('pointerdown', { pointerType: 'touch', clientX: 10, clientY: 10 });
+  assert.deepEqual(pressed, [], 'nothing yet: this might be the start of a scroll');
+  key.dispatch('pointerup', { pointerType: 'touch', clientX: 12, clientY: 11 });
+  assert.deepEqual(pressed, [60], 'a tap plays');
+  key.dispatch('click'); // synthetic click right after the touch
   assert.deepEqual(pressed, [60], 'no double-fire');
+});
+
+test('a swipe that scrolls the strip never presses a key (Claude review fix)', (t) => {
+  const { piano, pressed } = setup(t);
+  const key = piano.keys.get(62);
+  key.dispatch('pointerdown', { pointerType: 'touch', clientX: 100, clientY: 10 });
+  key.dispatch('pointerup', { pointerType: 'touch', clientX: 40, clientY: 12 });
+  key.dispatch('pointerdown', { pointerType: 'touch', clientX: 100, clientY: 10 });
+  key.dispatch('pointercancel', { pointerType: 'touch' });
+  key.dispatch('pointerup', { pointerType: 'touch', clientX: 100, clientY: 10 });
+  assert.deepEqual(pressed, []);
 });
 
 test('mouse path still works via click, and mouse pointerdown does not fire', (t) => {
