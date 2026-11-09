@@ -307,6 +307,19 @@ Tests: 147/147 pass (`npm test`), `vite build` OK. **Still untested: real
 browser render and live iPhone Safari/microphone** — no browser exists in the
 build sandbox; DOM-mock lifecycle tests are the closest proxy.
 
+## Vibe branch vibe/mobile-usability-08d041 (on top of 380aa9b)
+
+Mobile usability + reliability pass, 3 commits:
+- `8b06d00` Piano: MIN_WHITE_KEY_PX=36 scrollable strip (keys were ~15-22px
+  wide on a phone), instant touch response via pointerdown with click
+  double-fire guard; tests/piano.test.js.
+- `7a0a49e` Layout: >=44px touch targets everywhere, notation/staff scroll at
+  readable min-width, portrait toast/stop-card overlap fix, short-landscape
+  tightening, circle wheel 92vw; tests/uiTargets.test.js pins the CSS.
+- latest: save/reload/recovery regression tests (tests/mobileReliability.test.js)
+  + throttled trail-bar hint when tapping empty ground.
+236/236 tests, build OK. Still unverified on a real iPhone (no browser here).
+
 ## Known defects / rough edges
 
 - Cloud drift animation in `world.js` has clumsy modulo math (cosmetic only).
