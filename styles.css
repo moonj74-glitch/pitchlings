@@ -121,7 +121,7 @@ html, body {
 #build-actions { display: flex; gap: 8px; }
 #build-actions button, #build-exit {
   background: var(--accent2); color: #fff; border: none; border-radius: 12px;
-  padding: 10px 16px; font-size: 16px; font-weight: bold; cursor: pointer;
+  padding: 10px 16px; min-height: 44px; font-size: 16px; font-weight: bold; cursor: pointer;
 }
 #build-remove { background: var(--bad); }
 #build-exit { background: var(--panel); border: 2px solid rgba(255,255,255,0.4); }
@@ -168,7 +168,7 @@ html, body {
 .panel-header h2 { margin: 0; font-size: 20px; }
 .close-btn {
   background: rgba(255,255,255,0.12); border: none; color: var(--text);
-  width: 38px; height: 38px; border-radius: 10px; font-size: 16px; cursor: pointer;
+  width: 44px; height: 44px; border-radius: 10px; font-size: 16px; cursor: pointer;
 }
 .panel > div:not(.panel-header) { padding: 14px 18px; overflow-y: auto; min-height: 0; touch-action: pan-y; overscroll-behavior: contain; }
 
@@ -297,6 +297,10 @@ html, body {
   .note-btn { font-size: 15px; padding: 12px 2px; }
   .panel > div:not(.panel-header) { padding: 12px; }
 }
+@media (max-width: 520px) and (orientation: portrait) {
+  /* the stop card sits above the trail bar; toasts must clear both */
+  #toast-area { bottom: calc(240px + env(safe-area-inset-bottom)); }
+}
 
 /* ---------- note-ID feedback: mode row, verdicts, hints ---------- */
 .mode-row { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; }
@@ -317,8 +321,8 @@ html, body {
 
 /* ---------- rhythm notation view ---------- */
 /* Light symbols on the dark challenge panel; highlight = sounding, green = tapped. */
-.notation { width: 100%; max-width: 460px; background: rgba(255, 255, 255, 0.07); border: 2px solid rgba(255, 255, 255, 0.2); border-radius: 14px; padding: 6px 4px; }
-.notation svg { width: 100%; height: auto; min-height: 64px; display: block; }
+.notation { width: 100%; max-width: 460px; background: rgba(255, 255, 255, 0.07); border: 2px solid rgba(255, 255, 255, 0.2); border-radius: 14px; padding: 6px 4px; overflow-x: auto; -webkit-overflow-scrolling: touch; }
+.notation svg { width: 100%; height: auto; min-height: 64px; min-width: 440px; display: block; }
 .notation .staff, .notation .bar { stroke: var(--text); stroke-width: 2; }
 .notation .clef, .notation .bar-final, .notation .beam { fill: var(--text); }
 .notation .ts { fill: var(--text); font-family: Georgia, 'Times New Roman', serif; }
@@ -357,17 +361,21 @@ html, body {
   /* short landscape screens: the stop card sits at the side, not over the view */
   #stop-card { left: auto; right: 10px; transform: none; width: min(320px, 42vw); bottom: calc(86px + env(safe-area-inset-bottom)); }
   #stop-card-action { font-size: 16px; padding: 9px 14px; }
+  .panel { max-height: 94vh; }
+  #objective-banner { top: calc(56px + env(safe-area-inset-top)); font-size: 13px; }
+  #trail-bar { bottom: calc(6px + env(safe-area-inset-bottom)); }
+  #toast-area { bottom: calc(96px + env(safe-area-inset-bottom)); }
 }
 
 /* ---------- music-theory activities (shared) ---------- */
 .theory-panel { width: min(760px, 96vw); max-height: 92vh; }
 #theory-body { display: flex; flex-direction: column; gap: 12px; }
 .key-picker, .reader-toggle { font-size: 14px; font-weight: bold; display: inline-flex; align-items: center; gap: 6px; }
-.key-picker select { font: inherit; font-size: 16px; padding: 6px 8px; border-radius: 10px; background: var(--panel-light); color: var(--text); border: 2px solid rgba(255,255,255,0.35); }
+.key-picker select { font: inherit; font-size: 17px; padding: 10px 12px; border-radius: 10px; background: var(--panel-light); color: var(--text); border: 2px solid rgba(255,255,255,0.35); }
 .key-picker option { color: #111; }
-.reader-toggle input { width: 20px; height: 20px; }
-.staff-view { width: 100%; background: #fbf8ff; border-radius: 14px; padding: 4px 6px; }
-.staff-view svg { width: 100%; height: auto; max-height: 190px; display: block; }
+.reader-toggle input { width: 24px; height: 24px; }
+.staff-view { width: 100%; background: #fbf8ff; border-radius: 14px; padding: 4px 6px; overflow-x: auto; -webkit-overflow-scrolling: touch; }
+.staff-view svg { width: 100%; height: auto; max-height: 190px; min-width: 560px; display: block; }
 .staff-view .staff-line, .staff-view .ledger { stroke: #2a1b4e; stroke-width: 1.2; }
 .staff-view .clef { fill: none; stroke: #2a1b4e; stroke-width: 2.4; stroke-linecap: round; }
 .staff-view .clef-dot { fill: #2a1b4e; }
@@ -401,7 +409,7 @@ html, body {
 .ws-tier { display: flex; flex-direction: column; gap: 5px; flex: 0 0 auto; }
 .ws-tier-name { font-size: 11px; opacity: 0.8; font-weight: bold; text-transform: uppercase; letter-spacing: 0.04em; }
 .ws-tier-note { font-size: 12px; opacity: 0.8; align-self: center; max-width: 180px; }
-.ws-quest { font: inherit; font-size: 13px; font-weight: bold; padding: 7px 10px; border-radius: 10px; cursor: pointer; color: var(--text);
+.ws-quest { font: inherit; font-size: 13px; font-weight: bold; padding: 7px 10px; min-height: 44px; border-radius: 10px; cursor: pointer; color: var(--text);
   background: var(--panel-light); border: 2px solid rgba(255,255,255,0.25); white-space: nowrap; }
 .ws-quest.on { border-color: var(--accent); background: rgba(255, 209, 102, 0.25); }
 .ws-quest.done { color: var(--good); }
@@ -420,7 +428,7 @@ html, body {
 .ws-tile-note { font-size: 22px; font-weight: bold; }
 .ws-tile-role { font-size: 11px; opacity: 0.85; }
 .ws-tile-ops { display: flex; gap: 4px; justify-content: center; margin-top: 4px; }
-.ws-op { font: inherit; min-width: 36px; min-height: 36px; border-radius: 10px; border: 2px solid rgba(255,255,255,0.35); background: rgba(255,255,255,0.12); color: var(--text); font-size: 15px; cursor: pointer; }
+.ws-op { font: inherit; min-width: 44px; min-height: 44px; border-radius: 10px; border: 2px solid rgba(255,255,255,0.35); background: rgba(255,255,255,0.12); color: var(--text); font-size: 15px; cursor: pointer; }
 .ws-controls { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; }
 .ws-controls .ch-btn { font-size: 14px; padding: 8px 12px; }
 .ws-result { min-height: 24px; }
@@ -469,7 +477,7 @@ html, body {
 .hall-cadence.c-authentic, .hall-cadence.c-plagal { color: var(--good); }
 
 /* circle of fifths */
-.cof { position: relative; width: min(360px, 88vw); aspect-ratio: 1; margin: 4px auto; }
+.cof { position: relative; width: min(380px, 92vw); aspect-ratio: 1; margin: 4px auto; }
 .cof-rings { position: absolute; inset: 0; width: 100%; height: 100%; }
 .cof-rings circle { fill: none; stroke: rgba(255,255,255,0.18); stroke-width: 0.5; }
 .cof-wedge { fill: rgba(255, 209, 102, 0.16); stroke: rgba(255, 209, 102, 0.6); stroke-width: 0.5; }
@@ -477,7 +485,7 @@ html, body {
   border-radius: 999px; border: 2px solid rgba(255,255,255,0.3); display: flex; flex-direction: column; align-items: center; justify-content: center; line-height: 1.05; }
 .cof-key.outer { width: 15%; height: 15%; min-width: 46px; min-height: 46px; font-size: 16px; font-weight: bold; background: var(--panel); }
 .cof-key.outer small { font-size: 10px; opacity: 0.75; font-weight: normal; }
-.cof-key.inner { width: 11%; height: 11%; min-width: 38px; min-height: 38px; font-size: 12px; background: rgba(30, 20, 66, 0.75); }
+.cof-key.inner { width: 11%; height: 11%; min-width: 44px; min-height: 44px; font-size: 12px; background: rgba(30, 20, 66, 0.75); }
 .cof-key.sel { background: var(--accent); color: var(--ink); border-color: #fff; box-shadow: 0 0 12px rgba(255, 209, 102, 0.7); }
 .cof-key.role-V, .cof-key.role-IV { border-color: var(--accent); }
 .cof-key.inner.role-vi, .cof-key.inner.role-ii, .cof-key.inner.role-iii { border-color: #7ef0ff; }
