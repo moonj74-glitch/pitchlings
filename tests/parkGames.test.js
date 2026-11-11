@@ -168,3 +168,26 @@ test('syncopated puff patterns are notatable and four beats long', () => {
     assert.doesNotThrow(() => buildNotation(pat.map((b) => ({ beats: b, note: true }))));
   }
 });
+
+test('audio-advance check tolerates a lagging clock but not silent or replaced audio', async () => {
+  const { advanced } = await import('../src/park/games/kit.js');
+  const ctx = { state: 'running', currentTime: 10 };
+  const engine = { ctx, start() {} };
+  const s = { ctx, t: 10 };
+  ctx.currentTime = 10 + 2.0 * 0.75; // audio trailing wall time by a quarter
+  assert.equal(advanced(engine, s, 2.0), true);
+  ctx.currentTime = 10.05; // barely moved: suspended or silent
+  assert.equal(advanced(engine, s, 2.0), false);
+  ctx.state = 'suspended'; ctx.currentTime = 20;
+  assert.equal(advanced(engine, s, 2.0), false);
+  assert.equal(advanced({ ctx: { state: 'running', currentTime: 30 }, start() {} }, s, 2.0), false, 'a new context is not the one that played');
+});
+
+test('overlay focus can find a re-rendered control again', async () => {
+  const { restoreKey } = await import('../src/shell/overlays.js');
+  const el = (cls, attrs = {}) => ({ classList: cls.split(' '), id: attrs.id ?? '', getAttribute: (a) => attrs[a] ?? null });
+  assert.equal(restoreKey(el('sta-play', { 'data-act': 'starfall' })), '.sta-play[data-act="starfall"]');
+  assert.equal(restoreKey(el('zone-gate pressed', { 'data-zone': 'pitch-grove' })), '.zone-gate[data-zone="pitch-grove"]');
+  assert.equal(restoreKey(el('hud-btn', { id: 'btn-settings' })), '#btn-settings');
+  assert.equal(restoreKey(null), null);
+});

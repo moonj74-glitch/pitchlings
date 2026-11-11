@@ -85,7 +85,7 @@ function puffRound(stage, r) {
   let listening = false;
 
   stage.appendChild(el('p', 'game-instr', 'Syncopuff puffs up <b>off the beat</b> and stays puffed <b>across</b> it. Listen (the staff lights up), then <b>tap it back</b>.'));
-  const notation = el('div', 'notation', renderNotationSvg(model) + '<div class="notation-caption">rhythm staff · ties hold a note across the beat</div>');
+  const notation = el('div', 'notation', renderNotationSvg(model) + '<div class="notation-caption">rhythm staff · a note that starts on an “and” and lasts over the next beat is syncopated</div>');
   const play = button('▶ Play the rhythm', 'play-btn');
   const pad = tapPad(`☁️ Tap it back (${pattern.length} taps)`, { latencyMs: r.settings.inputLatencyMs || 0, onDown: (t) => tap(t) });
   pad.classList.add('hidden');

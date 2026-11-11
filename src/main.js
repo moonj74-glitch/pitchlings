@@ -15,7 +15,7 @@ import { UI } from './ui/ui.js';
 import { activityById, modeById, zoneForLocation, zoneById, activityForCreature } from './park/catalog.js';
 import { isBefriended as befriended, checkTheoryCreatures } from './park/progress.js';
 import { playCreatureDemo as demo, playActivityDemo } from './park/demos.js';
-import { openGame, closeGame } from './park/gameHost.js';
+import { openGame, closeGame, activeGame } from './park/gameHost.js';
 import { openComposer, closeComposer } from './park/composer.js';
 import { renderSettings } from './park/settings.js';
 
@@ -34,7 +34,9 @@ let started = false;
 let ui;
 let saveTimer = null;
 let warnedAboutSave = false;
+let savesFrozen = false; // set while a restored backup reloads the page
 function persist() {
+  if (savesFrozen) return true;
   const ok = saveState(state);
   if (!ok && !warnedAboutSave) {
     warnedAboutSave = true;
@@ -230,6 +232,8 @@ const settingsCtx = {
   toast: (m, c) => ui.toast(m, c),
   toggleSound: () => { toggleSound(); renderSettings($('#settings-body'), settingsCtx); },
   openMic: () => { ui.setOverlayVisible('settings-overlay', false); ui.showMicDialog(); },
+  // A restored backup must not be overwritten by this page's own save on unload.
+  freezeSaves: (frozen = true) => { savesFrozen = frozen; clearTimeout(saveTimer); },
 };
 
 // Overlays behave as modal dialogs: focus moves in, the park behind is inert,
@@ -278,6 +282,7 @@ $('#btn-start').onclick = async () => {
 // ---------- persistence ----------
 function suspendSession() {
   cancelChallenge?.();
+  if (activeGame()) ui.toast('Game paused. Any unfinished round was not scored.');
   closeGame();
   closeComposer();
   ui.stopMic();
@@ -303,4 +308,4 @@ setInterval(() => {
 persist(); // write the migrated save once
 
 // Tiny debug handle used by the browser tests (no secrets).
-window.__pitchlings = { state, engine, park, settlement, launch, version: '0.4.0-dev', zoneById, modeById };
+window.__pitchlings = { state, engine, park, settlement, launch, ui, version: '0.4.0-dev', zoneById, modeById };

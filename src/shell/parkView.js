@@ -215,8 +215,11 @@ export function createParkView({ root, isBefriended, onLaunch, onDemo, onZone, g
     } else renderHome();
   }
 
-  root.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape' && zoneId && !document.querySelector('.overlay:not(.hidden)')) { e.preventDefault(); showHome(); }
+  document.addEventListener('keydown', (e) => {
+    if (e.key !== 'Escape' || !zoneId || root.classList.contains('hidden')) return;
+    if (document.querySelector('.overlay:not(.hidden)') || /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName ?? '')) return;
+    e.preventDefault();
+    showHome();
   });
   globalThis.addEventListener?.('resize', () => requestAnimationFrame(drawPaths));
 

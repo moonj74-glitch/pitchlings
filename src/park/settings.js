@@ -86,7 +86,9 @@ export function renderSettings(body, ctx) {
     out.querySelector('#set-confirm').onclick = () => {
       let store = null;
       try { store = globalThis.localStorage; } catch { store = null; }
+      ctx.freezeSaves?.(true);
       if (!store || !restoreBackup(store, res.state)) {
+        ctx.freezeSaves?.(false);
         out.innerHTML = '<p class="bad">❌ This browser would not save the backup. Your current progress is unchanged.</p>';
         return;
       }

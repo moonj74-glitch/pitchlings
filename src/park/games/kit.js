@@ -33,7 +33,11 @@ export function tapPad(label, { onDown, onUp, latencyMs = 0, cls = '' } = {}) {
     pad.classList.remove('hit');
     onUp?.(performance.now() - latencyMs, e);
   };
-  pad.addEventListener('pointerdown', (e) => { e.preventDefault(); pad.setPointerCapture?.(e.pointerId); press(e); });
+  pad.addEventListener('pointerdown', (e) => {
+    e.preventDefault();
+    try { pad.setPointerCapture?.(e.pointerId); } catch { /* not a captured pointer */ }
+    press(e);
+  });
   pad.addEventListener('pointerup', release);
   pad.addEventListener('pointercancel', release);
   pad.addEventListener('keydown', (e) => {
@@ -57,9 +61,11 @@ export function atAudio(r, audioTime, fn) {
 // Has the audio clock really advanced since `stamp`? Used before accepting
 // answers, so suspended playback is never scored.
 export function stamp(engine) { return { ctx: engine.ctx, t: engine.ctx?.currentTime ?? 0 }; }
+// The audio clock can trail the wall clock on a busy device, so require most
+// (not all) of the time to have played: a suspended or silent context stays near 0.
 export function advanced(engine, s, seconds) {
   if (!engine.ctx) return typeof engine.start !== 'function';
-  return engine.ctx === s.ctx && engine.ctx.state === 'running' && engine.ctx.currentTime - s.t >= Math.max(0, seconds - 0.08);
+  return engine.ctx === s.ctx && engine.ctx.state === 'running' && engine.ctx.currentTime - s.t >= Math.max(0, seconds * 0.7 - 0.1);
 }
 
 // A row of tuned bells (buttons) that play when tapped.
