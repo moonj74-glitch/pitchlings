@@ -4,6 +4,20 @@ Date: November 11, 2026. Branch `claude/adoring-bell-qnl0a6`. Built from `9e4d52
 to **v0.4.0**. Code checkpoint: `bbd33f6` (see "Source checkpoint" below). Main unchanged at `43e3a7c`;
 PR #1 untouched; nothing merged, deployed or published; the existing playtest is untouched.
 
+## Independent Vibe review (PITCHLINGS VIBEREVIEWv1) — received November 11, 2026
+
+Vibe reviewed exactly `bbd33f6` (confirmed `bbd33f6..2d2ca8c` is docs-only):
+- Check 1 `npm ci && npm run check`: **PASS** (274/0, build OK, verify-dist OK, 344 kB).
+- Check 2 interactive playthrough: **NOT PERFORMED** — no browser in Vibe's environment (loopback
+  serve smoke only: HTML/JS/CSS 200, no external references). The browser evidence remains Claude's
+  headless-Chromium runs below.
+- Check 3 risk review (silence/failed audio, double awards, sound/mic after close or background,
+  progress loss, 320 px targets, focus traps): **PASS at code level**.
+- Check 4 musical correctness (spellings, modes, Picardy, tempo ranges, tritone, counterpoint):
+  **PASS** by independent Node spot-checks.
+- No defects found, so no `vibe/park-review-*` branch or PR (verified on the remote: none exists).
+- Not tested by anyone yet: real iPhone/Safari, real microphone, Bluetooth latency, touch feel.
+
 ## What changed
 
 - **Presentation replaced.** The night-sky illustrated map is gone. The first screen is a compact daytime
