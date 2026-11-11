@@ -1,7 +1,7 @@
 # Pitchlings — complete activity park (PITCHLINGS PREDEPLOYv4 return)
 
 Date: November 11, 2026. Branch `claude/adoring-bell-qnl0a6`. Built from `9e4d529` (code `e04b53b`, v0.3.0)
-to **v0.4.0**. Code checkpoint: `__CODE__` (see "Source checkpoint" below). Main unchanged at `43e3a7c`;
+to **v0.4.0**. Code checkpoint: `bbd33f6` (see "Source checkpoint" below). Main unchanged at `43e3a7c`;
 PR #1 untouched; nothing merged, deployed or published; the existing playtest is untouched.
 
 ## What changed
@@ -145,8 +145,9 @@ won through the interface, reward granted, return route — at phone portrait 39
 
 ## Source checkpoint
 
-- Code verified: `__CODE__` (the acceptance runs used the build of `7869e9f`; later commits change only
-  the package version number and documentation).
+- Code verified: `bbd33f6` (all 22 modes ran on `7869e9f` game code; `bbd33f6` adds only the cents
+  explanation under the singing meter, the version number and docs, and the part-2 checks — singing
+  included — were re-run on it). Later commits, if any, are documentation only.
 - `npm run check`: 274 tests pass; build OK; verify-dist OK — 4 files, 344 kB, relative paths, no external loads.
 - Can Jason open it? **Not yet.** Nothing is deployed under this handoff. A separate private preview
   needs an authorized deployment session (`docs/DEPLOY_HANDOFF.md`); the existing playtest still shows

@@ -11,14 +11,14 @@ only when Jason authorizes that. This handoff itself authorizes no deployment.
 | --- | --- |
 | Repository | `https://github.com/moonj74-glitch/pitchlings` |
 | Branch | `claude/adoring-bell-qnl0a6` |
-| Verified code commit | `7869e9f` (full SHA in `git log`; later commits on the branch, if any, are documentation only) |
+| Verified code commit | `bbd33f6` (full SHA in `git log`; later commits on the branch, if any, are documentation only) |
 | Do **not** use | `main` (`43e3a7c`, older 3D version) or open draft PR #1 (old Vibe branch) |
 | Version | 0.4.0 (`package.json`) |
 
 Check that nothing that affects the build changed after the verified commit — this must print nothing:
 
 ```bash
-git diff 7869e9f HEAD -- src index.html styles.css package.json package-lock.json vite.config.js
+git diff bbd33f6 HEAD -- src index.html styles.css package.json package-lock.json vite.config.js
 ```
 
 ## 2. Build (exact commands)
