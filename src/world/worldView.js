@@ -278,7 +278,8 @@ export function createWorldView({ root, state, isBefriended, onEnter, onDemo, on
     const back = portrait ? 17 : 13;
     const up = portrait ? 17 : 11;
     const wantPos = new THREE.Vector3(p.x, up, p.z + back);
-    const wantLook = new THREE.Vector3(p.x, 0.8, p.z - (portrait ? 2.5 : 1));
+    // Portrait: aim a little behind the avatar so it sits above the station card.
+    const wantLook = new THREE.Vector3(p.x, 0.8, p.z + (portrait ? 3.5 : -1));
     if (!camPos) { camPos = wantPos.clone(); camLook = wantLook.clone(); }
     const k = Math.min(1, dt * 3.2);
     camPos.lerp(wantPos, k); camLook.lerp(wantLook, k);
