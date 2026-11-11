@@ -78,6 +78,12 @@ Fixed during verification: holding a key ran past stations (now each station hol
 is released); the station card's fade fought its centring; walking slowed on slow frame rates;
 portrait camera put the avatar under the station card; duplicate signposts beside station signs.
 
+## Reference screenshots
+
+`docs/world-reference/*.png` — actual headless-Chromium / emulated-iPhone captures of this candidate
+(junction, station, drag-walking, iPhone portrait/landscape, Note Names selection and verdict at
+320 px, the 3D creatures).
+
 ## Not verified
 
 - **No physical iPhone/Safari test** by anyone: real touch feel, frame rate on a phone GPU (headless
