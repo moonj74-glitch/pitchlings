@@ -153,6 +153,8 @@ export function openGame({ activity, modeId, ctx }) {
         rng: ctx.rng ?? Math.random,
         settings: state.settings,
         feedback(text, cls = '') { fb.textContent = text; fb.className = `ch-feedback ${cls}`; },
+        // Automated acceptance tests read the round's answer here (no-op for players).
+        probe(data) { try { globalThis.__pitchlingsProbe?.({ mode: mode.id, round: index, practice, ...data }); } catch { /* test hook only */ } },
         // Resolves true only when sound is really running; never score otherwise.
         async audio(button) {
           if (engine.ctx ? engine.ctx.state === 'running' : typeof engine.start !== 'function') return scope.active;

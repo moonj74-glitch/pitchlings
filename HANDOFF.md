@@ -20,8 +20,12 @@ v0.3.0). Main unchanged at `43e3a7c`; PR #1 untouched; nothing deployed; existin
   `state.location` now holds a zone id; `zoneForLocation()` maps map/3D-era ids.
 - **Creatures:** all 23 defined and hosted by a mode (4 originals, Crescendo/Syncopation/Octave/
   Tonic, Syncopuff/Dorian Grayfox/Picardy Tortoise/Anacrusis Ant, and the 11 former FUTURE_CONCEPTS).
-- **Next (M2):** game engines in `src/park/games/*` (registry `games/index.js` is empty until then),
-  the Creature Composer (`src/park/composer.js` is a stub), then M3 verification + inventory below.
+- **M2 done (code):** 12 game engines in `src/park/games/*` (21 game modes) on a shared host
+  (`gameHost.js`: Practice first → optional Challenge → results; once-only awards), and the
+  Creature Composer (`composer.js`). Pure rules in `games/logic.js` (unit-tested). Each game calls
+  `r.probe()` with its round's answer — a no-op unless an automated test installs
+  `window.__pitchlingsProbe`. Smoke pass: every mode opens in practice and challenge without errors.
+- **Next (M3):** browser win-through of every mode, inventory table, restart/duplicate/backup checks.
 
 ---
 

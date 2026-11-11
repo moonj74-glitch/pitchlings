@@ -219,6 +219,56 @@ export class AudioEngine {
     src.start(t);
   }
 
+  // A sustained tone whose pitch and loudness can change while it sounds
+  // (Tuning Garden slider, Dynamics Stage fader). Tracked like every other
+  // source, so stopAll() silences it. Returns { setFreq, setGain, stop }.
+  startTone({ freq = 440, gain = 0.35, bright = 0.25 } = {}) {
+    if (!this.ctx) return null;
+    const ctx = this.ctx;
+    const t = this.now();
+    const out = ctx.createGain();
+    out.gain.setValueAtTime(0.0001, t);
+    out.gain.exponentialRampToValueAtTime(Math.max(0.0002, gain), t + 0.06);
+    out.connect(this.master);
+    const lp = ctx.createBiquadFilter();
+    lp.type = 'lowpass';
+    lp.frequency.value = 2400;
+    lp.connect(out);
+    const o1 = this.trackSource(ctx.createOscillator(), out);
+    o1.type = 'triangle';
+    o1.frequency.value = freq;
+    o1.connect(lp);
+    const g2 = ctx.createGain();
+    g2.gain.value = bright;
+    g2.connect(lp);
+    const o2 = this.trackSource(ctx.createOscillator(), out);
+    o2.type = 'sine';
+    o2.frequency.value = freq * 2;
+    o2.connect(g2);
+    o1.start(t); o2.start(t);
+    let stopped = false;
+    return {
+      setFreq: (f) => {
+        if (stopped || !Number.isFinite(f) || f <= 0) return;
+        const now = ctx.currentTime;
+        o1.frequency.setTargetAtTime(f, now, 0.015);
+        o2.frequency.setTargetAtTime(f * 2, now, 0.015);
+      },
+      setGain: (g) => {
+        if (stopped) return;
+        out.gain.setTargetAtTime(Math.max(0.0002, Math.min(0.9, g)), ctx.currentTime, 0.04);
+      },
+      stop: () => {
+        if (stopped) return;
+        stopped = true;
+        const now = ctx.currentTime;
+        out.gain.cancelScheduledValues(now);
+        out.gain.setTargetAtTime(0.0001, now, 0.03);
+        try { o1.stop(now + 0.2); o2.stop(now + 0.2); } catch { /* already stopped */ }
+      },
+    };
+  }
+
   // A pitched "wood tick" used for rhythm patterns (distinct from the click).
   playTick({ when = 0, high = false, gain = 0.5 } = {}) {
     if (!this.ctx) return 0;
