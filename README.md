@@ -1,9 +1,9 @@
 # 🎵 Pitchlings
 
-A musical creature-collecting game for the browser (desktop + iPhone), set in a compact cartoon
-music park. Players pick an activity in one of six places, practise freely, and win its challenge
-to befriend a creature that embodies a real music concept — pitch, intervals, rhythm, tempo,
-meter, harmony, keys, scales, modes, dynamics — then write songs their creatures perform.
+A musical creature-collecting game for the browser (desktop + iPhone), set in a small 3D music
+world. Players walk its paths to activity stations, practise freely, and win each challenge to
+befriend a creature that embodies a real music concept — pitch, intervals, rhythm, tempo, meter,
+harmony, keys, scales, modes, dynamics — then write songs their creatures perform.
 What they learn also unlocks decorations for their own Home Settlement garden.
 
 Teach by doing: discover → experiment → succeed → understand → apply.
@@ -61,12 +61,19 @@ microphone test** — see HANDOFF.md.
 
 ## How to play (mobile-first)
 
-- **The park:** six big entrances on short paths — 🌳 Pitch Grove, 🥁 Rhythm Valley, 🏔️ Harmony
-  Highlands, 💎 Scale Caverns, 🏰 Composition Kingdom, 🏡 Home Settlement. Tap one (a 0.3 s hop,
-  skipped by any tap) to see its activity stations: the creature, what it teaches, **▶ Play** and
-  **🔊 Hear it**.
-- **Always at the bottom** (a left rail on a landscape phone): 🏞️ Park · 🎯 All activities (every
-  activity, one tap to launch) · 📖 Creatures · 🏡 Garden. **▶ Continue** jumps back to the last game.
+- **The world:** a small 3D island. From Tonic Plaza, paths lead to Pitch Grove (west), Rhythm
+  Valley (east), Harmony Highlands (north, through the gate), Scale Caverns and Composition Kingdom
+  (south-west and south-east) and your Home garden (south). Fences, planting and signposts show
+  where the paths go.
+- **Walking:** drag anywhere on the screen like a joystick, or use the arrow keys / WASD. The avatar
+  stays on the paths. Where two ways match your direction it stops and arrow buttons name each way;
+  it also stops at every station until you let go. Tap a station or a spot near a path to walk there.
+- **Stations:** stand at one to see what it teaches, **▶ Play** (or Enter) and **🔊 Hear it**.
+  Activities open as panels; closing one leaves you exactly where you were.
+- **Bottom bar:** 🧭 Places (every activity — choose one and you walk there) · 📖 Creatures ·
+  🏡 Garden (walks you home). Without WebGL the game falls back to the earlier park menus.
+- **Note Names:** tap a note name and an octave (they only select — the line under them says
+  "Your answer: C4"), then **✔ Check answer**. The verdict says Correct or Incorrect.
 - **Every park game** opens on its modes: **🧭 Practice** (unscored, hints) and **🏆 Challenge**
   (3–5 rounds). Each round waits for you, says right or wrong, lets you compare by ear, and narrows
   hints on a miss; hinted wins are recorded separately. Winning (60 %+) befriends the creature once.
@@ -94,7 +101,11 @@ index.html            UI shell (map, settlement, HUD, overlays)
 styles.css            all styling (mobile-first, safe-area aware, reduced-motion aware)
 server.js             zero-dep static server (serves dist/ if built)
 src/
-  main.js             wires the music engine to the park
+  main.js             wires the music engine to the 3D world (park view = no-WebGL fallback)
+  world/paths.js      pure: the path network, constrained walking, junction choices, routes
+  world/scene.js      three.js island, paths, fences, planting, landmarks, stations, signs
+  world/creature3d.js modelled 3D creatures from each creature's look
+  world/worldView.js  renderer, avatar, follow camera, input, station prompt, junction arrows
   park/catalog.js     pure: zones -> activities -> modes (the finite inventory), location migration
   park/progress.js    pure: once-only awards, practice stats, theory-goal creatures, songs
   park/backup.js      pure: backup export/import validation and safe restore
@@ -142,4 +153,4 @@ Nothing is recorded, stored, uploaded, or shared. No accounts, no purchases, no 
 
 ## License / assets
 
-All code, art and tunes are original (hand-written SVG/CSS, synthesized sound). No third-party runtime libraries.
+All code, art and tunes are original (hand-written SVG/CSS and modelled-in-code 3D, synthesized sound). One runtime library: three.js (MIT) for the 3D world.

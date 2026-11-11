@@ -231,7 +231,7 @@ export function startChallenge(creature, ctx) {
     const actions = el('div', 'ch-actions');
     const again = el('button', 'ch-btn primary', success ? 'Play again' : 'Try again');
     again.onclick = () => { if (scope.active) { onClose(); startChallenge(creature, ctx); } };
-    const leave = el('button', 'ch-btn', '‹ Back to the park');
+    const leave = el('button', 'ch-btn', '‹ Back to walking');
     leave.onclick = onClose;
     actions.append(again, leave);
     body.appendChild(actions);

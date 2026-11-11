@@ -178,3 +178,13 @@ test('chunky art: every creature draws awake and asleep with its prop; landmarks
   assert.ok(propSvg('fermata').length > 20);
   assert.match(chunkyCreature(creatureById('octave'), { celebrate: true }), /ck-burst/);
 });
+
+test('the walkable world position is saved, sanitised, and absent in older saves', () => {
+  const s = defaultState();
+  s.world = { node: 'st-pickup' };
+  assert.deepEqual(migrate(JSON.parse(JSON.stringify(s))).world, { node: 'st-pickup' });
+  assert.deepEqual(migrate({ ...JSON.parse(JSON.stringify(s)), world: { node: '<script>' } }).world, { node: null });
+  const old = JSON.parse(JSON.stringify(defaultState()));
+  delete old.world;
+  assert.deepEqual(migrate(old).world, { node: null });
+});

@@ -336,7 +336,10 @@ export function createWorldView({ root, state, isBefriended, onEnter, onDemo, on
     if (e.key === 'Enter' && nearStation && e.target === document.body) { e.preventDefault(); onEnter(nearStation.activity.id); }
   });
   window.addEventListener('keyup', (e) => { const k = KEYMAP[e.key]; if (k) keys.delete(k); });
-  window.addEventListener('blur', () => { keys.clear(); stick = null; stickEl.classList.add('hidden'); });
+  // Interrupted input (app switch, call, lock screen, focus loss): never keep walking.
+  const releaseAll = () => { keys.clear(); stick = null; holdForRelease = false; stickEl.classList.add('hidden'); };
+  window.addEventListener('blur', releaseAll);
+  document.addEventListener('visibilitychange', () => { if (document.hidden) releaseAll(); });
 
   const raycaster = new THREE.Raycaster();
   const ndc = new THREE.Vector2();
