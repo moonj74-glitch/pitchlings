@@ -47,7 +47,7 @@ export function nearestCell(vx, vy, grid = GRID, tw = TW, th = TH) {
 
 export function createSettlementView({ root, state, save, toast, onRewards, onBack }) {
   root.innerHTML = `
-    <header class="st-head"><button class="st-back" type="button">🗺️ Map</button><h2>🏡 Home Settlement</h2></header>
+    <header class="st-head"><button class="st-back" type="button">‹ Back</button><h2>🏡 Home Settlement</h2></header>
     <div class="st-scene"></div>
     <p class="st-hint" aria-live="polite"></p>
     <div class="st-actions hidden">

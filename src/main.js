@@ -1,20 +1,23 @@
 // Pitchlings entry point. Wires the music engine (audio, challenges, theory
-// activities, saves) to the illustrated presentation shell (world map and
-// Home Settlement). Presentation lives in src/shell + src/art; rules live in
-// src/game, src/core and src/audio — so new art cannot break the learning.
+// activities, park games, saves) to the music-park presentation. Presentation
+// lives in src/shell + src/art; rules live in src/game, src/park, src/core and
+// src/audio — so new art cannot break the learning.
 import { AudioEngine } from './audio/engine.js';
 import { loadState, saveState } from './core/storage.js';
-import { catchableCreatures, creatureById } from './game/data/creatures.js';
-import { buildableById } from './game/data/buildables.js';
-import { CHORDS } from './core/notes.js';
-import { placeById, migrateLocation } from './map/places.js';
-import { migratePlacements, visiblePlacements } from './game/settlement.js';
+import { creatureById, CREATURES } from './game/data/creatures.js';
+import { migratePlacements } from './game/settlement.js';
 import { openTheory, closeTheory } from './ui/theory/index.js';
 import { startChallenge } from './game/challenges.js';
-import { createMapView } from './shell/mapView.js';
 import { createSettlementView } from './shell/settlementView.js';
+import { createParkView, renderActivityList } from './shell/parkView.js';
 import { installOverlayFocus } from './shell/overlays.js';
 import { UI } from './ui/ui.js';
+import { activityById, modeById, zoneForLocation, zoneById, activityForCreature } from './park/catalog.js';
+import { isBefriended as befriended, checkTheoryCreatures } from './park/progress.js';
+import { playCreatureDemo as demo, playActivityDemo } from './park/demos.js';
+import { openGame, closeGame } from './park/gameHost.js';
+import { openComposer, closeComposer } from './park/composer.js';
+import { renderSettings } from './park/settings.js';
 
 const $ = (s) => document.querySelector(s);
 
@@ -22,9 +25,9 @@ const $ = (s) => document.querySelector(s);
 const engine = new AudioEngine();
 const state = loadState();
 engine.muted = state.settings.muted;
-// Presentation migrations (documented in HANDOFF.md): 3D-era stop ids and
-// world-coordinate placements map onto the illustrated map and garden grid.
-state.location = migrateLocation(state.location);
+// Presentation migrations (documented in HANDOFF.md): old map / 3D stop ids
+// become park zones; world-coordinate placements map onto the garden grid.
+state.location = zoneForLocation(state.location);
 state.placed = migratePlacements(state.placed);
 
 let started = false;
@@ -43,10 +46,10 @@ function save() {
   clearTimeout(saveTimer);
   saveTimer = setTimeout(persist, 150);
 }
-// Overlays (challenge, theory, dialogs) pause nothing in the illustrated
-// world; the hooks remain for the shared UI code.
 const setFrozen = () => {};
 const setUIBlocked = () => {};
+const playCreatureDemo = (def) => demo(engine, def);
+const isBefriended = (id) => befriended(state, id);
 
 ui = new UI({
   engine, state, save,
@@ -54,38 +57,11 @@ ui = new UI({
   playCreatureDemo,
   onRewards: () => { ui.updateResources(); },
   toggleBuild: () => openSettlement(), resetCamera: () => {}, toggleSound, setUIBlocked,
+  launchCreature: (def) => { const hit = activityForCreature(def.id); if (hit) launch(hit.activity.id, hit.activity.modes.length > 1 ? hit.mode.id : undefined); },
 });
 ui.updateResources();
 ui.updateSoundBtn();
 ui.updateMicBtn();
-
-// ---------- creature sound demos (collection book) ----------
-function playCreatureDemo(def) {
-  const d = def.demo;
-  if (!d || !engine.ctx) return;
-  switch (d.kind) {
-    case 'arpeggio': {
-      const chord = CHORDS[d.chord] ?? CHORDS.major;
-      engine.playSequence([...chord.map((s) => d.root + s), d.root + 12], { instrument: 'flute', noteDur: 0.42, gain: 0.5 });
-      break;
-    }
-    case 'rhythm': engine.playRhythm(d.pattern, { bpm: d.bpm, gain: 0.6 }); break;
-    case 'legato': engine.playSequence(d.notes.map((m) => ({ midi: m, dur: 0.55, gap: 0 })), { instrument: 'flute', noteDur: 0.55, gain: 0.5 }); break;
-    case 'hold': engine.playNote(d.note, { instrument: 'voice', dur: d.seconds, gain: 0.55 }); break;
-    case 'crescendo':
-      for (let i = 0; i < 8; i++) engine.playNote(d.note, { instrument: 'voice', when: (i * d.seconds) / 8, dur: d.seconds / 8 * 0.95, gain: 0.08 + (i / 8) * 0.5 });
-      break;
-    case 'octave':
-      engine.playNote(d.note, { instrument: 'bell', dur: 1.4, gain: 0.5 });
-      engine.playNote(d.note + 12, { instrument: 'bell', when: 0.05, dur: 1.4, gain: 0.4 });
-      break;
-    case 'cadence':
-      engine.playNote(d.from, { instrument: 'piano', dur: 0.6, gain: 0.5 });
-      engine.playNote(d.to, { instrument: 'piano', when: 0.7, dur: 1.2, gain: 0.55 });
-      break;
-    default: engine.playNote(69, { instrument: 'bell', dur: 1, gain: 0.5 });
-  }
-}
 
 function toggleSound() {
   state.settings.muted = !state.settings.muted;
@@ -94,37 +70,69 @@ function toggleSound() {
   save();
 }
 
-// ---------- the illustrated world map ----------
-const creatures = catchableCreatures();
-const caughtIds = () => new Set(state.collection.map((c) => c.speciesId));
-const itemIcons = () => visiblePlacements(state.placed).map((p) => buildableById(p.itemId)?.emoji).filter(Boolean);
-let cancelChallenge = null;
-
-const map = createMapView({
-  root: $('#map-view'),
-  creatures,
-  getCaught: caughtIds,
-  getItemIcons: itemIcons,
-  onArrive: (id) => { state.location = id; save(); },
-  onAction: (id) => startPlace(id),
+// ---------- the park ----------
+const park = createParkView({
+  root: $('#park-view'),
+  isBefriended,
+  onLaunch: (activityId, modeId) => launch(activityId, modeId),
+  onDemo: (activityId) => {
+    const a = activityById(activityId);
+    const host = a?.modes.find((m) => m.creature);
+    playActivityDemo(engine, activityId, host ? creatureById(host.creature) : null);
+  },
+  onZone: (zoneId) => { state.location = zoneId; save(); },
+  getContinue: () => {
+    const a = activityById(state.park.lastActivity);
+    if (!a) return null;
+    const mode = a.modes.find((m) => m.id === state.park.lastMode);
+    return { activity: a.id, mode: mode?.id, title: mode && a.modes.length > 1 ? `${a.title} · ${mode.title}` : a.title };
+  },
 });
-map.render();
-map.setPlace(state.location);
 
-function startPlace(id) {
-  const p = placeById(id);
-  if (!p) return;
-  if (p.kind === 'habitat') {
-    const def = creatureById(p.creatureId);
-    if (def) cancelChallenge = startChallenge(def, challengeCtx);
-  } else if (p.kind === 'home') {
-    openSettlement();
-  } else {
-    openTheory(p.kind, theoryCtx);
+let cancelChallenge = null;
+function afterActivity() {
+  const newly = checkTheoryCreatures(state);
+  for (const id of newly) {
+    const def = creatureById(id);
+    ui.toast(`${def.emoji} ${def.name} befriended through your theory work!`, 'good');
+  }
+  if (newly.length) save();
+  ui.updateResources();
+  park.refresh();
+}
+
+// Every advertised activity launches from here (stations, mode chips, the
+// All-activities list and Continue).
+function launch(activityId, modeId) {
+  const a = activityById(activityId);
+  if (!a) return;
+  closeAllSheets();
+  const mode = (modeId && a.modes.find((m) => m.id === modeId)) || a.modes[0];
+  state.park.lastActivity = a.id;
+  state.park.lastMode = modeId ? mode.id : null;
+  save();
+  if (park.zone !== a.zone && a.engine !== 'garden') park.showZone(a.zone);
+  switch (a.engine) {
+    case 'challenge': {
+      const def = creatureById(mode.creature);
+      if (def) cancelChallenge = startChallenge(def, challengeCtx);
+      break;
+    }
+    case 'theory': openTheory(a.kind, theoryCtx); break;
+    case 'game': openGame({ activity: a, modeId, ctx: gameCtx }); break;
+    case 'compose': openComposer({ activity: a, ctx: gameCtx }); break;
+    case 'garden': openSettlement(); break;
+    default: break;
   }
 }
 
-// ---------- Home Settlement ----------
+function closeAllSheets() {
+  ui.setOverlayVisible('activities-overlay', false);
+  ui.setOverlayVisible('collection-overlay', false);
+  ui.setOverlayVisible('settings-overlay', false);
+}
+
+// ---------- Home Settlement garden ----------
 const settlement = createSettlementView({
   root: $('#settlement-view'),
   state, save,
@@ -133,18 +141,51 @@ const settlement = createSettlementView({
   onBack: () => closeSettlement(),
 });
 function openSettlement() {
-  if (state.location !== 'settlement') { map.setPlace('settlement'); state.location = 'settlement'; save(); }
-  map.hide();
+  closeAllSheets();
+  state.location = 'settlement';
+  save();
+  park.hide();
   document.body.classList.add('in-settlement');
   settlement.open();
-  $('#btn-build').classList.add('active');
+  setDock('garden');
 }
-function closeSettlement() {
+function closeSettlement(toPark = false) {
+  if (!document.body.classList.contains('in-settlement')) return;
   settlement.close();
   document.body.classList.remove('in-settlement');
-  map.refresh(); // the garden on the map shows what was placed
-  map.show();
-  $('#btn-build').classList.remove('active');
+  park.show();
+  if (toPark) park.showHome(); else park.showZone('settlement');
+  setDock(toPark ? 'park' : null);
+}
+
+// ---------- dock (always available) ----------
+function setDock(which) {
+  for (const [id, key] of [['dock-park', 'park'], ['dock-all', 'all'], ['btn-collection', 'creatures'], ['btn-build', 'garden']]) {
+    const b = document.getElementById(id);
+    b.classList.toggle('active', key === which);
+    if (key === which) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current');
+  }
+}
+$('#dock-park').onclick = () => {
+  closeAllSheets();
+  if (document.body.classList.contains('in-settlement')) closeSettlement(true);
+  park.showHome();
+  setDock('park');
+};
+$('#dock-all').onclick = () => {
+  closeAllSheets();
+  renderActivityList($('#activities-body'), { isBefriended, onLaunch: (id) => launch(id) });
+  ui.setOverlayVisible('activities-overlay', true);
+};
+$('#activities-close').onclick = () => ui.setOverlayVisible('activities-overlay', false);
+$('#btn-settings').onclick = () => {
+  closeAllSheets();
+  renderSettings($('#settings-body'), settingsCtx);
+  ui.setOverlayVisible('settings-overlay', true);
+};
+$('#settings-close').onclick = () => ui.setOverlayVisible('settings-overlay', false);
+for (const id of ['activities-overlay', 'settings-overlay']) {
+  $(`#${id}`).addEventListener('click', (e) => { if (e.target.id === id) ui.setOverlayVisible(id, false); });
 }
 
 // ---------- activity contexts ----------
@@ -159,10 +200,9 @@ const challengeCtx = {
   openMicDialog: () => ui.showMicDialog(),
   onRewards: () => ui.updateResources(),
   onChallengeStart: (cancel) => { cancelChallenge = cancel; },
-  // A newly befriended creature wakes up on the map.
-  onChallengeEnd: () => { cancelChallenge = null; map.refresh(); },
+  onChallengeEnd: () => { cancelChallenge = null; afterActivity(); },
   playCreatureDemo,
-  allSpeciesCount: () => catchableCreatures().length,
+  allSpeciesCount: () => CREATURES.length,
 };
 
 // Shared by the Chord Workshop, Harmony Hall and Circle of Fifths.
@@ -172,13 +212,32 @@ const theoryCtx = {
   setFrozen,
   onRewards: () => ui.updateResources(),
   open: (kind) => { closeTheory(); openTheory(kind, theoryCtx); },
+  onClose: () => afterActivity(),
 };
 
-// Overlays behave as modal dialogs: focus moves in, the world behind is inert,
+const gameCtx = {
+  engine, state, save,
+  toast: (m, c) => ui.toast(m, c),
+  stopMic,
+  playCreatureDemo,
+  isBefriended,
+  onRewards: () => ui.updateResources(),
+  onClose: () => afterActivity(),
+};
+
+const settingsCtx = {
+  engine, state, save, persist,
+  toast: (m, c) => ui.toast(m, c),
+  toggleSound: () => { toggleSound(); renderSettings($('#settings-body'), settingsCtx); },
+  openMic: () => { ui.setOverlayVisible('settings-overlay', false); ui.showMicDialog(); },
+};
+
+// Overlays behave as modal dialogs: focus moves in, the park behind is inert,
 // Escape closes, focus returns.
 installOverlayFocus({
-  overlays: ['challenge-overlay', 'theory-overlay', 'collection-overlay', 'mic-overlay', 'modal-overlay'].map((id) => document.getElementById(id)),
-  background: [$('#map-view'), $('#settlement-view'), $('#hud-top-right')], // toasts stay readable
+  overlays: ['challenge-overlay', 'theory-overlay', 'game-overlay', 'activities-overlay', 'settings-overlay',
+    'collection-overlay', 'mic-overlay', 'modal-overlay'].map((id) => document.getElementById(id)),
+  background: [$('#park-view'), $('#settlement-view'), $('#topbar'), $('#dock')], // toasts stay readable
 });
 
 // ---------- title screen ----------
@@ -197,25 +256,30 @@ $('#btn-start').onclick = async () => {
   started = true;
   $('#title-screen').classList.add('hidden');
   ui.show();
-  map.show();
+  $('#topbar').classList.remove('hidden');
+  $('#dock').classList.remove('hidden');
+  park.show();
+  park.showHome();
+  setDock('park');
   if (!state.seenIntro) {
     state.seenIntro = true;
     save();
-    ui.modal('🎵 Welcome to Pitchlings! 🎵',
-      `<p>Meet musical creatures, build chords, and grow your own musical settlement.</p>
-       <p>• <b>Tap any place on the map</b> and you travel there along the path. Tap it again to arrive at once.<br/>
-       • The card at the bottom starts that place's activity: creature challenges, the 🎹 Chord Workshop,
-       🏛️ Harmony Hall and the 🔭 Circle of Fifths Observatory.<br/>
-       • Sleepy creatures 💤 are waiting to be befriended.<br/>
-       • 🔨 opens your 🏡 Home Settlement to decorate.</p>
-       <p>🎙️ Singing challenges use your microphone (processed only on this device — never recorded or sent anywhere).</p>
-       <p style="opacity:.8">Progress saves automatically on this device. 💾</p>`);
+    ui.modal('🎵 Welcome to Pitchlings Park! 🎵',
+      `<p>Meet musical creatures and play your way through music.</p>
+       <p>• <b>Tap a place</b> in the park to see its activities, then tap <b>▶ Play</b>.<br/>
+       • <b>🎯 All activities</b> at the bottom jumps straight to any game.<br/>
+       • Each game starts with free <b>🧭 Practice</b>; win the <b>🏆 Challenge</b> to befriend its creature.<br/>
+       • <b>📖 Creatures</b> shows your friends, <b>🏡 Garden</b> is yours to decorate.</p>
+       <p>🎙️ Singing games use your microphone (processed only on this device — never recorded or sent anywhere).</p>
+       <p style="opacity:.8">Progress saves automatically on this device. Make a backup any time in ⚙️ Settings. 💾</p>`);
   }
 };
 
 // ---------- persistence ----------
 function suspendSession() {
   cancelChallenge?.();
+  closeGame();
+  closeComposer();
   ui.stopMic();
   engine.stopAll();
   closeTheory();
@@ -238,5 +302,5 @@ setInterval(() => {
 }, 10000);
 persist(); // write the migrated save once
 
-// Tiny debug handle (development only; no secrets).
-window.__pitchlings = { state, engine, map, settlement, version: '0.3.0-dev' };
+// Tiny debug handle used by the browser tests (no secrets).
+window.__pitchlings = { state, engine, park, settlement, launch, version: '0.4.0-dev', zoneById, modeById };

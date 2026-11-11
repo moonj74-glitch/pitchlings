@@ -1,5 +1,5 @@
-// Challenge runner: runs the four milestone challenge types as DOM overlays
-// on top of the 3D world. Every round records stats; success earns a creature
+// Challenge runner: runs the four original creature challenge types as DOM
+// overlays over the music park. Every round records stats; success earns a creature
 // (rarity rolled from performance) plus resources.
 import { BOTH_NAMES, SHARP_NAMES, FLAT_NAMES, midiToName, midiToFreq, analyzeFreq, centsBetween, clampMidi } from '../core/notes.js';
 import { INSTRUMENTS } from '../audio/engine.js';
@@ -7,6 +7,7 @@ import { difficultyLevel, recordRound, recordAttempt, getStats, accuracy, avgRes
 import { rollRarity, awardForPerformance, addCreature, checkAchievements, ACHIEVEMENTS, RARITY_MULTIPLIER } from './rewards.js';
 import { patternForLevel, bpmForLevel, scoreTapBack, scoreSteadyBeat, gradeOf } from './rhythm.js';
 import { buildNotation, renderNotationSvg, NOTATION_CAPTION } from './notation.js';
+import { chunkyCreature } from '../art/chunky.js';
 import { evaluateAnswer, narrowChoices, hintSizeAfterMisses, verdictInfo, maxAttemptsFor, normalizeMode, midiFor } from './noteId.js';
 
 const $ = (sel) => document.querySelector(sel);
@@ -209,7 +210,7 @@ export function startChallenge(creature, ctx) {
       ctx.onRewards?.();
       const card = el('div', 'ch-instructions');
       card.innerHTML = `
-        <div style="font-size:44px">${creature.emoji}</div>
+        <div class="results-art">${creature.look ? chunkyCreature(creature, { mood: 'awake', celebrate: true }) : creature.emoji}</div>
         <div style="font-size:20px;font-weight:bold">${creature.name} joined your collection!</div>
         <div class="rarity-${rarity}" style="font-weight:bold;text-transform:capitalize">${rarity}</div>
         <div style="margin-top:6px">+${award.shards + bonus} ⭐ &nbsp; +${award.notes} 🎵</div>`;
@@ -230,7 +231,7 @@ export function startChallenge(creature, ctx) {
     const actions = el('div', 'ch-actions');
     const again = el('button', 'ch-btn primary', success ? 'Play again' : 'Try again');
     again.onclick = () => { if (scope.active) { onClose(); startChallenge(creature, ctx); } };
-    const leave = el('button', 'ch-btn', 'Keep exploring');
+    const leave = el('button', 'ch-btn', '‹ Back to the park');
     leave.onclick = onClose;
     actions.append(again, leave);
     body.appendChild(actions);

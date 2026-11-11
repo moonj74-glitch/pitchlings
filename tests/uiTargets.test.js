@@ -35,8 +35,12 @@ test('core touch targets are at least 44px (48 for HUD buttons)', () => {
   assert.ok(px(block('.ws-quest'), 'min-height') >= 44);
   assert.ok(px(block('.cof-key.inner'), 'min-width') >= 44);
   assert.ok(px(block('.cof-key.outer'), 'min-width') >= 44);
-  assert.ok(px(block('.place-pin .pin-hit'), 'width') >= 64 && px(block('.place-pin .pin-hit'), 'height') >= 64, 'map places are big targets');
-  assert.ok(px(block('#place-card .pc-action'), 'min-height') >= 44);
+  assert.ok(px(block('.dock-btn'), 'min-height') >= 44, 'dock buttons');
+  assert.ok(px(block('.sta-play'), 'min-height') >= 44 && px(block('.sta-hear'), 'min-height') >= 44, 'station buttons');
+  assert.ok(px(block('.mode-chip'), 'min-height') >= 44, 'mode chips');
+  assert.ok(px(block('.back-btn'), 'min-height') >= 44, 'zone back button');
+  assert.ok(px(block('.al-item'), 'min-height') >= 44, 'all-activities rows');
+  assert.ok(px(block('.continue-btn'), 'min-height') >= 44, 'continue');
   assert.ok(px(block('.st-back'), 'min-height') >= 44);
   assert.ok(has(block('.st-actions button'), 'min-height', '44px'));
   assert.ok(px(block('.st-item'), 'min-height') >= 44 && px(block('.st-item'), 'width') >= 44);
@@ -61,19 +65,19 @@ test('piano strip scrolls instead of shrinking keys', () => {
   assert.ok(has(block('.piano'), 'overflow-x', 'auto'));
 });
 
-test('portrait phones: toasts clear the place card', () => {
-  const m = css.match(/@media[^{]*orientation:\s*portrait[^{]*\{([\s\S]*?)\n\}/);
-  assert.ok(m, 'portrait media query exists');
-  assert.ok(/#toast-area\s*\{[^}]*bottom:\s*calc\(2[4-9]\dpx/.test(m[1]), 'toast-area raised above the place card in portrait');
+test('toasts sit under the top bar, clear of the dock and activity buttons', () => {
+  const t = block('#toast-area');
+  assert.match(t, /top:\s*calc\(var\(--top\)/);
+  assert.doesNotMatch(t, /bottom:/);
 });
 
-test('short landscape phones: panels use nearly full height, chrome is tightened', () => {
-  const m = css.match(/@media[^{]*orientation:\s*landscape[^{]*\{([\s\S]*?)\n\}/);
+test('short landscape phones: panels use nearly full height and the dock becomes a side rail', () => {
+  const m = css.match(/@media \(max-height: 520px\) and \(orientation: landscape\) \{([\s\S]*?)\n\}/);
   assert.ok(m, 'landscape media query exists');
   assert.ok(/\.panel\s*\{[^}]*max-height:\s*9[0-9]vh/.test(m[1]));
-  assert.ok(/#toast-area\s*\{[^}]*bottom:/.test(m[1]));
-  const card = css.match(/@media \(orientation: landscape\) and \(max-height: 520px\) \{([\s\S]*?)\n\}/);
-  assert.ok(card && /#place-card\s*\{[^}]*right:/.test(card[1]), 'landscape place card moves to the side');
+  const rail = css.match(/@media \(orientation: landscape\) and \(max-height: 520px\) \{([\s\S]*?)\n\}/);
+  assert.ok(rail && /--rail:\s*calc\(86px/.test(rail[1]), 'dock turns into a left rail');
+  assert.ok(/\.park-grid\s*\{[^}]*repeat\(6, 1fr\)/.test(css), 'all six park entrances fit one landscape row');
 });
 
 test('index.html: iOS viewport locked with safe-area support, no pinch zoom', () => {

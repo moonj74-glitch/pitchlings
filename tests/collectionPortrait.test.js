@@ -20,19 +20,19 @@ function setup(t, collection) {
   return { doc, state };
 }
 
-test('caught creature card renders the SVG illustration, uncaught stays ???', (t) => {
+test('caught creature card renders the chunky illustration, unmet ones sleep', (t) => {
   const { doc } = setup(t, [{ uid: 'c1', speciesId: 'staccato', rarity: 'rare', caughtAt: 1, source: 'rhythm', performance: 0.9 }]);
   const grid = doc.getElementById('collection-grid');
   const cards = grid.children;
   const staccatoCard = cards.find((c) => c.innerHTML.includes('Staccato'));
-  const arpeggioCard = cards.find((c) => c.innerHTML.includes('???'));
+  const arpeggioCard = cards.find((c) => c.innerHTML.includes('Arpeggio'));
   assert.ok(staccatoCard, 'staccato card exists');
-  assert.match(staccatoCard.innerHTML, /creature-portrait/, 'caught card uses the illustration');
+  assert.match(staccatoCard.innerHTML, /class="chunky ck-staccato awake/, 'caught card uses the awake illustration');
   assert.match(staccatoCard.innerHTML, /aria-label="Staccato"/);
   assert.match(staccatoCard.innerHTML, /rare/, 'rarity shown');
   assert.ok(arpeggioCard, 'uncaught card exists');
-  assert.match(arpeggioCard.innerHTML, /❓/);
-  assert.doesNotMatch(arpeggioCard.innerHTML, /creature-portrait/, 'uncaught card keeps the placeholder');
+  assert.match(arpeggioCard.innerHTML, /chunky ck-arpeggio asleep/, 'unmet creature shown asleep');
+  assert.match(arpeggioCard.innerHTML, /not met yet/);
   assert.match(arpeggioCard.className, /unknown/);
 });
 

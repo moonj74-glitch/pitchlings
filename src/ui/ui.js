@@ -1,7 +1,7 @@
 // DOM UI: HUD, collection book / encyclopedia, microphone dialog (permission,
 // calibration, live readout, piano-playground fallback), toasts, banners.
 import { CREATURES, FUTURE_CONCEPTS, creatureById, catchableCreatures } from '../game/data/creatures.js';
-import { creaturePortrait } from '../art/creatures.js';
+import { chunkyCreature } from '../art/chunky.js';
 import { midiToName, midiToFreq, analyzeFreq } from '../core/notes.js';
 import { MicPitchTracker } from '../audio/pitchDetect.js';
 
@@ -98,25 +98,14 @@ export class UI {
       const card = el('div', 'creature-card' + (mine.length ? '' : ' unknown'));
       const rarity = mine.length ? mine[mine.length - 1].rarity : null;
       card.innerHTML = mine.length
-        ? `<div class="swatch portrait" style="--tint:#${def.colors.accent.toString(16).padStart(6, '0')}">${creaturePortrait(def, 'awake')}</div>
+        ? `<div class="swatch portrait" style="--tint:#${def.colors.accent.toString(16).padStart(6, '0')}">${chunkyCreature(def, { mood: 'awake', prop: false })}</div>
            <div class="cname">${def.name}</div>
            <div class="rarity rarity-${rarity}">${rarity}${mine.length > 1 ? ` ×${mine.length}` : ''}</div>`
-        : `<div class="swatch">❓</div><div class="cname">???</div><div class="rarity">not found</div>`;
-      if (mine.length) {
-        card.onclick = () => this.showCreatureDetail(def, mine);
-      } else if (!def.future) {
-        card.onclick = () => this.showCreatureDetail(def, [], true);
-      } else {
-        card.onclick = () => this.showFutureDetail(def);
-      }
-      grid.appendChild(card);
-    }
-    // Future concepts section
-    const futureTitle = el('div', '', `<h3 style="grid-column:1/-1;margin:10px 0 2px">🔮 Coming soon</h3>`);
-    grid.appendChild(futureTitle);
-    for (const f of FUTURE_CONCEPTS) {
-      const card = el('div', 'creature-card unknown');
-      card.innerHTML = `<div class="swatch">🌫️</div><div class="cname">${f.name}</div><div class="rarity">${f.concept}</div>`;
+        : `<div class="swatch silhouette">${chunkyCreature(def, { mood: 'asleep', prop: false })}</div><div class="cname">${def.name}</div><div class="rarity">not met yet</div>`;
+      card.setAttribute('role', 'button');
+      card.tabIndex = 0;
+      card.onclick = () => this.showCreatureDetail(def, mine, !mine.length);
+      card.onkeydown = (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); card.onclick(); } };
       grid.appendChild(card);
     }
     // Achievements footer
@@ -131,7 +120,7 @@ export class UI {
     d.classList.remove('hidden');
     const rarityLine = mine.length
       ? mine.map((m) => `<span class="rarity rarity-${m.rarity}">${m.rarity}</span> caught ${new Date(m.caughtAt).toLocaleDateString()}`).join('<br/>')
-      : (def.future ? 'Not yet discovered — a future region!' : 'Catch it at its glowing shrine in the world! ✨');
+      : `Not met yet — win its challenge to befriend it. ✨`;
     d.innerHTML = `
       <h3>${def.emoji} ${def.name} <span style="font-size:13px;opacity:.7">— ${def.epithet}</span></h3>
       <span class="concept-tag">${def.concept}</span>
@@ -140,9 +129,11 @@ export class UI {
       <p>${rarityLine}</p>
       <div class="kbd-row">
         <button class="ch-btn primary" id="cd-demo">🔊 Play sound example</button>
-        ${!hintOnly && mine.length ? '' : ''}
+        ${this.ctx.launchCreature ? `<button class="ch-btn" id="cd-go">▶ ${mine.length ? 'Play its game' : 'Go befriend it'}</button>` : ''}
       </div>`;
     d.querySelector('#cd-demo').onclick = () => this.ctx.playCreatureDemo(def);
+    const go = d.querySelector('#cd-go');
+    if (go) go.onclick = () => this.ctx.launchCreature(def);
     d.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
   }
 

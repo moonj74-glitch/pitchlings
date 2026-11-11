@@ -1,3 +1,30 @@
+# Pitchlings — complete activity park (PITCHLINGS PREDEPLOYv3 build, IN PROGRESS)
+
+Date: November 11, 2026. Branch `claude/adoring-bell-qnl0a6`. Started from `9e4d529` (code `e04b53b`,
+v0.3.0). Main unchanged at `43e3a7c`; PR #1 untouched; nothing deployed; existing playtest untouched.
+
+**Continuation record (update at every milestone).**
+
+- **M1 done:** the illustrated night map is replaced by a compact daytime music park in the Little
+  Doctors style (chunky shaded SVG creatures and landmarks, white cards, teal/coral/yellow). Park view
+  = six big zone entrances on short paths (Pitch Grove, Rhythm Valley, Harmony Highlands, Scale
+  Caverns, Composition Kingdom, Home Settlement); zone view = large activity stations (creature +
+  teaching line + ▶ Play + 🔊 Hear it); an always-visible dock (Park · All activities · Creatures ·
+  Garden; a left rail on landscape phones); Continue button; ⚙️ Settings with backup export/import.
+  Travel is a 0.3 s hop, skipped by any tap/key, instant with reduced motion.
+  Verified in headless Chromium: Note Names → 5 rounds → Arpeggio befriended + stars → Back to the
+  park (zone view, Arpeggio awake) → full restart keeps it.
+- **Data:** `src/park/catalog.js` (zones → activities → modes, the finite inventory),
+  `src/park/progress.js` (once-only awards per run id, practice separate, theory-goal creatures),
+  `src/park/backup.js`. Save gains `games`, `park`, `compositions` (sanitised in `migrate`).
+  `state.location` now holds a zone id; `zoneForLocation()` maps map/3D-era ids.
+- **Creatures:** all 23 defined and hosted by a mode (4 originals, Crescendo/Syncopation/Octave/
+  Tonic, Syncopuff/Dorian Grayfox/Picardy Tortoise/Anacrusis Ant, and the 11 former FUTURE_CONCEPTS).
+- **Next (M2):** game engines in `src/park/games/*` (registry `games/index.js` is empty until then),
+  the Creature Composer (`src/park/composer.js` is a stub), then M3 verification + inventory below.
+
+---
+
 # Pitchlings — deployment-ready checkpoint (PITCHLINGS PREDEPLOYv1)
 
 Date: November 9, 2026. Branch `claude/adoring-bell-qnl0a6`, verified code commit `e04b53b`.

@@ -1,0 +1,158 @@
+// Park progress: per-mode results, creature befriending for park modes and
+// theory goals, compositions, and the "continue" pointer. Pure (no DOM).
+//
+// Award rules (documented in HANDOFF.md):
+// - Practice never awards anything and never touches assessed stats.
+// - A finished challenge run is recorded exactly once per runId: repeated calls
+//   (double taps, a delayed callback, a close during the results screen) are
+//   ignored.
+// - Success (>= 60 % correct) befriends the mode's creature the first time;
+//   later successes award stars and coins only, so repeats never duplicate a
+//   park creature. (The four original challenges keep their own behaviour.)
+// - Assisted (hinted) correct answers count at half weight for performance and
+//   are stored separately from unaided ones.
+import { rollRarity, awardForPerformance, addCreature, checkAchievements, RARITY_MULTIPLIER } from '../game/rewards.js';
+import { creatureById, CREATURES } from '../game/data/creatures.js';
+
+export const SUCCESS_THRESHOLD = 0.6;
+export const MAX_COMPOSITIONS = 8;
+
+export function freshModeStats() {
+  return { plays: 0, wins: 0, best: 0, rounds: 0, correct: 0, assisted: 0, practiceRounds: 0 };
+}
+
+const isRecord = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
+const isId = (v) => typeof v === 'string' && /^[a-z0-9][a-z0-9-]*$/i.test(v) && !['constructor', 'prototype', '__proto__'].includes(v);
+const nonNeg = (v) => (Number.isFinite(v) && v >= 0 ? v : 0);
+
+export function sanitizeGames(raw) {
+  const out = {};
+  if (!isRecord(raw)) return out;
+  for (const [id, s] of Object.entries(raw)) {
+    if (!isId(id) || !isRecord(s)) continue;
+    const clean = freshModeStats();
+    for (const k of Object.keys(clean)) clean[k] = nonNeg(s[k]);
+    clean.best = Math.min(1, clean.best);
+    if (typeof s.lastRunId === 'string' && s.lastRunId.length < 64) clean.lastRunId = s.lastRunId;
+    out[id] = clean;
+  }
+  return out;
+}
+
+export function sanitizePark(raw) {
+  const p = isRecord(raw) ? raw : {};
+  return {
+    lastActivity: isId(p.lastActivity) ? p.lastActivity : null,
+    lastMode: isId(p.lastMode) ? p.lastMode : null,
+  };
+}
+
+// A composition: melody steps (null = rest, else a scale degree 0..7 index into
+// the composer's note rows) and a chord lane of Roman numerals per bar.
+const ROMANS = ['I', 'ii', 'iii', 'IV', 'V', 'vi'];
+export function sanitizeCompositions(raw) {
+  if (!Array.isArray(raw)) return [];
+  const out = [];
+  const ids = new Set();
+  for (const c of raw) {
+    if (!isRecord(c) || !isId(c.id) || ids.has(c.id)) continue;
+    if (!Array.isArray(c.melody) || c.melody.length < 1 || c.melody.length > 32) continue;
+    const melody = c.melody.map((v) => (Number.isInteger(v) && v >= 0 && v < 8 ? v : null));
+    const chords = Array.isArray(c.chords) ? c.chords.slice(0, 8).map((r) => (ROMANS.includes(r) ? r : 'I')) : [];
+    const bpm = Number.isFinite(c.bpm) ? Math.max(60, Math.min(160, Math.round(c.bpm))) : 100;
+    const voices = Array.isArray(c.voices) ? c.voices.filter(isId).slice(0, 2) : [];
+    const name = typeof c.name === 'string' ? c.name.replace(/[<>&"]/g, '').slice(0, 40) : 'My song';
+    ids.add(c.id);
+    out.push({ id: c.id, name: name || 'My song', melody, chords, bpm, voices,
+      savedAt: nonNeg(c.savedAt) });
+    if (out.length >= MAX_COMPOSITIONS) break;
+  }
+  return out;
+}
+
+export const isBefriended = (state, creatureId) => state.collection.some((c) => c.speciesId === creatureId);
+export const modeStats = (state, modeId) => state.games?.[modeId] ?? freshModeStats();
+
+function ensureMode(state, modeId) {
+  state.games ??= {};
+  state.games[modeId] ??= freshModeStats();
+  return state.games[modeId];
+}
+
+export function recordPractice(state, modeId) {
+  ensureMode(state, modeId).practiceRounds++;
+}
+
+const rngAdapter = (rng) => ({
+  next: () => rng(),
+  weighted: (entries) => {
+    const total = entries.reduce((s, [, w]) => s + w, 0);
+    let r = rng() * total;
+    for (const [v, w] of entries) { r -= w; if (r <= 0) return v; }
+    return entries[entries.length - 1][0];
+  },
+});
+
+export function performanceOf({ rounds, correct, assisted = 0 }) {
+  if (!rounds) return 0;
+  return Math.max(0, Math.min(1, (correct - assisted * 0.5) / rounds));
+}
+
+// Record one finished challenge run. Returns the award (or null if this run
+// was already recorded). `rng` is injectable for tests.
+export function recordRun(state, { modeId, creatureId = null, runId, rounds, correct, assisted = 0 }, rng = Math.random) {
+  const s = ensureMode(state, modeId);
+  if (!runId || s.lastRunId === runId) return null;
+  s.lastRunId = runId;
+  const acc = rounds > 0 ? correct / rounds : 0;
+  const success = acc >= SUCCESS_THRESHOLD;
+  const performance = performanceOf({ rounds, correct, assisted });
+  s.plays++;
+  s.rounds += rounds;
+  s.correct += correct;
+  s.assisted += assisted;
+  if (success) s.wins++;
+  s.best = Math.max(s.best, Math.round(acc * 100) / 100);
+  const award = { success, accuracy: acc, performance, shards: 0, notes: 0, creature: null, rarity: null, achievements: [] };
+  if (!success) {
+    award.shards = 2; award.notes = 1;
+  } else {
+    const base = awardForPerformance(performance);
+    award.shards = base.shards; award.notes = base.notes;
+    const def = creatureId ? creatureById(creatureId) : null;
+    if (def && !isBefriended(state, def.id)) {
+      const rarity = rollRarity(rngAdapter(rng), performance);
+      addCreature(state.collection, { speciesId: def.id, rarity, caughtAt: Date.now(), source: modeId, performance: Math.round(performance * 100) / 100 });
+      award.creature = def.id;
+      award.rarity = rarity;
+      award.shards += Math.round((RARITY_MULTIPLIER[rarity] - 1) * 3);
+    }
+  }
+  state.resources.shards += award.shards;
+  state.resources.notes += award.notes;
+  award.achievements = checkAchievements(state, new Set(state.collection.map((c) => c.speciesId)).size, CREATURES.length);
+  return award;
+}
+
+// Theory goals befriend Triad (three Chord Workshop transformations) and
+// Harmony (a completed Harmony Hall progression). Returns newly befriended ids.
+export const THEORY_GOALS = {
+  'workshop-quests-3': (state) => Object.keys(state.theory?.quests ?? {}).length >= 3,
+  'hall-progression': (state) => (state.theory?.progressions ?? 0) >= 1,
+};
+export function checkTheoryCreatures(state, rng = Math.random) {
+  const out = [];
+  for (const def of CREATURES) {
+    if (def.challenge.type !== 'theory' || isBefriended(state, def.id)) continue;
+    const goal = THEORY_GOALS[def.challenge.goal];
+    if (!goal || !goal(state)) continue;
+    const rarity = rollRarity(rngAdapter(rng), 0.7);
+    addCreature(state.collection, { speciesId: def.id, rarity, caughtAt: Date.now(), source: def.challenge.goal, performance: 0.7 });
+    state.resources.shards += 6;
+    state.resources.notes += 2;
+    out.push(def.id);
+  }
+  return out;
+}
+
+export const newRunId = () => `r${Date.now().toString(36)}${Math.floor(Math.random() * 1e6).toString(36)}`;

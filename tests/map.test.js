@@ -5,9 +5,12 @@ import {
   PLACES, EDGES, CURVES, MAP_W, MAP_H, findRoute, pointAlong, travelSeconds, migrateLocation, placeById, HOME_PLACE,
   bezierPoint, distanceToPaths, REGIONS,
 } from '../src/map/places.js';
-import { catchableCreatures } from '../src/game/data/creatures.js';
+import { ORIGINAL_CREATURE_IDS, creatureById } from '../src/game/data/creatures.js';
+// The map is now legacy data: it maps saves from the illustrated-map and 3D
+// versions onto the park (see park/catalog.js zoneForLocation).
+const catchableCreatures = () => ORIGINAL_CREATURE_IDS.map(creatureById);
 
-test('every activity has a place: four creature habitats, three theory places and home', () => {
+test('legacy map: four original creature habitats, three theory places and home', () => {
   const kinds = PLACES.map((p) => p.kind);
   assert.equal(kinds.filter((k) => k === 'habitat').length, catchableCreatures().length);
   for (const k of ['home', 'workshop', 'hall', 'circle']) assert.equal(kinds.filter((x) => x === k).length, 1, k);

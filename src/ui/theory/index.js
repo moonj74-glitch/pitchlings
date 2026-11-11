@@ -39,6 +39,7 @@ export function closeTheory() {
     document.getElementById('theory-overlay')?.classList.add('hidden');
     ctx.setFrozen?.(false);
     ctx.save?.();
+    ctx.onClose?.(); // the park refreshes friends and checks theory goals
   }
 }
 

@@ -2,6 +2,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { CREATURES, FUTURE_CONCEPTS, validateCreatures, catchableCreatures, creatureById, CHALLENGE_TYPES } from '../src/game/data/creatures.js';
 import { RARITIES } from '../src/game/rewards.js';
+import { activityForCreature } from '../src/park/catalog.js';
+import { ORIGINAL_CREATURE_IDS } from '../src/game/data/creatures.js';
 
 test('creature data is valid and unique', () => {
   assert.deepEqual(validateCreatures(), []);
@@ -24,9 +26,24 @@ test('every creature has a valid challenge type and rarity', () => {
   }
 });
 
-test('catchable subset is the 4 milestone creatures', () => {
-  const ids = catchableCreatures().map((c) => c.id).sort();
-  assert.deepEqual(ids, ['arpeggio', 'fermata', 'legato', 'staccato']);
+test('every creature is catchable and hosted by a working park mode', () => {
+  assert.equal(catchableCreatures().length, CREATURES.length);
+  for (const c of CREATURES) {
+    const hit = activityForCreature(c.id);
+    assert.ok(hit, `${c.id} has an activity`);
+    if (c.challenge.type === 'game') assert.equal(hit.mode.id, c.challenge.mode, `${c.id} challenge mode matches its host`);
+  }
+});
+
+test('the four originals keep their original challenge types', () => {
+  const types = Object.fromEntries(ORIGINAL_CREATURE_IDS.map((id) => [id, creatureById(id).challenge.type]));
+  assert.deepEqual(types, { arpeggio: 'noteId', staccato: 'rhythm', legato: 'singMatch', fermata: 'singMemory' });
+});
+
+test('retained concepts and every former FUTURE_CONCEPT are now creatures', () => {
+  for (const id of ['syncopuff', 'dorian-grayfox', 'picardy-tortoise', 'anacrusis-ant', ...FUTURE_CONCEPTS.map((f) => f.id)]) {
+    assert.ok(creatureById(id), id);
+  }
 });
 
 test('milestone challenge coverage: noteId, rhythm, singMatch, singMemory all present', () => {

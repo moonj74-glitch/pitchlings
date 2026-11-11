@@ -1,5 +1,6 @@
 // Persistent player progress. Pure logic with an injectable backend
 // (localStorage in the browser, a Map shim in Node tests).
+import { sanitizeGames, sanitizePark, sanitizeCompositions } from '../park/progress.js';
 
 export const SAVE_KEY = 'pitchlings.save.v1';
 export const SAVE_VERSION = 1;
@@ -30,8 +31,11 @@ export function defaultState() {
       singMemory: freshChallengeStats(),
     },
     achievements: [], // strings
-    location: 'settlement', // map place the player is at (see map/places.js; older ids are migrated)
+    location: 'settlement', // park zone last visited (park/catalog.js; older map/3D ids are migrated)
     theory: freshTheory(),
+    games: {},         // park mode id -> results (park/progress.js)
+    park: { lastActivity: null, lastMode: null }, // the Continue button
+    compositions: [],  // Creature Composer songs
     seenIntro: false,
     playTimeMs: 0,
   };
@@ -143,6 +147,9 @@ export function migrate(parsed) {
   merged.seenIntro = parsed.seenIntro === true;
   merged.location = isId(parsed.location) ? parsed.location : 'settlement';
   merged.theory = migrateTheory(parsed.theory);
+  merged.games = sanitizeGames(parsed.games);
+  merged.park = sanitizePark(parsed.park);
+  merged.compositions = sanitizeCompositions(parsed.compositions);
   merged.version = SAVE_VERSION;
   return merged;
 }
