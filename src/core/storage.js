@@ -36,6 +36,7 @@ export function defaultState() {
     games: {},         // park mode id -> results (park/progress.js)
     park: { lastActivity: null, lastMode: null }, // the Continue button
     compositions: [],  // Creature Composer songs
+    world: { node: null }, // where the avatar last stood in the walkable world (world/paths.js)
     seenIntro: false,
     playTimeMs: 0,
   };
@@ -150,6 +151,7 @@ export function migrate(parsed) {
   merged.games = sanitizeGames(parsed.games);
   merged.park = sanitizePark(parsed.park);
   merged.compositions = sanitizeCompositions(parsed.compositions);
+  merged.world = { node: isRecord(parsed.world) && isId(parsed.world.node) ? parsed.world.node : null };
   merged.version = SAVE_VERSION;
   return merged;
 }

@@ -58,8 +58,14 @@ ui = new UI({
   toast: (m, c) => ui.toast(m, c),
   playCreatureDemo,
   onRewards: () => { ui.updateResources(); },
-  toggleBuild: () => openSettlement(), resetCamera: () => {}, toggleSound, setUIBlocked,
-  launchCreature: (def) => { const hit = activityForCreature(def.id); if (hit) launch(hit.activity.id, hit.activity.modes.length > 1 ? hit.mode.id : undefined); },
+  toggleBuild: () => (world ? walkTo('garden') : openSettlement()), resetCamera: () => {}, toggleSound, setUIBlocked,
+  // In the world, a creature's game is reached by walking to its station.
+  launchCreature: (def) => {
+    const hit = activityForCreature(def.id);
+    if (!hit) return;
+    if (world) { ui.setOverlayVisible('collection-overlay', false); walkTo(hit.activity.id); }
+    else launch(hit.activity.id, hit.activity.modes.length > 1 ? hit.mode.id : undefined);
+  },
 });
 ui.updateResources();
 ui.updateSoundBtn();
@@ -100,7 +106,20 @@ function afterActivity() {
   }
   if (newly.length) save();
   ui.updateResources();
-  park.refresh();
+  if (world) world.refresh(); else park.refresh();
+}
+
+// ---------- the walkable 3D world (the main game) ----------
+// Loaded alongside the title screen; the park view is only the fallback for
+// browsers without WebGL.
+let world = null;
+const worldModule = import('./world/worldView.js').catch((err) => { console.error('3D world unavailable:', err); return null; });
+function walkTo(activityId) {
+  if (!world) return;
+  closeAllSheets();
+  if (document.body.classList.contains('in-settlement')) closeSettlement();
+  const a = activityById(activityId);
+  if (world.walkTo(activityId) && a) ui.toast(`🚶 Walking to ${a.icon} ${a.title}`);
 }
 
 // Every advertised activity launches from here (stations, mode chips, the
@@ -113,7 +132,7 @@ function launch(activityId, modeId) {
   state.park.lastActivity = a.id;
   state.park.lastMode = modeId ? mode.id : null;
   save();
-  if (park.zone !== a.zone && a.engine !== 'garden') park.showZone(a.zone);
+  if (!world && park.zone !== a.zone && a.engine !== 'garden') park.showZone(a.zone);
   switch (a.engine) {
     case 'challenge': {
       const def = creatureById(mode.creature);
@@ -146,7 +165,7 @@ function openSettlement() {
   closeAllSheets();
   state.location = 'settlement';
   save();
-  park.hide();
+  if (world) world.hide(); else park.hide();
   document.body.classList.add('in-settlement');
   settlement.open();
   setDock('garden');
@@ -155,6 +174,7 @@ function closeSettlement(toPark = false) {
   if (!document.body.classList.contains('in-settlement')) return;
   settlement.close();
   document.body.classList.remove('in-settlement');
+  if (world) { world.show(); setDock(null); return; }
   park.show();
   if (toPark) park.showHome(); else park.showZone('settlement');
   setDock(toPark ? 'park' : null);
@@ -169,6 +189,7 @@ function setDock(which) {
   }
 }
 $('#dock-park').onclick = () => {
+  if (world) { openPlaces(); return; }
   closeAllSheets();
   if (document.body.classList.contains('in-settlement')) closeSettlement(true);
   park.showHome();
@@ -179,6 +200,13 @@ $('#dock-all').onclick = () => {
   renderActivityList($('#activities-body'), { isBefriended, onLaunch: (id) => launch(id) });
   ui.setOverlayVisible('activities-overlay', true);
 };
+// Places: every activity, grouped by region; choosing one walks there.
+function openPlaces() {
+  closeAllSheets();
+  $('#activities-title').textContent = '🧭 Places — choose one and walk there';
+  renderActivityList($('#activities-body'), { isBefriended, onLaunch: (id) => walkTo(id) });
+  ui.setOverlayVisible('activities-overlay', true);
+}
 $('#activities-close').onclick = () => ui.setOverlayVisible('activities-overlay', false);
 $('#btn-settings').onclick = () => {
   closeAllSheets();
@@ -241,7 +269,7 @@ const settingsCtx = {
 installOverlayFocus({
   overlays: ['challenge-overlay', 'theory-overlay', 'game-overlay', 'activities-overlay', 'settings-overlay',
     'collection-overlay', 'mic-overlay', 'modal-overlay'].map((id) => document.getElementById(id)),
-  background: [$('#park-view'), $('#settlement-view'), $('#topbar'), $('#dock')], // toasts stay readable
+  background: [$('#world-view'), $('#park-view'), $('#settlement-view'), $('#topbar'), $('#dock')], // toasts stay readable
 });
 
 // ---------- title screen ----------
@@ -262,9 +290,43 @@ $('#btn-start').onclick = async () => {
   ui.show();
   $('#topbar').classList.remove('hidden');
   $('#dock').classList.remove('hidden');
-  park.show();
-  park.showHome();
-  setDock('park');
+  const mod = await worldModule;
+  if (mod?.webglAvailable()) {
+    try {
+      world = mod.createWorldView({
+        root: $('#world-view'), state, isBefriended,
+        onEnter: (id) => launch(id),
+        onDemo: (id) => {
+          const a = activityById(id);
+          const host = a?.modes.find((m) => m.creature);
+          playActivityDemo(engine, id, host ? creatureById(host.creature) : null);
+        },
+        onPosition: (node, zone) => { state.world = { node }; state.location = zone; save(); },
+      });
+    } catch (err) { console.error('3D world failed to start:', err); world = null; $('#world-view').innerHTML = ''; }
+  }
+  if (world) {
+    document.body.classList.add('in-world');
+    $('#dock-park').innerHTML = '<span aria-hidden="true">🧭</span><b>Places</b>';
+    $('#dock-all').classList.add('hidden');
+    world.show();
+  } else {
+    park.show();
+    park.showHome();
+    setDock('park');
+  }
+  if (!state.seenIntro && world) {
+    state.seenIntro = true;
+    save();
+    ui.modal('🎵 Welcome to Pitchlings! 🎵',
+      `<p>Walk the paths of a little music world and befriend its creatures.</p>
+       <p>• <b>Walk</b>: drag anywhere on the screen like a joystick, or use the arrow keys / WASD. You stay on the paths; at a crossing, the arrow buttons show where each way goes.<br/>
+       • <b>Tap</b> a station or a spot on a path to walk there.<br/>
+       • Stand at a station and tap <b>▶ Play</b>. Each game starts with free <b>🧭 Practice</b>; win the <b>🏆 Challenge</b> to befriend its creature.<br/>
+       • <b>🧭 Places</b> lists every activity and walks you to it. <b>📖 Creatures</b> shows your friends. <b>🏡 Garden</b> walks you home.</p>
+       <p>🎙️ Singing games use your microphone (processed only on this device — never recorded or sent anywhere).</p>
+       <p style="opacity:.8">Progress saves automatically on this device. Make a backup any time in ⚙️ Settings. 💾</p>`);
+  }
   if (!state.seenIntro) {
     state.seenIntro = true;
     save();
@@ -308,4 +370,4 @@ setInterval(() => {
 persist(); // write the migrated save once
 
 // Tiny debug handle used by the browser tests (no secrets).
-window.__pitchlings = { state, engine, park, settlement, launch, ui, version: '0.4.0-dev', zoneById, modeById };
+window.__pitchlings = { state, engine, park, settlement, launch, ui, version: '0.5.0-dev', zoneById, modeById, get world() { return world; } };
