@@ -236,7 +236,7 @@ export function createWorldView({ root, state, isBefriended, onEnter, onDemo, on
   // ---------------- loop ----------------
   function frame(now) {
     raf = requestAnimationFrame(frame);
-    const dt = Math.min(0.05, (now - last) / 1000);
+    const dt = Math.min(0.1, (now - last) / 1000); // slow devices still walk at full speed
     last = now;
     if (!visible || document.hidden) return;
     const paused = root.hasAttribute('inert');
