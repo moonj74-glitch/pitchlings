@@ -1,10 +1,10 @@
 # 🎵 Pitchlings
 
-A musical creature-collecting and building adventure for the browser (desktop + iPhone).
-Players travel an illustrated storybook island by tapping places on the map, befriend creatures
-that each embody a real music concept by completing **real** musical challenges (note
-identification, singing, rhythm), and build chords, progressions and keys in three hands-on
-music-theory places. What they learn unlocks decorations for their own Home Settlement.
+A musical creature-collecting game for the browser (desktop + iPhone), set in a compact cartoon
+music park. Players pick an activity in one of six places, practise freely, and win its challenge
+to befriend a creature that embodies a real music concept — pitch, intervals, rhythm, tempo,
+meter, harmony, keys, scales, modes, dynamics — then write songs their creatures perform.
+What they learn also unlocks decorations for their own Home Settlement garden.
 
 Teach by doing: discover → experiment → succeed → understand → apply.
 
@@ -12,11 +12,10 @@ Teach by doing: discover → experiment → succeed → understand → apply.
 
 The authoritative source is [moonj74-glitch/pitchlings](https://github.com/moonj74-glitch/pitchlings).
 Main is v0.1.1 (ChatGPT's bounded repair of Vibe's original build). Claude Code's working branch
-`claude/adoring-bell-qnl0a6` carries Vibe's playtest and mobile-usability work (reviewed), the
-music-theory activities and the illustrated 2.5D world that replaced the 3D island; it is
-**not merged** yet. See `HANDOFF.md`. Vibe's next brief: `docs/VIBE_BRIEF.md`.
-The four original creatures and challenge types are kept. Other review ideas stay on hold
-until Jason approves them.
+`claude/adoring-bell-qnl0a6` carries Vibe's reviewed playtest work, the music-theory activities and
+the complete activity park (PITCHLINGS PREDEPLOYv3); it is **not merged** yet. See `HANDOFF.md`
+for the finite activity inventory and verification. The four original creatures and challenge
+types are kept.
 
 The `.openai/hosting.json` manifest identifies the private HTTPS playtest deployment.
 The hosting repository is a deployment mirror; continue development in the GitHub repository.
@@ -47,12 +46,13 @@ binds to loopback by default; it is not automatically exposed to other devices.
 ## Test
 
 ```bash
-npm test             # node --test: 253 tests — map, settlement, theory, staff, workshop, harmony, circle, DSP, lifecycle, UI
+npm test             # node --test: 274 tests — park catalogue, awards, backup, game rules, theory, DSP, lifecycle, UI
 npm run check        # tests + production build + static-output check (scripts/verify-dist.mjs)
 ```
 
-`tests/map.test.js` checks that every place reaches every other place along continuous winding
-paths and that 3D-era saved locations map onto the new places. `tests/settlement.test.js` checks
+`tests/park.test.js` checks the catalogue (every creature hosted, six groupings, all activities),
+location migration, once-only awards and backup validation; `tests/parkGames.test.js` checks every
+game's rules. `tests/settlement.test.js` checks
 the garden rules and the migration of old world-coordinate buildings. `tests/theory.test.js` checks
 spelled chords, key signatures for all 15 keys, the circle of fifths and Roman numerals.
 Unit tests also cover pitch math, YIN pitch detection on synthesized signals, rhythm scoring,
@@ -61,39 +61,52 @@ microphone test** — see HANDOFF.md.
 
 ## How to play (mobile-first)
 
-- **The map:** an illustrated island — Home Settlement at the bottom, Pitch Grove and Rhythm Valley
-  with the creature habitats, Chord Meadow's workshop, Harmony Heights, and the Circle of Fifths
-  Observatory on Starlight Peak. Scroll the page; **tap any place** and your character travels there
-  along the winding path (about a second; tap again to arrive at once). No joystick, no camera.
-- **The place card** at the bottom says where you are; its one button starts that place's activity.
-- **Creatures** sleep 💤 until you befriend them by completing their challenge; then they wake up on
-  the map: note ID (🧭 Guided practice with 12 → 4 → 2 hints, or 🎯 Test myself), rhythm tap-back with
-  a synchronised rhythm staff, singing and sing-from-memory (microphone).
-- **🎹 Chord Workshop:** change a chord's actual notes and hear it become another chord, with the
-  change marked on a keyboard and a treble staff. 16 transformations from simple to advanced.
-- **🏛️ Harmony Hall:** Roman numerals in any key, chord positions (root, bass, inversion and
-  function kept separate) and a progression builder with named cadences.
-- **🔭 Circle of Fifths:** a key's scale, signature, relative minor, neighbours and chords; the key
-  carries into the Workshop and Hall.
-- **I read music:** a switch in each theory activity hides explanations and opens advanced work.
-- **🏡 Home Settlement** (🔨 or the Home card): a floating isometric garden. Pick a decoration,
-  tap a glowing spot; tap a placed one to move or remove it. Theory work unlocks Chord Chimes, the
-  Seventh Tower, the Cadence Bridge and the Fifths Lantern.
+- **The park:** six big entrances on short paths — 🌳 Pitch Grove, 🥁 Rhythm Valley, 🏔️ Harmony
+  Highlands, 💎 Scale Caverns, 🏰 Composition Kingdom, 🏡 Home Settlement. Tap one (a 0.3 s hop,
+  skipped by any tap) to see its activity stations: the creature, what it teaches, **▶ Play** and
+  **🔊 Hear it**.
+- **Always at the bottom** (a left rail on a landscape phone): 🏞️ Park · 🎯 All activities (every
+  activity, one tap to launch) · 📖 Creatures · 🏡 Garden. **▶ Continue** jumps back to the last game.
+- **Every park game** opens on its modes: **🧭 Practice** (unscored, hints) and **🏆 Challenge**
+  (3–5 rounds). Each round waits for you, says right or wrong, lets you compare by ear, and narrows
+  hints on a miss; hinted wins are recorded separately. Winning (60 %+) befriends the creature once.
+- **Pitch Grove:** Note Names, Starfall Landing (intervals, octave; Tritone Rift), Tuning Garden
+  (cents), Chorus of Echoes (echo a call; weave a second voice), Sing It Back, Memory Stone.
+- **Rhythm Valley:** Rhythm Tap-Back, Tempo Track (keep the beat; Allegro/Adagio dial), Meter March
+  (strong beats; split the beat), Off-Beat Hop (the “and”; syncopated patterns), Pickup Path,
+  Two-Hand Drums (2 against 3).
+- **Harmony Highlands:** Chord Workshop, Homecoming (tonic; chord changes; key change; Picardy
+  third), Harmony Hall, Circle of Fifths. **Scale Caverns:** Crystal Stairs, Mode Lanterns.
+- **Composition Kingdom:** Creature Composer (write a tune and chords, creatures perform, save and
+  edit up to 8 songs) and Dynamics Stage (loud/soft fader; staccato and legato).
+- **⚙️ Settings:** sound, microphone and singing range, how cents work, Note Names mode, and
+  **backup**: save a backup file or copy its text, restore from a file or pasted text (an invalid
+  backup never touches your progress; a restore keeps a copy of what it replaced).
 
 ## Project layout
 
 Presentation and game logic are separate: `src/art` and `src/shell` draw and handle taps;
-`src/game`, `src/core` and `src/audio` hold the rules. Changing the art cannot break the learning.
+`src/game`, `src/park`, `src/core` and `src/audio` hold the rules. Changing the art cannot break
+the learning.
 
 ```
 index.html            UI shell (map, settlement, HUD, overlays)
 styles.css            all styling (mobile-first, safe-area aware, reduced-motion aware)
 server.js             zero-dep static server (serves dist/ if built)
 src/
-  main.js             wires the music engine to the illustrated shell
-  map/places.js       pure: places, regions, winding paths, routes, legacy location migration
-  art/                pure SVG generators: mapScene, landmarks, creatures, items (settlement)
-  shell/              DOM presentation: mapView (map, pins, travel, place card), settlementView
+  main.js             wires the music engine to the park
+  park/catalog.js     pure: zones -> activities -> modes (the finite inventory), location migration
+  park/progress.js    pure: once-only awards, practice stats, theory-goal creatures, songs
+  park/backup.js      pure: backup export/import validation and safe restore
+  park/gameHost.js    shared Practice -> Challenge -> results host for the park games
+  park/games/         the 12 game engines + logic.js (pure rules) + kit.js (pads, bells, timing)
+  park/composer.js    Creature Composer
+  park/demos.js       creature and activity sound demonstrations
+  park/settings.js    settings + backup screen
+  map/places.js       legacy: illustrated-map places, kept to migrate older saved locations
+  art/chunky.js       pure SVG: chunky creatures, musical props, zone landmarks
+  art/landmarks.js, art/items.js   garden cottage and decorations
+  shell/              DOM presentation: parkView (park, zones, activity list), settlementView, overlays
   core/
     notes.js          pure music math (midi/freq/names/cents/scales/chords)
     theory.js         pure SPELLED theory: notes, intervals, chords, keys, circle, numerals
@@ -129,4 +142,4 @@ Nothing is recorded, stored, uploaded, or shared. No accounts, no purchases, no 
 
 ## License / assets
 
-All code and art are original (hand-written SVG/CSS). No third-party runtime libraries.
+All code, art and tunes are original (hand-written SVG/CSS, synthesized sound). No third-party runtime libraries.

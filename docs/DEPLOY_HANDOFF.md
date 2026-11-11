@@ -1,8 +1,9 @@
 # Pitchlings — deployment handoff (private HTTPS preview)
 
-Prepared by Claude Code, November 9, 2026 (PITCHLINGS PREDEPLOYv1). The build is finished and
-verified; the next session only needs to **publish it as a separate private preview**. No
-development, redesign or debugging should be required.
+Prepared by Claude Code, November 9, 2026 (PITCHLINGS PREDEPLOYv1); updated November 11, 2026 for
+the complete activity park (PITCHLINGS PREDEPLOYv4). The build is finished and verified in headless
+Chromium; a deployment session only needs to **publish it as a separate private preview** — and
+only when Jason authorizes that. This handoff itself authorizes no deployment.
 
 ## 1. What to deploy
 
@@ -10,14 +11,14 @@ development, redesign or debugging should be required.
 | --- | --- |
 | Repository | `https://github.com/moonj74-glitch/pitchlings` |
 | Branch | `claude/adoring-bell-qnl0a6` |
-| Verified code commit | `e04b53b` (full SHA in `git log`; later commits on the branch, if any, are documentation only) |
+| Verified code commit | `7869e9f` (full SHA in `git log`; later commits on the branch, if any, are documentation only) |
 | Do **not** use | `main` (`43e3a7c`, older 3D version) or open draft PR #1 (old Vibe branch) |
-| Version | 0.3.0 (`package.json`) |
+| Version | 0.4.0 (`package.json`) |
 
 Check that nothing that affects the build changed after the verified commit — this must print nothing:
 
 ```bash
-git diff e04b53b HEAD -- src index.html styles.css package.json package-lock.json vite.config.js
+git diff 7869e9f HEAD -- src index.html styles.css package.json package-lock.json vite.config.js
 ```
 
 ## 2. Build (exact commands)
@@ -29,15 +30,15 @@ git clone https://github.com/moonj74-glitch/pitchlings
 cd pitchlings
 git checkout claude/adoring-bell-qnl0a6
 npm ci              # reproducible install from package-lock.json (only dev tool: Vite)
-npm run check       # 253 tests + production build + static-output check
+npm run check       # 274 tests + production build + static-output check
 ```
 
 Expected end of `npm run check`:
 
 ```
-# pass 253
+# pass 274
 # fail 0
-verify-dist: OK — 4 files, ~201 kB, relative paths, no external loads, no source maps, no secret-like strings.
+verify-dist: OK — 4 files, ~344 kB, relative paths, no external loads, no source maps, no secret-like strings.
 ```
 
 ## 3. What gets published
@@ -80,65 +81,63 @@ Saved progress lives in each browser **per website address (origin)**. Consequen
   exists at the same address — e.g. if the preview later replaces the old site at its address.
 - Clearing "Website Data" for the preview in Safari settings erases preview progress only.
 
-## 7. Smoke test after publishing (about 10 minutes)
+## 7. Smoke test after publishing (about 15 minutes)
 
 Use the preview URL in **Safari on an iPhone** (and optionally a desktop browser). Expected looks:
-`docs/deploy-reference/0-title.png`, `1-map.png`, `2-settlement.png`.
+`docs/park-reference/*.png`.
 
 1. Page loads with the PITCHLINGS title and a **▶ Play** button (not "Reload game"). Tap Play.
-2. Welcome window appears (fresh origin). Close it. The illustrated night-sky island map shows
-   winding paths, a river with bridges, sleeping creatures with "z" bubbles, and place labels.
-3. Tap **Arpeggio**: the character walks there along the path (about a second; tapping again
-   arrives at once). The bottom card says "Not befriended yet" with a **▶ Play** button.
-4. Play note ID: tap Play the note, pick a wrong name and an octave — the wrong pick turns red and
-   the choices narrow to 4 (Guided practice). A verdict with the answer and **Next round** appears
-   and waits. Close (✖).
-5. **Staccato**: play a rhythm round; notes on the staff light up with the clicks; tap it back.
-6. **Legato**: tap Sing it now; Safari asks for the microphone (allow); singing shows the meter.
+2. Welcome window appears (fresh origin). Close it. A daytime park shows six big entrances on
+   short paths (Pitch Grove, Rhythm Valley, Harmony Highlands, Scale Caverns, Composition Kingdom,
+   Home Settlement), sleeping creatures with "z", and a dock: Park · All activities · Creatures ·
+   Garden (on a landscape phone the dock is a left rail).
+3. Tap **Pitch Grove** (a short hop; tapping again arrives at once). Large stations appear.
+   Tap **🔊 Hear it** on Starfall Landing: a sound plays and the creature moves.
+4. **Note Names → ▶ Play**: pick a wrong name and an octave — red, choices narrow to 4, verdict
+   waits for **Next round**. Close (✖): you are back in Pitch Grove.
+5. **Starfall Landing → ▶ Play → 🧭 Practice → ▶ Drop the star**: tap a step; a verdict says
+   right or wrong with listen buttons. **Done practising** returns to the modes.
+6. **🎯 All activities → Tempo Track → Keep the beat going → Practice**: after 8 ticks, tap 8 beats.
+7. **Sing It Back**: Safari asks for the microphone (allow); singing shows the cents meter.
    Close ✖ — the orange/red microphone indicator in Safari must turn off.
-7. **Chord Workshop**: lower the 3rd of the major chord — it sounds and is renamed minor.
-8. **Harmony Hall** and **Circle of Fifths** open; on the circle choose A — "3 sharps".
-9. **🔨** opens the Home Settlement garden: buy/place a Flower Patch on a glowing tile, tap it,
-   Move, Remove. **🗺️ Map** returns to the map.
-10. Reload the page and tap Play: you return to the same place with the same stars/creatures.
-11. Background Safari during a challenge and come back: the challenge has closed, no sound plays.
+8. **Composition Kingdom → Creature Composer**: tap a few grid cells, **▶ Perform my song**, save.
+9. **🏡 Garden**: buy/place a Flower Patch on a glowing tile; **‹ Back** returns to Home Settlement.
+10. **⚙️ → 💾 Save a backup file**: Safari offers to save or share the file.
+11. Reload the page and tap Play: **▶ Continue** names your last activity; stars and creatures kept.
+12. Background Safari during a game and come back: the game has closed, no sound plays, and a
+    message says the round was not scored.
 
-Report the device, iOS version and any step that differs. Note anything that feels slow.
+Report the device, iOS version and any step that differs. Note anything that feels slow or hard
+to tap.
 
 ## 8. Expected appearance
 
-A storybook island under a twilight sky (stars, moon, aurora) surrounded by sea: Home Settlement
-cottage at the bottom; Pitch Grove (left) with Arpeggio's nest, Fermata's mossy stone and Legato's
-moon pond; Rhythm Valley (right) with Staccato's drum hollow and a waterfall; Chord Workshop
-cottage with a piano-key awning; Harmony Hall with columns and "I · IV · V"; the Circle of Fifths
-Observatory with a turning ring of 12 dots on Starlight Peak. Creatures sleep until befriended,
-then wake and move. The settlement is a floating isometric garden with a cottage and fence.
+A bright cartoon park on a mint background (the Little Doctors palette: teal, coral, yellow, white
+rounded cards). Each entrance is a chunky shaded landmark on a little island plot — a note tree,
+a drum hut, a mountain hall, a crystal cave, a castle, a cottage — with its mascot creature in
+front. Zone views list big white activity cards with the creature on a soft circle. Activities open
+in deep-teal panels with large buttons.
 
 ## 9. Verified before handoff (Claude Code, headless Chromium — not a real iPhone)
 
-- Every destination opens its activity at 320 × 568, 390 × 844, 844 × 390, 820 × 1180 and
-  1180 × 820; no horizontal page overflow; every visible button has an accessible name; no errors.
-- Full journey with an old 3D-era save: migration, travel and skip, befriending (creature wakes,
-  celebration), Workshop/Hall/Circle accuracy and shared key, settlement place/move/remove by
-  real touch, a finger drag pans the garden without placing, reload identical.
-- Note ID guided vs unaided kept separate; rhythm taps matching the audio clicks score 100 %;
-  closing or backgrounding stops clicks, scoring and the (fake) microphone.
-- Keyboard and dialogs: Enter travels and starts activities; overlays trap focus, Escape closes;
-  reduced motion makes travel instant and stops animation.
-- Performance under 4–6× CPU throttling: 60 fps median on the map; map animation pauses while an
-  activity is open.
-- Build served from a sub-folder works; fresh origin starts a new game.
+See HANDOFF.md, "Finite activity inventory", for the per-activity results. In summary:
+every one of the 22 park game modes was played through the interface at 390 × 844, 844 × 390 and
+1280 × 800 (practice round with feedback, a challenge won, creature/reward granted, return to its
+zone); the four original challenges (singing with a **simulated** microphone), the three theory
+activities, garden, composer, restart, duplicate-award, cancel/background, backup export, invalid
+import, fresh-profile restore, legacy-save migration, keyboard, reduced motion and touch-target
+sizes at four screen sizes (including 320 × 568).
 
 ## 10. Known limitations (not deployment blockers)
 
-- **No real iPhone test yet**: Safari rendering, smoothness, touch feel, sound quality, and live
-  singing accuracy (the pitch detector is verified only on synthetic audio).
-- The settlement garden is wider than a phone at its large, easy-to-tap tile size; its corners need
-  a short sideways swipe. Jason to judge whether smaller tiles that fit would be better.
-- The production build keeps a small debug handle (`window.__pitchlings`) used by the browser
-  tests; it holds no secrets.
-- Only the four catchable creatures have illustrations; future creatures are listed in the
-  collection as "coming soon".
+- **No real iPhone test yet**: Safari rendering, touch feel, sound quality, and live singing
+  accuracy (the pitch detector is verified only on synthetic audio; singing was accepted with a
+  simulated microphone).
+- Timing games were verified with exactly timed synthetic taps. Whether their tolerances feel fair
+  to a real player is for Jason to judge.
+- The bundle grew to ~344 kB (still one small static site).
+- The production build keeps a small debug handle (`window.__pitchlings`) and an answer probe
+  (`window.__pitchlingsProbe`, a no-op unless a test installs it); neither holds secrets.
 
 ## 11. Rollback
 

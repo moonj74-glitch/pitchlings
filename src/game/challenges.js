@@ -740,7 +740,8 @@ export function startChallenge(creature, ctx) {
     const holdBar = el('div', 'hold-bar');
     const holdFill = el('div', 'hold-fill');
     holdBar.appendChild(holdFill);
-    meterWrap.append(label, meter, holdBar);
+    const centsNote = el('div', 'meter-note', '¢ = cents. 100 cents is one piano key; within 50 cents of the target counts as in tune. Sharp = a little high, flat = a little low.');
+    meterWrap.append(label, meter, holdBar, centsNote);
     body.append(hearBtn, singBtn, meterWrap, helpBtn);
     let referenceReady = fromMemory;
 

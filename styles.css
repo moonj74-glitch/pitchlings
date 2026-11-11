@@ -989,3 +989,4 @@ body.in-settlement #toast-area { top: calc(var(--top) + 64px); }
 .cmp-item small { font-size: 11px; opacity: 0.8; }
 .starfall { position: relative; }
 .sf-sky { height: 40px; }
+.meter-note { font-size: 12px; opacity: 0.85; text-align: center; margin-top: 6px; line-height: 1.35; }

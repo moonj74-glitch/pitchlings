@@ -1,33 +1,159 @@
-# Pitchlings — complete activity park (PITCHLINGS PREDEPLOYv3 build, IN PROGRESS)
+# Pitchlings — complete activity park (PITCHLINGS PREDEPLOYv4 return)
 
-Date: November 11, 2026. Branch `claude/adoring-bell-qnl0a6`. Started from `9e4d529` (code `e04b53b`,
-v0.3.0). Main unchanged at `43e3a7c`; PR #1 untouched; nothing deployed; existing playtest untouched.
+Date: November 11, 2026. Branch `claude/adoring-bell-qnl0a6`. Built from `9e4d529` (code `e04b53b`, v0.3.0)
+to **v0.4.0**. Code checkpoint: `__CODE__` (see "Source checkpoint" below). Main unchanged at `43e3a7c`;
+PR #1 untouched; nothing merged, deployed or published; the existing playtest is untouched.
 
-**Continuation record (update at every milestone).**
+## What changed
 
-- **M1 done:** the illustrated night map is replaced by a compact daytime music park in the Little
-  Doctors style (chunky shaded SVG creatures and landmarks, white cards, teal/coral/yellow). Park view
-  = six big zone entrances on short paths (Pitch Grove, Rhythm Valley, Harmony Highlands, Scale
-  Caverns, Composition Kingdom, Home Settlement); zone view = large activity stations (creature +
-  teaching line + ▶ Play + 🔊 Hear it); an always-visible dock (Park · All activities · Creatures ·
-  Garden; a left rail on landscape phones); Continue button; ⚙️ Settings with backup export/import.
-  Travel is a 0.3 s hop, skipped by any tap/key, instant with reduced motion.
-  Verified in headless Chromium: Note Names → 5 rounds → Arpeggio befriended + stars → Back to the
-  park (zone view, Arpeggio awake) → full restart keeps it.
-- **Data:** `src/park/catalog.js` (zones → activities → modes, the finite inventory),
-  `src/park/progress.js` (once-only awards per run id, practice separate, theory-goal creatures),
-  `src/park/backup.js`. Save gains `games`, `park`, `compositions` (sanitised in `migrate`).
-  `state.location` now holds a zone id; `zoneForLocation()` maps map/3D-era ids.
-- **Creatures:** all 23 defined and hosted by a mode (4 originals, Crescendo/Syncopation/Octave/
-  Tonic, Syncopuff/Dorian Grayfox/Picardy Tortoise/Anacrusis Ant, and the 11 former FUTURE_CONCEPTS).
-- **M2 done (code):** 12 game engines in `src/park/games/*` (21 game modes) on a shared host
-  (`gameHost.js`: Practice first → optional Challenge → results; once-only awards), and the
-  Creature Composer (`composer.js`). Pure rules in `games/logic.js` (unit-tested). Each game calls
-  `r.probe()` with its round's answer — a no-op unless an automated test installs
-  `window.__pitchlingsProbe`. Smoke pass: every mode opens in practice and challenge without errors.
-- **Next (M3):** browser win-through of every mode, inventory table, restart/duplicate/backup checks.
+- **Presentation replaced.** The night-sky illustrated map is gone. The first screen is a compact daytime
+  music park in the Little Doctors style: six chunky landmark entrances on short paths, each with its
+  mascot creature; zone views with large activity stations (creature, what it teaches, ▶ Play, 🔊 Hear it);
+  an always-visible dock (Park · All activities · Creatures · Garden; a left rail on landscape phones);
+  ▶ Continue; ⚙️ Settings with backup. Travel is a 0.3 s hop, skipped by any tap or key, instant with
+  reduced motion. Exploration is optional: All activities and Continue launch directly.
+- **Engines kept.** Audio engine (plus one addition: a sustained tone whose pitch/loudness can change),
+  YIN pitch detection, rhythm scoring, note-ID logic, theory, notation, saves and migrations are unchanged
+  in behaviour. The four original challenges and three theory activities run exactly as before.
+- **Complete scope.** 21 activity entrances / 27 playable modes; all 23 creatures befriendable; no
+  "coming soon" anywhere. Every park game starts with free Practice (unscored, hints) and an optional
+  Challenge; rounds wait for the player, say right/wrong, offer listen-and-compare buttons and narrowing
+  hints; hinted wins are stored separately.
+- **Fixes found by the acceptance run:** a restored backup was overwritten by the page's own unload save
+  (now frozen during restore); focus was lost after a win re-rendered the zone; Escape didn't return from
+  a zone; the park games' "did the sound play" check had ~5 ms slack and could wrongly refuse a round on a
+  busy device; backgrounding a park game gave no message.
+
+## Decisions made in this build (not previously approved — Jason to judge)
+
+No mechanics for Starfall Landing, Chorus of Echoes, Tuning Garden or the tempo/meter games existed in
+any branch, document or earlier conversation, so these are **new decisions**:
+
+- **Starfall Landing:** home note then the star's note; tap the ladder step where it landed (level 1 uses
+  home/3rd/5th/octave; later all eight). *Tritone Rift*: build a named (later: heard) jump on a half-step
+  stone grid; the tritone resolves outward when landed.
+- **Tuning Garden:** bell and flower sound together; slide until the wobble (beating) stops. Practice shows
+  a cents needle; in the challenge the needle is a hint. Level 3 adds "tune a half step above".
+- **Chorus of Echoes:** five pentatonic bells sing a call to echo back (a miss shows where it went wrong);
+  *Weave*: choose a low bell for each of four beats so every pair is consonant and the line moves its own
+  way (level 3 also forbids parallel 5ths/octaves).
+- **Tempo Track:** keep a beat going after 8 ticks stop (within 8 %, steady); *Allegro/Adagio dial*: turn
+  the tempo until a looping tune matches the marking (numbers shown only in practice).
+- **Meter March:** learn the loud ONE, then tap only ONE when accents stop; *Split the beat*: 2, 3 or 4
+  even taps per beat.
+- **Off-Beat Hop:** tap only on the "and" (Syncopation); *Puff patterns*: read and tap back syncopated
+  rhythms (Syncopuff).
+- **Pickup Path:** tap the stepping stone where ONE is; each try replays the tune accented there.
+- **Two-Hand Drums:** play 2 against 3 on two pads (F/J keys); 3 against 4 at level 3.
+- **Homecoming:** try endings on house bells and choose the tonic; tap each chord change; tap the key
+  change then find the new home; *Picardy*: raise only the third of the last chord to brighten it.
+- **Crystal Stairs:** build major, natural minor and pentatonic scales from whole/half steps (spelled).
+- **Mode Lanterns:** raise/lower lanterns to turn major or natural minor into Dorian, Mixolydian, Lydian
+  or Phrygian; the game names the mode actually built.
+- **Dynamics Stage:** move a loudness fader to follow p<f, f>p, swells and subito; *Short or smooth*: tap
+  for staccato dots, hold for legato lines.
+- **Creature Composer:** 16-step tune on do–do plus one chord per bar (I ii iii IV V vi); befriended
+  creatures perform (two guests until then); save/load/edit/delete up to 8 songs.
+- **Creatures:** looks and behaviours for the 15 new creatures; Triad is befriended by three Chord Workshop
+  transformations and Harmony by a completed Harmony Hall progression; Tonic lives in Harmony Highlands.
+- **Awards:** park creatures are befriended once; repeat wins give stars and coins only (the four original
+  challenges keep their existing repeat behaviour). Practice never awards. Success = 60 %.
+
+## Finite activity inventory
+
+Launch routes for every activity: its station's ▶ Play (or a mode chip) in its zone, 🎯 All activities,
+and ▶ Continue. Return route for park games: results "‹ Back to <zone>" or ✖ → the same zone view;
+original challenges: "‹ Back to the park"/✖ → zone; theory: ✖ → zone; garden: ‹ Back → Home Settlement.
+Verification codes: **B-P/L/D** = browser (headless Chromium) — practice round with feedback, a challenge
+won through the interface, reward granted, return route — at phone portrait 390×844 / phone landscape
+844×390 / desktop 1280×800. **SIM-MIC** = simulated microphone. Unit tests listed in `tests/`.
+
+| # | Zone | Activity · mode | Creature | Teaching interaction | Reward / progress | Verification |
+|---|---|---|---|---|---|---|
+| 1 | Pitch Grove | Note Names | Arpeggio | hear a note, pick name + octave; Guided narrows 12→4→2, Test myself has no hints | creature (rarity roll; repeats add copies, as before) + ⭐🎵; stats (assisted separate) | B-P: won 5/5; guided miss → 4 choices + hint badge; restart kept |
+| 2 | Pitch Grove | Starfall Landing · Where did it land? | Octave | hear home + star; tap the ladder step (1–8, octave); miss → higher/lower hint | creature once + ⭐🎵; repeats ⭐🎵; fail +2⭐ +1🎵; stats per mode | B P✔ L✔ D✔ |
+| 3 | Pitch Grove | Starfall Landing · Tritone Rift | Tritone | build a named/heard jump on half-step stones; tritone resolves | creature once + ⭐🎵; repeats ⭐🎵; fail +2⭐ +1🎵; stats per mode | B P✔ L✔ D✔ |
+| 4 | Pitch Grove | Tuning Garden | Chromatic | slide the flower until the beating stops; cents shown after (needle = hint) | creature once + ⭐🎵; repeats ⭐🎵; fail +2⭐ +1🎵; stats per mode | B P✔ L✔ D✔ |
+| 5 | Pitch Grove | Chorus of Echoes · Echo the call | Pentatonic | echo a 3–5 note call on five pentatonic bells; contour comparison | creature once + ⭐🎵; repeats ⭐🎵; fail +2⭐ +1🎵; stats per mode | B P✔ L✔ D✔ |
+| 6 | Pitch Grove | Chorus of Echoes · Weave a second voice | Counterpoint | choose a low bell per beat: consonant pairs + contrary motion | creature once + ⭐🎵; repeats ⭐🎵; fail +2⭐ +1🎵; stats per mode | B P✔ L✔ D✔ |
+| 7 | Pitch Grove | Sing It Back | Legato | hear a note, sing and hold it; cents meter | creature (rarity roll; repeats add copies, as before) + ⭐🎵; stats (assisted separate) | B-P SIM-MIC: won 4/4; mic denied → retry, nothing scored |
+| 8 | Pitch Grove | Memory Stone | Fermata | sing a shown note from memory and hold it | creature (rarity roll; repeats add copies, as before) + ⭐🎵; stats (assisted separate) | B-P SIM-MIC: won 4/4 |
+| 9 | Rhythm Valley | Rhythm Tap-Back | Staccato | hear a rhythm while the staff lights up, tap it back | creature (rarity roll; repeats add copies, as before) + ⭐🎵; stats (assisted separate) | B-P: won 4/4 with taps on the heard clicks |
+| 10 | Rhythm Valley | Tempo Track · Keep the beat going | Tempo | continue a beat after 8 ticks stop; BPM + steadiness graph | creature once + ⭐🎵; repeats ⭐🎵; fail +2⭐ +1🎵; stats per mode | B P✔ L✔ D✔ |
+| 11 | Rhythm Valley | Tempo Track · Allegro dial | Allegro | turn a tempo dial while a tune loops until it is allegro | creature once + ⭐🎵; repeats ⭐🎵; fail +2⭐ +1🎵; stats per mode | B P✔ L✔ D✔ |
+| 12 | Rhythm Valley | Tempo Track · Adagio dial | Adagio | same dial, down to adagio | creature once + ⭐🎵; repeats ⭐🎵; fail +2⭐ +1🎵; stats per mode | B P✔ L✔ D✔ |
+| 13 | Rhythm Valley | Meter March · Strong beats | — | learn the loud ONE, then tap only ONE in 2, 3, 4 (6/8 at level 3) | ⭐🎵, stats per mode | B P✔ L✔ D✔ |
+| 14 | Rhythm Valley | Meter March · Split the beat | — | tap 2/3/4 even subdivisions per beat | ⭐🎵, stats per mode | B P✔ L✔ D✔ |
+| 15 | Rhythm Valley | Off-Beat Hop · Hop on the “and” | Syncopation | tap only between the beats; on-beat taps flagged | creature once + ⭐🎵; repeats ⭐🎵; fail +2⭐ +1🎵; stats per mode | B P✔ L✔ D✔ |
+| 16 | Rhythm Valley | Off-Beat Hop · Puff patterns | Syncopuff | read + tap back syncopated rhythms on the staff | creature once + ⭐🎵; repeats ⭐🎵; fail +2⭐ +1🎵; stats per mode | B P✔ L✔ D✔ |
+| 17 | Rhythm Valley | Pickup Path | Anacrusis Ant | tap the stone where ONE falls; each try replays the accent there | creature once + ⭐🎵; repeats ⭐🎵; fail +2⭐ +1🎵; stats per mode | B P✔ L✔ D✔ |
+| 18 | Rhythm Valley | Two-Hand Drums | Polyrhythm | two pads (F/J): 2 against 3 together | creature once + ⭐🎵; repeats ⭐🎵; fail +2⭐ +1🎵; stats per mode | B P✔ L✔ D✔ |
+| 19 | Harmony Highlands | Chord Workshop | Triad | change chord notes, hear and see the new chord (16 quests) | unlocks + ⭐; Triad at 3 transformations | B-P: 3 quests via ▲▼✕ → Triad befriended on close |
+| 20 | Harmony Highlands | Homecoming · Find home | Tonic | try endings on house bells; choose the tonic | creature once + ⭐🎵; repeats ⭐🎵; fail +2⭐ +1🎵; stats per mode | B P✔ L✔ D✔ |
+| 21 | Harmony Highlands | Homecoming · Catch the chord change | — | tap each time the chord changes | ⭐🎵, stats per mode | B P✔ L✔ D✔ |
+| 22 | Harmony Highlands | Homecoming · Catch the key change | Modulation | tap the modulation, then pick the new home | creature once + ⭐🎵; repeats ⭐🎵; fail +2⭐ +1🎵; stats per mode | B P✔ L✔ D✔ |
+| 23 | Harmony Highlands | Homecoming · The bright ending | Picardy Tortoise | raise/lower chord notes; Picardy = raise only the third | creature once + ⭐🎵; repeats ⭐🎵; fail +2⭐ +1🎵; stats per mode | B P✔ L✔ D✔ |
+| 24 | Harmony Highlands | Harmony Hall | Harmony | Roman numerals, positions, progressions, cadences | unlocks + ⭐; Harmony at 1 progression | B-P: preset progression played → Harmony befriended on close |
+| 25 | Harmony Highlands | Circle of Fifths | — | keys, signatures, relative minors, neighbours | key visits; Fifths Lantern at 6 keys | B-P: A major shows 3 sharps |
+| 26 | Scale Caverns | Crystal Stairs | — | build major/minor/pentatonic scales from W/H steps | ⭐🎵, stats per mode | B P✔ L✔ D✔ |
+| 27 | Scale Caverns | Mode Lanterns | Dorian Grayfox | raise/lower lanterns to make Dorian etc.; names the mode built | creature once + ⭐🎵; repeats ⭐🎵; fail +2⭐ +1🎵; stats per mode | B P✔ L✔ D✔ |
+| 28 | Composition Kingdom | Creature Composer | — (performers) | write tune + chords; creatures perform; save/load/edit | saved songs (8 max) | B-P: 4 notes, perform highlights, save; restart → load → edit → save changes (5 notes) |
+| 29 | Composition Kingdom | Dynamics Stage · Follow the swell | Crescendo | move a loudness fader to follow p<f, f>p … | creature once + ⭐🎵; repeats ⭐🎵; fail +2⭐ +1🎵; stats per mode | B P✔ L✔ D✔ |
+| 30 | Composition Kingdom | Dynamics Stage · Short or smooth | — | tap for staccato, hold for legato | ⭐🎵, stats per mode | B P✔ L✔ D✔ |
+| 31 | Home Settlement | My Garden | — | buy, place, move, remove decorations; theory unlocks | decorations (blueprints) | B-P: placed 1, ‹ Back → 🏡 Home Settlement |
+
+## Cross-cutting checks (headless Chromium, final build)
+
+- **Restart:** after many activities, a full reload restored identical progress (species, stars, coins,
+  garden, songs, per-mode results, quests, unlocks, location); ▶ Continue named the last activity.
+- **No duplicate awards:** winning Pickup Path a second time added stars only (collection unchanged,
+  plays = 2); a run is recorded once per run id (also unit-tested).
+- **Wrong answers:** a lost Starfall challenge showed "higher/lower" hints, red verdicts with listen
+  buttons, and paid only the practice reward (+2 ⭐ +1 🎵, no creature).
+- **Cancel / background:** closing a challenge mid-round recorded nothing and silenced all sound;
+  backgrounding during Tempo Track closed it, stopped all 7 scheduled sounds, said the round was not
+  scored, and nothing played or scored afterwards.
+- **Microphone:** permission denied → "Microphone unavailable … This round was not scored", a retry
+  button, stats unchanged. Singing challenges won with a **simulated** microphone (fake pitch stream).
+- **Backup:** export downloaded "Pitchlings backup 2026-11-11.json"; an invalid file was refused with
+  "Your current progress is unchanged" (save byte-identical); a **fresh profile** restored it and matched
+  the exported progress (7 creatures). A restore keeps a copy of the replaced save.
+- **Legacy save:** a 3D-era save (location shrine-2, world-coordinate buildings, custom vocal range,
+  Test-myself mode, key G, unlocks, achievements, stats) loaded with all of it intact; location became
+  Pitch Grove; buildings moved onto the garden grid; an unknown retired item was kept untouched.
+- **Keyboard:** Tab reaches a zone entrance, Enter opens it, Tab reaches ▶ Play, Enter opens the activity
+  with focus inside; Escape closes it and focus returns to ▶ Play; Escape again returns to the park.
+- **Reduced motion:** the zone opens instantly (no travel hop); animations are off.
+- **Touch targets and overflow:** every visible button ≥ 44 × 44 px and no horizontal overflow on the park,
+  a zone and a game at 390×844, 844×390, 1280×800 and 320×568.
+- **Page errors:** none in any run.
+- **Run provenance:** desktop and portrait runs of all 22 modes, the landscape Meter March retest and the
+  part-2 checks used the final game code; the other 21 landscape mode passes ran on the build just
+  before the four fixes in `7869e9f` (those fixes don't touch the game rounds). The part-2 checks were
+  re-run after the last change (the cents explanation under the singing meter).
+- **Unit tests:** `npm test` 274 pass, 0 fail (catalogue, awards, backup, every game's rules, theory,
+  DSP, lifecycle, UI CSS guards).
+
+## Not verified (needs Jason / a real device)
+
+- **No physical iPhone test** by anyone: Safari rendering, touch feel, real microphone singing, audio
+  latency on Bluetooth, sound quality, performance on an older phone.
+- Live singing accuracy: the pitch detector is tested only on synthetic signals; singing challenges were
+  accepted with a simulated microphone (fake pitch stream), plus a real permission-denied path.
+- Timing games were won with exactly timed synthetic taps; whether tolerances feel fair is for Jason.
+- Appearance, clarity, fun and musical feel are Jason's judgement.
+
+## Source checkpoint
+
+- Code verified: `__CODE__` (the acceptance runs used the build of `7869e9f`; later commits change only
+  the package version number and documentation).
+- `npm run check`: 274 tests pass; build OK; verify-dist OK — 4 files, 344 kB, relative paths, no external loads.
+- Can Jason open it? **Not yet.** Nothing is deployed under this handoff. A separate private preview
+  needs an authorized deployment session (`docs/DEPLOY_HANDOFF.md`); the existing playtest still shows
+  the old 3D version and must not be overwritten.
 
 ---
+
 
 # Pitchlings — deployment-ready checkpoint (PITCHLINGS PREDEPLOYv1)
 
