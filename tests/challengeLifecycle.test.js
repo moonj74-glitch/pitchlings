@@ -53,6 +53,7 @@ test('closing after an answer cancels the pending result and cannot catch a crea
   const { body, state, clock, close, calls, doc } = setup(t, 'noteId');
   body.querySelector('.note-grid').children[0].click();
   body.querySelector('.octave-row').children[0].click();
+  body.querySelector('.check-btn').click();
   assert.equal(state.stats.noteId.rounds, 1);
   close();
   clock.tick(10000);
@@ -195,6 +196,7 @@ test('note identification requires a successful gesture-driven audio start befor
   assert.equal(answer.disabled, false);
   answer.click();
   f.body.querySelector('.octave-row').children[0].click();
+  f.body.querySelector('.check-btn').click();
   assert.equal(f.state.stats.noteId.correct, 1);
 });
 

@@ -307,7 +307,9 @@ export function startChallenge(creature, ctx) {
     let attempt = 0;
     let assisted = false;
     let chosenPc = null;
+    let chosenOct = null;
     let answered = false;
+    let checking = false;
     let noteQueued = false;
     let output = null;
     const ruledOutPcs = new Set();    // pitch classes answered wrongly (guided)
@@ -318,9 +320,8 @@ export function startChallenge(creature, ctx) {
     const modeHint = () => (noteIdMode === 'guided'
       ? '🧭 Guided practice: up to 3 tries; each miss narrows the choices (12 → 4 → 2). Hinted wins are recorded separately.'
       : '🎯 Test myself: one try, all 12 choices, no hints.');
-    instr.innerHTML = `Round ${roundIdx + 1}/${rounds} · Level ${level}<br/>
-      🔊 Listen to the note, then choose its <b>name</b> and <b>octave</b>.<br/>
-      <small>No reference note is played — trust your ears! 👂</small>`;
+    // Short on purpose: the answer controls must stay on screen on a phone.
+    instr.innerHTML = `Round ${roundIdx + 1}/${rounds} · Level ${level} — listen, choose a <b>note name</b> and an <b>octave</b>, then tap <b>Check answer</b>.`;
 
     const modeRow = el('div', 'mode-row');
     const guidedBtn = el('button', 'ch-btn', '🧭 Guided practice');
@@ -348,16 +349,40 @@ export function startChallenge(creature, ctx) {
     renderModeRow();
 
     const playBtn = el('button', 'play-btn', '▶ Play the note');
+    const nameLabel = el('div', 'answer-label', 'Note name');
     const grid = el('div', 'note-grid');
-    const octRow = el('div', 'octave-row hidden');
+    const octLabel = el('div', 'answer-label', 'Octave');
+    const octRow = el('div', 'octave-row');
+    // The answer bar stays visible (sticky) under the choices: what is selected,
+    // and the one button that checks it.
+    const bar = el('div', 'answer-bar');
+    const status = el('div', 'answer-status');
+    status.setAttribute?.('role', 'status');
+    status.setAttribute?.('aria-live', 'polite');
+    const checkBtn = el('button', 'ch-btn primary check-btn', '✔ Check answer');
+    bar.append(status, checkBtn);
     const pcButtons = [];
     const octButtons = [];
 
     const pcLive = (i) => !hiddenPcs.has(i) && !ruledOutPcs.has(i);
+    const nameOf = (i) => BOTH_NAMES[i];
+    const renderStatus = (extra = '') => {
+      let text;
+      if (answered) return;
+      if (chosenPc != null && chosenOct != null) text = `Your answer: ${nameOf(chosenPc)}${chosenOct}. Tap Check answer.`;
+      else if (chosenPc != null) text = `Selected ${nameOf(chosenPc)}. Choose an octave.`;
+      else if (chosenOct != null) text = `Selected octave ${chosenOct}. Choose a note name.`;
+      else text = noteQueued ? 'Your answer: — choose a note name and an octave.' : 'Tap ▶ Play the note first.';
+      status.textContent = extra ? `${extra} ${text}` : text;
+      pcButtons.forEach((b, i) => { b.classList.toggle('picked', i === chosenPc); b.setAttribute?.('aria-pressed', String(i === chosenPc)); });
+      octButtons.forEach((b, i) => { b.classList.toggle('picked', lo + i === chosenOct); b.setAttribute?.('aria-pressed', String(lo + i === chosenOct)); });
+    };
     const enableAnswers = (enabled) => {
       noteQueued = enabled;
       pcButtons.forEach((b, i) => { b.disabled = !enabled || !pcLive(i); });
       octButtons.forEach((b, i) => { b.disabled = !enabled || ruledOutOcts.has(lo + i); });
+      checkBtn.disabled = !enabled;
+      renderStatus();
     };
     const replayLabel = () => {
       if (!replaysAllowed) return '♪ Played once (no replays at this level)';
@@ -396,21 +421,26 @@ export function startChallenge(creature, ctx) {
     };
     playBtn.onclick = () => play();
 
-    const selectPc = (pcIdx) => {
-      chosenPc = pcIdx;
-      pcButtons.forEach((x) => x.classList.remove('picked'));
-      pcButtons[pcIdx]?.classList.add('picked');
-      octRow.classList.remove('hidden');
-    };
     BOTH_NAMES.forEach((name, pcIdx) => {
       const b = el('button', 'note-btn', name);
       b.onclick = () => {
         if (!lifetime.active || answered || !pcLive(pcIdx) || !canAnswer()) return;
-        selectPc(pcIdx);
+        chosenPc = pcIdx; // selection only: never submits
+        renderStatus();
       };
       pcButtons.push(b);
       grid.appendChild(b);
     });
+    for (let o = lo; o <= hi; o++) {
+      const b = el('button', 'octave-btn', `Octave ${o}`);
+      b.onclick = () => {
+        if (!lifetime.active || answered || ruledOutOcts.has(o) || !canAnswer()) return;
+        chosenOct = o; // selection only: never submits
+        renderStatus();
+      };
+      octButtons.push(b);
+      octRow.appendChild(b);
+    }
 
     // Listening comparison after the round. Uses the challenge scope (the
     // round scope is already closed) and is silenced by Next/close.
@@ -439,6 +469,7 @@ export function startChallenge(creature, ctx) {
       panel.setAttribute?.('role', 'status');
       panel.setAttribute?.('aria-live', 'polite');
       panel.innerHTML = `<div class="verdict-icon">${v.icon}</div>
+        <div class="verdict-word">${res.correct ? 'Correct' : 'Incorrect'}</div>
         <div class="verdict-title">${v.title}</div>
         <div class="verdict-detail">${v.detail} <span class="verdict-time">(${(resp / 1000).toFixed(1)}s)</span></div>
         ${v.relation && !res.correct ? `<div class="verdict-detail">${v.relation}</div>` : ''}
@@ -447,17 +478,20 @@ export function startChallenge(creature, ctx) {
       const pickedMidi = midiFor(pickedPc, pickedOct);
       listenButton(`🔊 Hear ${res.targetName}`, [midi], listen);
       if (!res.correct) {
-        listenButton(`🔊 Hear your pick (${BOTH_NAMES[pickedPc]}${pickedOct})`, [pickedMidi], listen);
+        listenButton(`🔊 Hear your answer (${BOTH_NAMES[pickedPc]}${pickedOct})`, [pickedMidi], listen);
         listenButton('🔊 Yours, then the answer', [pickedMidi, midi], listen);
       }
       panel.appendChild(listen);
       const next = el('button', 'ch-btn primary verdict-next', isLast ? 'See results 🎉' : 'Next round ▶');
       next.onclick = () => advanceNow();
       panel.appendChild(next);
-      body.appendChild(panel);
+      // The verdict replaces the answer bar, right where the player was looking.
+      bar.replaceWith?.(panel);
+      if (!panel.parentNode) body.appendChild(panel);
+      status.textContent = `${res.correct ? '✅ Correct' : '❌ Incorrect'}: you answered ${BOTH_NAMES[pickedPc]}${pickedOct}; the note was ${res.targetNameBoth}.`;
       fb.textContent = '';
       fb.className = 'ch-feedback';
-      // Reveal the correct answer on the grid; leave the wrong pick marked.
+      // Mark the answer on the grid; leave the wrong pick marked.
       pcButtons.forEach((x, i) => {
         x.disabled = true;
         x.classList.remove('dimmed');
@@ -467,45 +501,51 @@ export function startChallenge(creature, ctx) {
         x.disabled = true;
         if (lo + i === res.actualOctave) x.classList.add('correct');
       });
-      octRow.classList.remove('hidden');
       playBtn.disabled = true;
       playBtn.textContent = '♪ Round finished';
       next.focus?.();
       panel.scrollIntoView?.({ block: 'nearest', behavior: 'smooth' });
     }
 
-    function submit(octavePicked) {
-      if (!lifetime.active || answered || ruledOutOcts.has(octavePicked) || !canAnswer()) return;
+    function check() {
+      if (!lifetime.active || answered || checking) return;
+      if (!noteQueued) { status.textContent = 'Tap ▶ Play the note first — nothing was checked.'; playBtn.focus?.(); return; }
+      if (!canAnswer()) return;
       if (chosenPc == null) {
-        fb.textContent = '👆 Pick a note name first, then an octave.';
-        fb.className = 'ch-feedback';
+        status.textContent = 'Choose a note name first — nothing was checked yet.';
+        pcButtons.find((b) => !b.disabled)?.focus?.();
         return;
       }
+      if (chosenOct == null) {
+        status.textContent = `Selected ${nameOf(chosenPc)}. Choose an octave — nothing was checked yet.`;
+        octButtons.find((b) => !b.disabled)?.focus?.();
+        return;
+      }
+      checking = true; // one submit per tap, even on a double tap
       attempt++;
       noteIdModeLocked = true;
       renderModeRow();
       const resp = performance.now() - playedAt;
       const pickedPc = chosenPc;
-      const res = evaluateAnswer(midi, pickedPc, octavePicked);
-      // Immediate visible response on the picked buttons.
-      pcButtons.forEach((x) => x.classList.remove('picked', 'correct', 'wrong'));
+      const pickedOct = chosenOct;
+      const res = evaluateAnswer(midi, pickedPc, pickedOct);
+      pcButtons.forEach((x) => x.classList.remove('correct', 'wrong'));
       octButtons.forEach((x) => x.classList.remove('correct'));
       pcButtons[pickedPc]?.classList.add(res.pcOk ? 'correct' : 'wrong');
-      octButtons[octavePicked - lo]?.classList.add(res.octOk ? 'correct' : 'wrong');
+      octButtons[pickedOct - lo]?.classList.add(res.octOk ? 'correct' : 'wrong');
 
       if (res.correct || attempt >= maxAttempts()) {
         answered = true;
+        checkBtn.disabled = true;
         if (res.correct && attempt > 1) assisted = true;
-        showVerdict(res, pickedPc, octavePicked, resp);
+        showVerdict(res, pickedPc, pickedOct, resp);
         finishRound(res.correct, resp, { assisted: res.correct && assisted, manualAdvance: true });
         return;
       }
       // Guided miss: rule out what was wrong and narrow the pitch classes.
       assisted = true;
       if (!res.pcOk) ruledOutPcs.add(pickedPc);
-      if (!res.octOk) ruledOutOcts.add(octavePicked);
-      // Distractors come only from choices still on screen, so each hint
-      // really leaves 4, then 2, live choices.
+      if (!res.octOk) ruledOutOcts.add(pickedOct);
       const notLive = BOTH_NAMES.map((_, i) => i).filter((i) => !pcLive(i));
       const keep = new Set(narrowChoices(res.actualPc, hintSizeAfterMisses(attempt), Math.random, notLive));
       pcButtons.forEach((x, i) => {
@@ -513,24 +553,23 @@ export function startChallenge(creature, ctx) {
         x.classList.toggle('dimmed', !pcLive(i));
       });
       octButtons.forEach((x, i) => { x.classList.toggle('wrong', ruledOutOcts.has(lo + i)); });
+      // Keep the parts that were right; clear the parts that were wrong.
+      if (!res.pcOk) chosenPc = null;
+      if (!res.octOk) chosenOct = null;
       enableAnswers(true);
-      if (res.pcOk) selectPc(pickedPc); // keep the right note name; only the octave needs fixing
-      else { chosenPc = null; octRow.classList.add('hidden'); }
-      const v = verdictInfo(res, { pc: pickedPc, octave: octavePicked }, {
+      const v = verdictInfo(res, { pc: pickedPc, octave: pickedOct }, {
         attempt, maxAttempts: maxAttempts(), guided: true, assisted: true,
       });
-      fb.textContent = `${v.icon} ${v.title} ${v.detail}`;
+      fb.textContent = `❌ Incorrect: ${BOTH_NAMES[pickedPc]}${pickedOct}. ${v.title} ${v.detail}`;
       fb.className = 'ch-feedback hint';
+      renderStatus(`❌ ${BOTH_NAMES[pickedPc]}${pickedOct} was incorrect.`);
+      checking = false;
     }
+    checkBtn.onclick = () => check();
 
-    for (let o = lo; o <= hi; o++) {
-      const b = el('button', 'octave-btn', `Octave ${o}`);
-      b.onclick = () => submit(o);
-      octButtons.push(b);
-      octRow.appendChild(b);
-    }
-
-    body.append(modeRow, modeNote, playBtn, grid, octRow);
+    body.append(modeRow, modeNote, playBtn, nameLabel, grid, octLabel, octRow, bar);
+    body.appendChild(fb); // feedback under the answer bar
+    renderStatus();
     play(true); // Auto-play only when output is already running; otherwise require a tap.
   }
 
