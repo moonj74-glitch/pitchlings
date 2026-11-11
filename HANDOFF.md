@@ -1,3 +1,92 @@
+# Pitchlings — walkable 3D world + repaired answers (PITCHLINGS PREDEPLOYv6 build → v7 return)
+
+Date: November 11, 2026. Branch `claude/adoring-bell-qnl0a6`, built from `e1bfec3` (code `bbd33f6`,
+v0.4.0) to **v0.5.0**. Candidate code checkpoint: **`df4f55f`** (v0.5.0). The v0.4.0 activity-park candidate stays
+in history (`bbd33f6`) and in its separate private preview; nothing here was merged, deployed or
+published, and neither playtest was touched.
+
+## Jason's correction and what changed
+
+- **Answers (confirmed defect fixed).** Note Names: tapping a note name or an octave only *selects*.
+  A line under the choices says "Selected C. Choose an octave." → "Your answer: C4. Tap Check answer."
+  and a large sticky **✔ Check answer** button scores it. Checking with a missing choice says what is
+  missing, focuses it and uses no attempt. Verdicts say **Correct** / **Incorrect** in words, mark the
+  grid, keep listen-and-compare and the explicit Next round / See results. Guided practice still
+  narrows 12 → 4 → 2 and keeps the right part selected; Test myself stays one try with no hints.
+  Double taps score once.
+- **The main game is a walkable 3D world** (three.js), replacing the activity-park menus: an island with
+  a plaza (4 ways), forks (3 ways), short fenced branches and one station per activity — 21 stations,
+  each with a platform, its modelled creature (or a musical object) and a sign. Planting, landmarks
+  (note tree, drum hut, hall on a hill, crystal cave, castle, cottage, fountain), signposts naming each
+  direction, soft shadows, a calm fixed-angle follow camera.
+- **Walking is real and constrained.** Arrow keys / WASD, or drag anywhere like a joystick. The avatar
+  only moves along paths; sideways input does nothing; where two ways match the input it stops and
+  arrow buttons name each way; it stops at each station until the input is released. Assists (they
+  walk, never teleport): tap a station or near a path, junction arrow buttons, 🧭 Places list, 🏡
+  Garden. Backgrounding or focus loss releases held movement.
+- **Stations:** standing at one shows the activity, its creature, ▶ Play (or Enter) and 🔊 Hear it.
+  Activities open as the existing panels; closing returns to the same avatar spot and camera.
+- **Kept:** every catalogue activity and mode, the four original challenges, theory, composer,
+  garden, collection, settings/backup, all save protections and migrations. New save field
+  `world.node` (sanitised; older saves start at their region's junction). The park menus remain only
+  as the fallback when a browser has no WebGL.
+- **Size:** three.js is a separate chunk loaded behind the title screen; verify-dist now budgets the
+  gzip download (266 kB of 350 kB).
+
+## Decisions made in this build (Jason to judge)
+
+The island layout, stations stopping the avatar, junction stop when two ways match equally, drag
+anywhere as the joystick, fixed camera angle, the avatar design, and the 3D look of each creature are
+new decisions in this build.
+
+## Verification on this candidate
+
+Evidence kinds: **unit** = Node tests; **mock** = Node DOM/clock mock; **browser** = headless Chromium
+with software WebGL (~5 fps) driving the real interface; **emulated** = Playwright iPhone 13
+portrait/landscape device profiles (touch, size, pixel ratio) — not a physical phone. No physical
+device was used.
+
+| Check | Kind | Result |
+|---|---|---|
+| Note Names: note-only selects (no submit), "Selected C. Choose an octave." | mock + browser 320×568, emulated iPhone portrait/landscape | pass |
+| Octave tap only selects; "Your answer: C4. Tap Check answer." | mock + browser/emulated | pass |
+| Incomplete Check explains, focuses the missing choice, uses no attempt | mock + browser/emulated | pass |
+| Correct / Incorrect in words, marked grid, listen buttons, explicit Next | mock + browser/emulated | pass |
+| Guided retry (narrowing 12→4, right part kept, hinted win separate) and unaided one-try | mock + browser | pass |
+| Repeated Check scores once; selection after the verdict changes nothing | mock | pass |
+| Check answer, selection line and verdict visible without scrolling at 320×568 and iPhone portrait/landscape | browser/emulated | pass |
+| Path rules: constrained walking, sideways does nothing, junction stops when ambiguous, stations stop, dead ends, routes, saved positions | unit (10 tests) | pass |
+| One continuous journey: start → hold ← to West Fork (stops; 3 named ways) → hold ↑ to Note Names → Play → C + Octave 4 + Check ×5 → Arpeggio befriended → Back → same station and camera → walk on to Starfall → reload → at Starfall, Arpeggio kept | browser 1280×800 | pass |
+| Drag-to-walk (joystick) to East Fork, junction arrow button to Rhythm Valley, arrow to Off-Beat Hop, Play opens the game, close returns to the station, 🧭 Places walks to Note Names, answer + Check + verdict | emulated iPhone portrait, iPhone landscape, browser 320×568 | pass |
+| All 21 stations: Places → walk → correct prompt → Play opens the right panel → close → same station, camera unchanged | browser 390×844 | 21/21 pass |
+| All 22 park game modes: practice round, challenge won through the interface, reward, back to the world | browser 390×844 | 22/22 pass |
+| Original challenges: Note Names, Rhythm Tap-Back (taps on heard clicks), Sing It Back + Memory Stone (**simulated microphone**), mic denied → retry, nothing scored | browser | pass |
+| Theory creatures (Workshop → Triad, Hall → Harmony), Circle (A = 3 sharps), garden place + back to the world, composer save/perform/load/edit | browser | pass |
+| Lost run (+2⭐ +1🎵, no creature), duplicate win (no second creature), cancel mid-round, background mid-game (sound stopped, "not scored") | browser | pass |
+| Restart identical progress; **actual backup download**; invalid import refused with save unchanged; **fresh profile restore** matches (7 creatures) | browser (disposable profiles) | pass |
+| Old 3D-era save: protected data intact, location → Pitch Grove, avatar starts at the Pitch Grove junction | browser (disposable profile) | pass |
+| Keyboard: walk ↓ to the garden, Enter opens it; Enter at Note Names opens it with focus inside; Escape closes, still at the station | browser 1280×800 | pass |
+| Reduced motion; touch targets ≥ 44 px, none off-screen, no overflow in the world HUD at 390×844, 844×390, 1280×800, 320×568 | browser | pass |
+| `npm run check` | unit + build | 292 pass, 0 fail; verify-dist OK (5 files, 953 kB, 266 kB gzipped) |
+| Page errors in every run | browser | none |
+
+Run provenance: the 21-station and part-2 runs used code `ac0af4d`; the 22-mode, desktop journey and
+phone runs used `e663aae` (adds full walking speed on slow frame rates); `df4f55f` only re-aims the
+portrait camera and bumps the version, and the 320×568 and iPhone-portrait phone runs were repeated on it.
+
+Fixed during verification: holding a key ran past stations (now each station holds until the input
+is released); the station card's fade fought its centring; walking slowed on slow frame rates;
+portrait camera put the avatar under the station card; duplicate signposts beside station signs.
+
+## Not verified
+
+- **No physical iPhone/Safari test** by anyone: real touch feel, frame rate on a phone GPU (headless
+  software rendering ran at ~5 fps, so speed there means nothing), Safari's toolbars, real microphone,
+  sound quality.
+- Appearance, clarity, fun and musical feel are Jason's judgement.
+
+---
+
 # Pitchlings — complete activity park (PITCHLINGS PREDEPLOYv4 return)
 
 Date: November 11, 2026. Branch `claude/adoring-bell-qnl0a6`. Built from `9e4d529` (code `e04b53b`, v0.3.0)

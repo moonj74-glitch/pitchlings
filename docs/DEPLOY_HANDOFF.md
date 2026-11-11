@@ -1,7 +1,14 @@
 # Pitchlings — deployment handoff (private HTTPS preview)
 
 Prepared by Claude Code, November 9, 2026 (PITCHLINGS PREDEPLOYv1); updated November 11, 2026 for
-the complete activity park (PITCHLINGS PREDEPLOYv4). The build is finished and verified in headless
+the complete activity park (PITCHLINGS PREDEPLOYv4) and again for the walkable 3D world (PREDEPLOYv7).
+
+> **Current candidate: v0.5.0, the walkable 3D world** (code commit in HANDOFF.md, top section). The
+> build steps below are unchanged; expect `# pass 292` and `verify-dist: OK — 5 files … gzipped`.
+> The existing v0.4.0 preview (activity park) and the original playtest must not be overwritten: a
+> v0.5.0 preview needs its own new target and Jason's authorization. The smoke test in section 7
+> describes v0.4.0; for v0.5.0 also check walking (drag or arrows), a junction's arrow buttons, a
+> station's ▶ Play, and Note Names' ✔ Check answer. The build is finished and verified in headless
 Chromium; a deployment session only needs to **publish it as a separate private preview** — and
 only when Jason authorizes that. This handoff itself authorizes no deployment.
 
