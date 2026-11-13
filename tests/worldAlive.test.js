@@ -3,12 +3,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  TUTORIAL, routePoints, lengthOf, pointAt, progressAlong, guideTarget, GUIDE_LEAD, createTrail, companionFor,
+  TUTORIAL, routePoints, lengthOf, pointAt, progressAlong, guideTarget, GUIDE_LEAD, createTrail, companionFor, firstSentence,
 } from '../src/world/follow.js';
 import { NODES, nodeById, neighbours, unitDir, route } from '../src/world/paths.js';
 import { octantFor, OCTANT_NAMES, REGIONS } from '../src/world/scene.js';
 import { createWorldAudio } from '../src/world/worldAudio.js';
-import { ZONES, activityById } from '../src/park/catalog.js';
+import { ZONES, ACTIVITIES, activityById } from '../src/park/catalog.js';
 import { creatureById, CREATURES } from '../src/game/data/creatures.js';
 import { playCreatureDemo } from '../src/park/demos.js';
 import { speakable, createSpeech } from '../src/ui/speech.js';
@@ -30,6 +30,16 @@ test('the guide leads to a real, easy first activity that needs no microphone', 
   assert.ok(TUTORIAL.gift > 0 && TUTORIAL.gift <= 20);
   const r = route('plaza', TUTORIAL.node);
   assert.ok(r && r.length < 40, 'a short walk from the plaza');
+});
+
+test('station cards show one clean sentence about each activity', () => {
+  assert.equal(firstSentence('Hear a note and name it. Then more.'), 'Hear a note and name it.');
+  assert.equal(firstSentence('Build scales from whole and half steps.'), 'Build scales from whole and half steps.');
+  assert.equal(firstSentence('No full stop'), 'No full stop.');
+  for (const a of ACTIVITIES) {
+    const line = firstSentence(a.teaches);
+    assert.ok(line.length > 12 && /[^.]\.$/.test(line), `${a.id}: "${line}"`);
+  }
 });
 
 test('route geometry: points follow the paths and distances add up', () => {

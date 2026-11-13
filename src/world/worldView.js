@@ -18,7 +18,7 @@ import { buildWorldScene, arrowFor, octantFor, OCTANT_NAMES } from './scene.js';
 import { mat, buildCreature } from './creature3d.js';
 import { createWorldAudio } from './worldAudio.js';
 import { createPortraits } from './portraits.js';
-import { routePoints, pointAt, guideTarget, createTrail, companionFor, lengthOf, GUIDE_LEAD, TUTORIAL } from './follow.js';
+import { routePoints, pointAt, guideTarget, createTrail, companionFor, lengthOf, GUIDE_LEAD, TUTORIAL, firstSentence } from './follow.js';
 import { activityById, zoneById } from '../park/catalog.js';
 import { creatureById } from '../game/data/creatures.js';
 
@@ -403,12 +403,12 @@ export function createWorldView({ root, state, engine, isBefriended, onEnter, on
       promptEl.innerHTML = `
         <div class="wp-row">${s.def ? `<span class="wp-art">${portraitImg(s.def, isAwake(s.def) ? 'awake' : 'asleep')}</span>` : ''}
           <div class="wp-text"><div class="wp-title"><b>${s.activity.icon} ${esc(s.activity.title)}</b>${s.def ? `<small>${friend ? `💚 ${esc(s.def.name)} is your friend` : guideLine ? '⭐ Penta: “Tap Play and echo my bells!”' : `💤 ${esc(s.def.name)} wants to be friends`}</small>` : ''}</div>
-          <p>${esc(s.activity.teaches.split('. ')[0])}.</p></div></div>
+          <p>${esc(firstSentence(s.activity.teaches))}</p></div></div>
         <div class="wp-actions"><button type="button" class="wp-play">▶ ${s.activity.engine === 'garden' ? 'Open the garden' : 'Play'}</button>
         <button type="button" class="wp-hear" aria-label="Hear what ${esc(s.activity.title)} sounds like">🔊 Hear it</button></div>`;
       promptEl.querySelector('.wp-play').onclick = () => enter(s);
       promptEl.querySelector('.wp-hear').onclick = () => { s.demoUntil = performance.now() + 3200; onDemo(s.activity.id); };
-      say = guideLine ? 'Tap Play and echo my bells!' : `${s.activity.title}. ${s.activity.teaches.split('. ')[0]}.`;
+      say = guideLine ? 'Tap Play and echo my bells!' : `${s.activity.title}. ${firstSentence(s.activity.teaches)}`;
     } else if (tut?.phase === 'won') {
       // After the first win: point at the next good thing (the challenge, then the garden).
       const friend = isBefriended(tut.def.id);

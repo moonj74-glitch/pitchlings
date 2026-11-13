@@ -104,3 +104,7 @@ export function companionFor(collection, chosen) {
   if (chosen && friends.some((c) => c.speciesId === chosen)) return chosen;
   return friends.reduce((best, c) => ((c.caughtAt ?? 0) >= (best.caughtAt ?? 0) ? c : best)).speciesId;
 }
+
+// The first sentence of a description, ending in exactly one full stop
+// (station cards show one line of what an activity teaches).
+export const firstSentence = (text) => `${String(text ?? '').split('. ')[0].replace(/[.\s]+$/, '')}.`;
