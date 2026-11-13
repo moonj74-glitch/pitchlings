@@ -34,7 +34,7 @@ export function closeGame() {
 }
 export const activeGame = () => active?.activity.id ?? null;
 
-export function openGame({ activity, modeId, ctx }) {
+export function openGame({ activity, modeId, ctx, start }) {
   closeGame();
   const overlay = $('#game-overlay');
   const body = $('#game-body');
@@ -73,45 +73,45 @@ export function openGame({ activity, modeId, ctx }) {
   sessionScope.onCleanup(() => document.removeEventListener('visibilitychange', onVisibility));
 
   const levelFor = (mode) => 1 + Math.min(2, modeStats(state, mode.id).wins);
+  // The creature as the player met it in the world (3D), or the flat drawing as a fallback.
+  const art = (def, opts) => (ctx.creatureArt ? ctx.creatureArt(def, opts) : chunkyCreature(def, opts));
+  const plainText = (html) => String(html).replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim();
 
   // ---------------- mode screen ----------------
+  // One card per mode: who you befriend, one line on what you do, and two
+  // buttons. Practice leads until the mode has been tried once.
   function modeScreen(focusMode) {
     stopEverything();
     body.innerHTML = '';
-    body.appendChild(el('p', 'game-teaches', esc(activity.teaches)));
     for (const mode of activity.modes) {
       const game = GAMES[mode.game];
       const def = mode.creature ? creatureById(mode.creature) : null;
       const st = modeStats(state, mode.id);
       const friend = def && isBefriended(state, def.id);
+      const fresh = !st.plays && !st.practiceRounds;
       const card = el('section', `mode-card${mode.id === focusMode ? ' focus' : ''}`);
       card.dataset.mode = mode.id;
       card.innerHTML = `
-        <div class="mc-art">${def ? chunkyCreature(def, { mood: friend ? 'awake' : 'asleep' }) : `<svg viewBox="-30 -30 60 60" aria-hidden="true"><circle r="27" class="ck-badge"/>${propSvg('chord')}</svg>`}</div>
+        <div class="mc-art">${def ? art(def, { mood: friend ? 'awake' : 'asleep' }) : `<svg viewBox="-30 -30 60 60" aria-hidden="true"><circle r="27" class="ck-badge"/>${propSvg('chord')}</svg>`}</div>
         <div class="mc-info">
           <h3>${esc(mode.title)}</h3>
-          ${def ? `<p class="mc-friend">${friend ? `💚 ${esc(def.name)} is your friend` : `💤 Win the challenge to befriend <b>${esc(def.name)}</b>`}</p>` : ''}
+          ${def ? `<p class="mc-friend">${friend ? `💚 ${esc(def.name)} is your friend` : `💤 Win the 🏆 to befriend <b>${esc(def.name)}</b>`}</p>` : ''}
           <p class="mc-how">${game?.how ? game.how(mode.variant) : ''}</p>
-          <p class="mc-stats">${st.plays ? `Best ${Math.round(st.best * 100)}% · ${st.wins} win${st.wins === 1 ? '' : 's'}` : 'Not played yet'}${st.practiceRounds ? ` · ${st.practiceRounds} practice rounds` : ''}</p>
+          ${st.plays ? `<p class="mc-stats">Best ${Math.round(st.best * 100)}% · ${st.wins} win${st.wins === 1 ? '' : 's'}</p>` : ''}
           <div class="mc-actions">
-            <button type="button" class="ch-btn mc-practice">🧭 Practice</button>
-            <button type="button" class="ch-btn primary mc-challenge">🏆 Challenge · ${game?.rounds ?? 4} rounds</button>
-            ${def ? `<button type="button" class="ch-btn mc-hear" aria-label="Hear ${esc(def.name)}">🔊</button>` : ''}
+            <button type="button" class="ch-btn mc-practice${fresh ? ' primary' : ''}">🧭 ${fresh ? 'Try it' : 'Practice'}</button>
+            <button type="button" class="ch-btn mc-challenge${fresh ? '' : ' primary'}">🏆 Challenge</button>
           </div>
         </div>`;
       card.querySelector('.mc-practice').onclick = () => run(mode, true);
       card.querySelector('.mc-challenge').onclick = () => run(mode, false);
-      const hear = card.querySelector('.mc-hear');
-      if (hear) hear.onclick = () => { ctx.playCreatureDemo?.(def); card.classList.remove('demoing'); void card.offsetWidth; card.classList.add('demoing'); };
       body.appendChild(card);
     }
-    const back = el('button', 'ch-btn back-to-zone', `‹ Back to ${esc(zone?.name ?? 'the park')}`);
+    const back = el('button', 'ch-btn back-to-zone', '‹ Back to walking');
     back.onclick = () => closeGame();
     body.appendChild(back);
     const target = body.querySelector(`[data-mode="${focusMode}"]`) ?? body.querySelector('.mode-card');
-    const st = modeStats(state, target?.dataset.mode);
-    const focusBtn = target?.querySelector(st.plays || st.practiceRounds ? '.mc-challenge' : '.mc-practice');
-    focusBtn?.focus({ preventScroll: true });
+    target?.querySelector('.ch-btn.primary')?.focus({ preventScroll: true });
     if (focusMode && activity.modes.length > 1) target?.scrollIntoView?.({ block: 'nearest' });
   }
 
@@ -170,9 +170,10 @@ export function openGame({ activity, modeId, ctx }) {
           if (finished || !scope.active) return;
           finished = true;
           stopEverything();
-          if (practice) recordPractice(state, mode.id);
+          if (practice) { recordPractice(state, mode.id); ctx.onPracticeRound?.(mode.id, ok); }
           else results[index] = ok ? (assisted ? 'assist' : 'ok') : 'no';
           save();
+          ctx.speak?.(`${ok ? 'Correct.' : 'Not quite.'} ${title ?? ''}. ${plainText(detail)}`);
           const v = el('div', `verdict ${ok ? (assisted ? 'assist' : 'good') : 'bad'}`);
           v.setAttribute('role', 'status');
           v.innerHTML = `<div class="verdict-icon">${ok ? (assisted ? '🧭' : '✅') : '❌'}</div>
@@ -191,9 +192,14 @@ export function openGame({ activity, modeId, ctx }) {
           next.onclick = () => { if (!sessionScope.active) return; index++; nextRound(); };
           v.appendChild(next);
           if (practice) {
-            const stop = el('button', 'ch-btn', 'Done practising');
-            stop.onclick = () => modeScreen(mode.id);
-            v.appendChild(stop);
+            // Practice first, then the challenge is one tap away.
+            const more = el('div', 'ch-actions');
+            const go = el('button', 'ch-btn', `🏆 Challenge · ${game.rounds} rounds`);
+            go.onclick = () => run(mode, false);
+            const stop = el('button', 'ch-btn', 'Done');
+            stop.onclick = () => (activity.modes.length > 1 ? modeScreen(mode.id) : closeGame());
+            more.append(go, stop);
+            v.appendChild(more);
           }
           body.appendChild(v);
           // Update the round dots in place.
@@ -205,6 +211,7 @@ export function openGame({ activity, modeId, ctx }) {
       };
       try {
         game.round(stage, r);
+        ctx.speak?.(stage.querySelector('.game-instr')?.textContent ?? '');
       } catch (err) {
         console.error(err);
         r.feedback('Something went wrong in this round. It was not scored.', 'bad');
@@ -220,11 +227,12 @@ export function openGame({ activity, modeId, ctx }) {
       ctx.onRewards?.();
       body.innerHTML = '';
       if (!award) { modeScreen(mode.id); return; }
+      if (award.success) ctx.onRunWon?.(mode.id);
       const def = award.creature ? creatureById(award.creature) : (mode.creature ? creatureById(mode.creature) : null);
       const line = assisted ? `${correct}/${total} correct — ${correct - assisted} on your own, ${assisted} with hints 🧭` : `${correct}/${total} correct`;
       const box = el('div', `results ${award.success ? 'win' : 'retry'}`);
       box.innerHTML = `
-        ${award.creature ? `<div class="results-art">${chunkyCreature(def, { mood: 'awake', celebrate: true })}</div>
+        ${award.creature ? `<div class="results-art">${art(def, { mood: 'awake', celebrate: true })}</div>
           <h3>${esc(def.name)} joined your friends! <span class="rarity rarity-${award.rarity}">${award.rarity}</span></h3>
           <p class="concept-tag">${esc(def.concept)}</p>`
         : award.success ? `<h3>🎉 Challenge won!</h3>${def ? `<p>${esc(def.name)} cheers you on.</p>` : ''}`
@@ -239,9 +247,10 @@ export function openGame({ activity, modeId, ctx }) {
       again.onclick = () => run(mode, false);
       const prac = el('button', 'ch-btn', '🧭 Practice');
       prac.onclick = () => run(mode, true);
-      const back = el('button', 'ch-btn', `‹ Back to ${esc(zone?.name ?? 'the park')}`);
+      const back = el('button', 'ch-btn', '‹ Back to walking');
       back.onclick = () => closeGame();
       actions.append(again, prac, back);
+      ctx.speak?.(award.creature ? `${def.name} joined your friends! ${correct} of ${total} correct.` : award.success ? `Challenge won! ${correct} of ${total} correct.` : `Not this time. ${correct} of ${total} correct. Try a few practice rounds, then go again.`);
       body.appendChild(actions);
       if (def && award.creature) {
         const hear = el('button', 'ch-btn', `🔊 Hear ${esc(def.name)}`);
@@ -254,7 +263,13 @@ export function openGame({ activity, modeId, ctx }) {
     nextRound();
   }
 
-  const only = activity.modes.length === 1 ? activity.modes[0].id : null;
-  modeScreen(modeId ?? only);
+  // Fastest route to playing: the guide (or a first visit to a one-mode game)
+  // starts a practice round straight away; otherwise show the modes.
+  const only = activity.modes.length === 1 ? activity.modes[0] : null;
+  const asked = modeId ? activity.modes.find((m) => m.id === modeId) : null;
+  const fresh = (m) => { const st = modeStats(state, m.id); return !st.plays && !st.practiceRounds; };
+  if (start === 'practice' && (asked ?? only)) run(asked ?? only, true);
+  else if (only && fresh(only)) run(only, true);
+  else modeScreen(modeId ?? only?.id);
   return closeGame;
 }

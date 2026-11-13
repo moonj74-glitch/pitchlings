@@ -1008,42 +1008,75 @@ body.in-settlement #toast-area { top: calc(var(--top) + 64px); }
 /* =====================================================================
    THE WALKABLE 3D WORLD (src/world/*) — main game screen
    ===================================================================== */
-#world-view { position: fixed; top: var(--top); bottom: var(--dock); left: var(--rail); right: 0; z-index: 0; overflow: hidden; background: #bfe8f5; touch-action: none; }
+#world-view { position: fixed; top: var(--top); bottom: var(--dock); left: var(--rail); right: 0; z-index: 0; overflow: hidden; background: #bfe8f5; touch-action: none; --prompt-h: 0px; --prompt-w: 0px; }
 #world-view.hidden { display: none; }
 .w-canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
 .w-hud { position: absolute; inset: 0; pointer-events: none; color: var(--park-ink); }
 .w-hud > * { pointer-events: auto; }
-.w-where { position: absolute; top: 10px; left: 10px; max-width: calc(100% - 20px); padding: 6px 12px; border-radius: 999px; background: rgba(255,255,255,0.92);
-  border: 2px solid var(--park-line); font-weight: 900; font-size: 15px; box-shadow: 0 3px 10px rgba(31,59,54,0.12); pointer-events: none; }
-.w-help { position: absolute; top: 50px; left: 10px; padding: 4px 10px; border-radius: 999px; background: rgba(255,255,255,0.78); font-size: 12px; font-weight: 700; pointer-events: none; transition: opacity .6s; }
-.w-help.faded { opacity: 0; }
-.w-prompt { position: absolute; left: 50%; bottom: 10px; transform: translateX(-50%); width: min(460px, calc(100% - 20px)); padding: 12px 14px; border-radius: 22px;
-  background: #fff; border: 3px solid var(--teal); box-shadow: 0 8px 0 rgba(13,122,102,0.25), 0 10px 26px rgba(31,59,54,0.25); animation: wpFade .25s ease-out; }
+.w-where { position: absolute; top: 8px; left: 8px; max-width: calc(100% - 16px); padding: 5px 12px; border-radius: 999px; background: rgba(255,255,255,0.9);
+  border: 2px solid var(--park-line); font-weight: 900; font-size: 14px; box-shadow: 0 3px 10px rgba(31,59,54,0.12); pointer-events: none; }
+
+/* The card at the bottom: the station you are standing at, or the guide speaking. */
+.w-prompt { position: absolute; left: 50%; bottom: 8px; transform: translateX(-50%); width: min(460px, calc(100% - 16px)); padding: 10px 12px 12px; border-radius: 22px;
+  background: #fff; border: 3px solid var(--teal); box-shadow: 0 6px 0 rgba(13,122,102,0.25), 0 10px 26px rgba(31,59,54,0.25); animation: wpFade .25s ease-out; }
 @keyframes wpFade { from { opacity: 0; } to { opacity: 1; } }
 .w-prompt.hidden { display: none; }
+.w-prompt.guide { border-color: var(--accent); box-shadow: 0 6px 0 rgba(201,138,18,0.35), 0 10px 26px rgba(31,59,54,0.25); }
+.wp-row { display: flex; gap: 10px; align-items: center; }
+.wp-art { flex: 0 0 auto; width: 72px; height: 72px; border-radius: 18px; display: grid; place-items: center; background: radial-gradient(circle at 50% 65%, #fff 0%, #d6f3ea 80%); }
+.wp-art:empty { display: none; }
+.wp-art img, .wp-art svg { width: 70px; height: 70px; }
+.wp-text { min-width: 0; flex: 1; }
 .wp-title { display: flex; flex-direction: column; gap: 1px; }
-.wp-title b { font-size: 19px; font-weight: 900; }
+.wp-title b { font-size: 18px; font-weight: 900; line-height: 1.15; }
 .wp-title small { font-size: 13px; font-weight: 800; color: var(--park-soft); }
-.w-prompt p { margin: 4px 0 8px; font-size: 14px; line-height: 1.35; color: var(--park-soft); }
-.wp-actions { display: flex; gap: 8px; }
+.w-prompt p { margin: 3px 0 0; font-size: 14px; line-height: 1.35; color: var(--park-soft); }
+.w-prompt .wp-say { font-size: 16px; color: var(--park-ink); }
+.wp-actions { display: flex; gap: 8px; margin-top: 8px; }
 .wp-play { flex: 1; min-height: 52px; border: 0; border-radius: 16px; font: inherit; font-size: 19px; font-weight: 900; color: #fff; cursor: pointer;
   background: linear-gradient(160deg, #36c9a9, var(--teal-deep)); box-shadow: 0 4px 0 #0b5c4d; }
+.w-prompt.guide .wp-play { background: linear-gradient(160deg, #ffd27a, #ffab2e); color: #4a2a00; box-shadow: 0 4px 0 #c46d14; }
 .wp-hear { min-height: 52px; padding: 0 12px; border-radius: 16px; border: 2px solid var(--park-line); background: #fff; font: inherit; font-weight: 800; cursor: pointer; color: var(--park-ink); }
-.w-ways { position: absolute; left: 10px; right: 10px; bottom: 10px; display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; }
-.w-prompt:not(.hidden) ~ .w-ways { bottom: auto; top: 50px; justify-content: flex-end; }
-.w-way { min-height: 46px; padding: 0 14px; border-radius: 999px; border: 2px solid #fff; background: rgba(31,59,54,0.82); color: #fff; font: inherit; font-size: 15px; font-weight: 900; cursor: pointer; box-shadow: 0 3px 10px rgba(0,0,0,0.2); }
-.w-way span { font-size: 18px; }
+.w-prompt.compact .wp-art { width: 48px; height: 48px; } .w-prompt.compact .wp-art img { width: 46px; height: 46px; }
+.w-prompt.compact .wp-play { min-height: 46px; font-size: 16px; } .w-prompt.compact .wp-hear { min-height: 46px; }
+img.c3d { display: block; object-fit: contain; -webkit-user-drag: none; user-select: none; }
+img.c3d.asleep { filter: saturate(0.75); }
+
+/* Path choices sit at the screen edge in the direction they lead. */
+.w-ways { position: absolute; inset: 0; pointer-events: none; }
+.w-way { position: absolute; pointer-events: auto; min-height: 46px; max-width: 46%; padding: 0 12px; border-radius: 999px; border: 2px solid #fff; background: rgba(31,59,54,0.84); color: #fff;
+  font: inherit; font-size: 14px; font-weight: 900; cursor: pointer; box-shadow: 0 3px 10px rgba(0,0,0,0.2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.w-way span { font-size: 17px; }
+.w-way.dir-n { top: 46px; left: 50%; transform: translateX(-50%); max-width: 84%; }
+.w-way.dir-ne { top: 46px; right: 8px; }
+.w-way.dir-nw { top: 46px; left: 8px; }
+.w-way.dir-e { top: max(19%, 100px); right: 8px; }
+.w-way.dir-w { top: max(19%, 100px); left: 8px; }
+.w-way.dir-s { bottom: calc(var(--prompt-h) + 16px); left: 50%; transform: translateX(-50%); max-width: 84%; }
+.w-way.dir-se { bottom: calc(var(--prompt-h) + 16px); right: 8px; }
+.w-way.dir-sw { bottom: calc(var(--prompt-h) + 16px); left: 8px; }
+.w-way.guide-way { background: var(--accent); color: #4a2a00; animation: wayPulse 1.1s ease-in-out infinite; }
+@keyframes wayPulse { 0%, 100% { box-shadow: 0 0 0 0 rgba(255,194,75,0.9); } 50% { box-shadow: 0 0 0 10px rgba(255,194,75,0); } }
 .w-way:focus-visible, .wp-play:focus-visible, .wp-hear:focus-visible { outline: 3px solid var(--coral); outline-offset: 2px; }
 .w-stick { position: absolute; width: 104px; height: 104px; margin: -52px 0 0 -52px; border-radius: 50%; border: 3px solid rgba(255,255,255,0.85); background: rgba(31,59,54,0.18); pointer-events: none; }
 .w-stick.hidden { display: none; }
 .w-stick i { position: absolute; left: 32px; top: 32px; width: 40px; height: 40px; border-radius: 50%; background: rgba(255,255,255,0.95); box-shadow: 0 2px 8px rgba(0,0,0,0.25); }
-@media (max-width: 380px) { .w-way { font-size: 13px; padding: 0 10px; } .wp-title b { font-size: 17px; } }
+@media (max-width: 380px) { .w-way { font-size: 13px; padding: 0 9px; } .wp-title b { font-size: 16px; } .wp-art { width: 56px; height: 56px; } .wp-art img, .wp-art svg { width: 54px; height: 54px; } }
 @media (orientation: landscape) and (max-height: 520px) {
-  .w-prompt { left: auto; right: 10px; transform: none; width: min(360px, 52%); bottom: 10px; padding: 10px 12px; }
-  .w-prompt p { display: none; }
-  .w-prompt:not(.hidden) ~ .w-ways { top: auto; bottom: 10px; left: 10px; right: auto; max-width: 44%; justify-content: flex-start; }
-  .w-help { display: none; }
+  .w-prompt { left: auto; right: 8px; transform: none; width: min(380px, 54%); padding: 8px 10px 10px; }
+  .w-prompt p:not(.wp-say) { display: none; }
+  .w-way.dir-e, .w-way.dir-w { top: 46px; }
+  .w-way.dir-s { left: 28%; }
+  .w-way.dir-s, .w-way.dir-sw { bottom: 8px; }
+  .w-way.dir-se { bottom: 8px; right: calc(var(--prompt-w) + 16px); }
 }
-@media (prefers-reduced-motion: reduce) { .w-prompt { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .w-prompt, .w-way.guide-way { animation: none; } }
 body.in-world #dock { grid-template-columns: repeat(3, 1fr); }
 @media (orientation: landscape) and (max-height: 520px) { body.in-world #dock { grid-template-columns: 1fr; } }
+
+/* leaner mode cards: creature, one line, two buttons */
+.mc-art img.c3d, .results-art img.c3d, .swatch img.c3d { width: 100%; height: 100%; }
+.mc-actions .ch-btn { flex: 1 1 auto; }
+.mc-how { opacity: 0.92; }
+/* the top bar on narrow phones: the microphone setup lives in Settings */
+@media (max-width: 400px) { #btn-mic { display: none !important; } }

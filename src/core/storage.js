@@ -18,6 +18,7 @@ export function defaultState() {
       inputLatencyMs: 0, // optional manual tap-latency compensation (ms)
       // 'guided' = practice with narrowing hints; 'unaided' = assessment, no hints ever.
       noteIdMode: 'guided',
+      readAloud: false, // speak instructions and feedback (Web Speech, on this device)
     },
     resources: { shards: 0, notes: 0 },
     collection: [], // [{ uid, speciesId, rarity, caughtAt, source, performance }]
@@ -36,7 +37,7 @@ export function defaultState() {
     games: {},         // park mode id -> results (park/progress.js)
     park: { lastActivity: null, lastMode: null }, // the Continue button
     compositions: [],  // Creature Composer songs
-    world: { node: null }, // where the avatar last stood in the walkable world (world/paths.js)
+    world: { node: null, greeted: false, gift: false, companion: null }, // walkable world (world/paths.js)
     seenIntro: false,
     playTimeMs: 0,
   };
@@ -151,7 +152,14 @@ export function migrate(parsed) {
   merged.games = sanitizeGames(parsed.games);
   merged.park = sanitizePark(parsed.park);
   merged.compositions = sanitizeCompositions(parsed.compositions);
-  merged.world = { node: isRecord(parsed.world) && isId(parsed.world.node) ? parsed.world.node : null };
+  const w = isRecord(parsed.world) ? parsed.world : {};
+  merged.world = {
+    node: isId(w.node) ? w.node : null,
+    greeted: w.greeted === true,                       // the first-time guide has finished (or was skipped)
+    gift: w.gift === true,                             // the starter garden gift has been given
+    companion: isId(w.companion) ? w.companion : null, // the friend chosen to walk with the player
+  };
+  merged.settings.readAloud = settings.readAloud === true;
   merged.version = SAVE_VERSION;
   return merged;
 }

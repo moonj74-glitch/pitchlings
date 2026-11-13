@@ -4,10 +4,24 @@ import { CHORDS } from '../core/notes.js';
 
 const scaleFrom = (root, steps) => steps.reduce((acc, s) => [...acc, acc[acc.length - 1] + s], [root]);
 
-export function playCreatureDemo(engine, def) {
+// A view of the engine that transposes and scales everything a demo plays.
+// (Only public methods are overridden; they call the real engine.)
+function shifted(engine, transpose, gain) {
+  if (!transpose && gain === 1) return engine;
+  const e = Object.create(engine);
+  e.playNote = (midi, o = {}) => engine.playNote(midi + transpose, { ...o, gain: (o.gain ?? 0.5) * gain });
+  e.playTick = (o = {}) => engine.playTick({ ...o, gain: (o.gain ?? 0.5) * gain });
+  return e;
+}
+
+// opts.stop: silence whatever is playing first (default). opts.transpose /
+// opts.gain: the walkable world plays each creature's tune softly and in a
+// different key every time, so it never hands out a fixed reference pitch.
+export function playCreatureDemo(realEngine, def, { stop = true, transpose = 0, gain = 1 } = {}) {
   const d = def?.demo;
-  if (!d || !engine?.ctx) return;
-  engine.stopAll?.();
+  if (!d || !realEngine?.ctx) return;
+  if (stop) realEngine.stopAll?.();
+  const engine = shifted(realEngine, transpose, gain);
   switch (d.kind) {
     case 'arpeggio': {
       const chord = CHORDS[d.chord] ?? CHORDS.major;

@@ -84,16 +84,119 @@ function ground(scene) {
   const grass = mesh(new THREE.CircleGeometry(ISLAND_R, 64).rotateX(-Math.PI / 2), mat(0x8fd694, { roughness: 0.95 }), 0, 0.001, 0, { cast: false, receive: true });
   scene.add(grass);
   // Region patches: each grouping has its own tinted meadow under its paths.
-  const patch = (zone, x, z, r) => {
-    const col = new THREE.Color(zoneColor(zone)).lerp(new THREE.Color(0x9fdcab), 0.72);
-    scene.add(mesh(new THREE.CircleGeometry(r, 40).rotateX(-Math.PI / 2), mat(col.getHex(), { roughness: 0.95 }), x, 0.01, z, { cast: false, receive: true }));
-  };
-  patch('pitch-grove', -27, -14, 15);
-  patch('rhythm-valley', 27, -14, 15);
-  patch('harmony-highlands', 0, -24, 12);
-  patch('scale-caverns', -21, 11, 9);
-  patch('composition-kingdom', 21, 11, 9);
-  patch('settlement', 0, 7, 8);
+  for (const r of REGIONS) {
+    scene.add(mesh(new THREE.CircleGeometry(r.r, 40).rotateX(-Math.PI / 2), mat(r.ground, { roughness: 0.95 }), r.x, 0.01, r.z, { cast: false, receive: true }));
+  }
+}
+
+// Each grouping has its own ground colour and its own kind of scenery, so a
+// player can tell where they are without reading a sign.
+export const REGIONS = [
+  { zone: 'pitch-grove', x: -27, z: -14, r: 15, ground: 0x7fd08d },
+  { zone: 'rhythm-valley', x: 27, z: -14, r: 15, ground: 0xf3d9a4 },
+  { zone: 'harmony-highlands', x: 0, z: -24, r: 12, ground: 0xcdc4ee },
+  { zone: 'scale-caverns', x: -21, z: 11, r: 9, ground: 0xa9cddb },
+  { zone: 'composition-kingdom', x: 21, z: 11, r: 9, ground: 0xf4cfd9 },
+  { zone: 'settlement', x: 0, z: 7, r: 8, ground: 0xdde9a8 },
+];
+
+function scatter(rng, region, count, avoid, { minPath = 3.1, tries = 60 } = {}) {
+  const out = [];
+  for (let i = 0; i < count; i++) {
+    for (let k = 0; k < tries; k++) {
+      const a = rng.next() * Math.PI * 2;
+      const d = Math.sqrt(rng.next()) * region.r;
+      const x = region.x + Math.cos(a) * d;
+      const z = region.z + Math.sin(a) * d;
+      if (Math.hypot(x, z) > ISLAND_R - 2.5) continue;
+      if (distanceToPaths(x, z) < minPath) continue;
+      if (avoid.some((o) => Math.hypot(o.x - x, o.z - z) < o.r)) continue;
+      if (out.some((o) => Math.hypot(o.x - x, o.z - z) < 1.6)) continue;
+      out.push({ x, z, s: 0.8 + rng.next() * 0.5, rot: rng.next() * Math.PI * 2 });
+      break;
+    }
+  }
+  return out;
+}
+
+function instanced(scene, geometry, material, items, place, { cast = true, color = null } = {}) {
+  if (!items.length) return null;
+  const im = new THREE.InstancedMesh(geometry, material, items.length);
+  const m4 = new THREE.Matrix4();
+  const q = new THREE.Quaternion();
+  const v = new THREE.Vector3();
+  const sc = new THREE.Vector3();
+  const up = new THREE.Vector3(0, 1, 0);
+  items.forEach((it, i) => {
+    const t = place(it, i);
+    q.setFromAxisAngle(up, t.rot ?? 0);
+    im.setMatrixAt(i, m4.compose(v.set(t.x, t.y, t.z), q, sc.set(t.sx, t.sy ?? t.sx, t.sz ?? t.sx)));
+    if (color) im.setColorAt(i, new THREE.Color(color(it, i)));
+  });
+  im.castShadow = cast;
+  im.receiveShadow = true;
+  scene.add(im);
+  return im;
+}
+
+function regionScenery(scene, avoid) {
+  const rng = makeRng(23);
+  const by = Object.fromEntries(REGIONS.map((r) => [r.zone, r]));
+  const taken = [...avoid];
+  const claim = (items, r = 1.4) => { for (const it of items) taken.push({ x: it.x, z: it.z, r }); return items; };
+  const half = new THREE.SphereGeometry(1, 18, 10, 0, Math.PI * 2, 0, Math.PI / 2);
+  const ball = new THREE.SphereGeometry(1, 14, 10);
+  const cyl = new THREE.CylinderGeometry(1, 1, 1, 14);
+  const cone = new THREE.ConeGeometry(1, 1, 6);
+
+  // Gentle hills everywhere off the paths: the island is not a flat board.
+  const hills = [];
+  for (const r of REGIONS) hills.push(...scatter(rng, { ...r, r: r.r + 4 }, 3, taken, { minPath: 8 }).map((h) => ({ ...h, ground: r.ground })));
+  claim(hills, 4);
+  instanced(scene, half, mat(0xffffff, { roughness: 0.95 }), hills, (h) => ({ x: h.x, y: -0.05, z: h.z, sx: 2.7 * h.s, sy: 0.85 * h.s, sz: 2.4 * h.s }),
+    { cast: false, color: (h) => new THREE.Color(h.ground).lerp(new THREE.Color(0x5cae6b), 0.25).getHex() });
+
+  // Pitch Grove: red-capped mushrooms.
+  const mush = claim(scatter(rng, by['pitch-grove'], 12, taken));
+  instanced(scene, cyl, mat(0xfff4dc), mush, (m) => ({ x: m.x, y: 0.3 * m.s, z: m.z, sx: 0.18 * m.s, sy: 0.6 * m.s, sz: 0.18 * m.s }));
+  instanced(scene, half, mat(0xffffff, { roughness: 0.5 }), mush, (m) => ({ x: m.x, y: 0.55 * m.s, z: m.z, sx: 0.5 * m.s, sy: 0.4 * m.s, sz: 0.5 * m.s }),
+    { color: (m, i) => [0xef4444, 0xf472b6, 0xfb923c][i % 3] });
+
+  // Rhythm Valley: drums of different sizes and warm boulders.
+  const drums = claim(scatter(rng, by['rhythm-valley'], 9, taken));
+  instanced(scene, cyl, mat(0xffffff), drums, (d) => ({ x: d.x, y: 0.4 * d.s, z: d.z, sx: 0.6 * d.s, sy: 0.8 * d.s, sz: 0.6 * d.s }),
+    { color: (d, i) => [0xff8a5c, 0x36c9a9, 0xffc24b][i % 3] });
+  instanced(scene, cyl, mat(0xfff4e0), drums, (d) => ({ x: d.x, y: 0.82 * d.s, z: d.z, sx: 0.64 * d.s, sy: 0.06, sz: 0.64 * d.s }), { cast: false });
+  const boulders = claim(scatter(rng, by['rhythm-valley'], 7, taken));
+  instanced(scene, ball, mat(0xe0a877, { roughness: 0.9 }), boulders, (b) => ({ x: b.x, y: 0.25 * b.s, z: b.z, sx: 0.7 * b.s, sy: 0.45 * b.s, sz: 0.6 * b.s, rot: b.rot }));
+
+  // Harmony Highlands: white columns and lavender.
+  const cols = claim(scatter(rng, by['harmony-highlands'], 7, taken));
+  instanced(scene, cyl, mat(0xf5f3ff), cols, (c) => ({ x: c.x, y: 0.9 * c.s, z: c.z, sx: 0.28, sy: 1.8 * c.s, sz: 0.28 }));
+  instanced(scene, cyl, mat(0xede9fe), cols, (c) => ({ x: c.x, y: 1.8 * c.s + 0.08, z: c.z, sx: 0.42, sy: 0.16, sz: 0.42 }), { cast: false });
+  const lav = claim(scatter(rng, by['harmony-highlands'], 12, taken), 1);
+  instanced(scene, ball, mat(0xa78bfa, { roughness: 0.85 }), lav, (l) => ({ x: l.x, y: 0.3 * l.s, z: l.z, sx: 0.5 * l.s, sy: 0.4 * l.s, sz: 0.5 * l.s }));
+
+  // Scale Caverns: glowing crystals and grey rocks.
+  const cry = claim(scatter(rng, by['scale-caverns'], 14, taken, { minPath: 2.9 }), 1);
+  instanced(scene, cone, mat(0xffffff, { roughness: 0.15, emissive: 0x22d3ee, emissiveIntensity: 0.3 }), cry,
+    (c) => ({ x: c.x, y: 0.7 * c.s, z: c.z, sx: 0.32 * c.s, sy: 1.4 * c.s, sz: 0.32 * c.s, rot: c.rot }), { color: (c, i) => [0x67e8f9, 0xc4b5fd, 0xa5f3fc][i % 3] });
+  const rocks = claim(scatter(rng, by['scale-caverns'], 8, taken));
+  instanced(scene, new THREE.DodecahedronGeometry(1, 0), mat(0x7b8aa6, { roughness: 0.95 }), rocks, (b) => ({ x: b.x, y: 0.3 * b.s, z: b.z, sx: 0.65 * b.s, sy: 0.5 * b.s, sz: 0.6 * b.s, rot: b.rot }));
+
+  // Composition Kingdom: pennants and rose bushes.
+  const flags = claim(scatter(rng, by['composition-kingdom'], 8, taken));
+  instanced(scene, cyl, mat(0xfff4dc), flags, (f) => ({ x: f.x, y: 1.1, z: f.z, sx: 0.06, sy: 2.2, sz: 0.06 }));
+  instanced(scene, cone, mat(0xffffff, { side: THREE.DoubleSide }), flags, (f) => ({ x: f.x + 0.32, y: 1.95, z: f.z, sx: 0.34, sy: 0.5, sz: 0.04, rot: 0 }),
+    { color: (f, i) => [0xe8738f, 0xfacc15, 0x8b72e8][i % 3] });
+  const roses = claim(scatter(rng, by['composition-kingdom'], 10, taken), 1);
+  instanced(scene, ball, mat(0xf472b6, { roughness: 0.85 }), roses, (l) => ({ x: l.x, y: 0.3 * l.s, z: l.z, sx: 0.55 * l.s, sy: 0.42 * l.s, sz: 0.55 * l.s }));
+
+  // Home Settlement: sunflowers.
+  const sun = claim(scatter(rng, by.settlement, 9, taken, { minPath: 2.6 }), 0.9);
+  instanced(scene, cyl, mat(0x3f9b62), sun, (f) => ({ x: f.x, y: 0.45 * f.s, z: f.z, sx: 0.05, sy: 0.9 * f.s, sz: 0.05 }), { cast: false });
+  instanced(scene, ball, mat(0xfacc15), sun, (f) => ({ x: f.x, y: 0.95 * f.s, z: f.z, sx: 0.26, sy: 0.26, sz: 0.1, rot: f.rot }));
+  return taken;
 }
 
 function paths(scene) {
@@ -218,6 +321,8 @@ function planting(scene, avoid) {
 }
 
 // ---------------- landmarks ----------------
+// Tall landmarks stand north of their paths, as a backdrop: the camera looks
+// north, so anything tall to the south of a path would hang in front of the walker.
 function landmarks(scene) {
   const out = [];
   const add = (g, x, z, r) => { g.position.set(x, 0, z); g.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } }); scene.add(g); out.push({ x, z, r }); };
@@ -225,12 +330,12 @@ function landmarks(scene) {
   { const g = new THREE.Group(); g.add(mesh(new THREE.CylinderGeometry(0.6, 0.9, 4, 12), mat(0x92400e), 0, 2, 0));
     for (const [x, y, z, s] of [[0, 5, 0, 2.6], [-1.8, 4.3, 0.4, 1.8], [1.8, 4.4, -0.3, 1.9], [0.3, 6.3, 0.2, 1.7]]) g.add(mesh(new THREE.SphereGeometry(s, 20, 16), mat(0x34b26b, { roughness: 0.8 }), x, y, z));
     for (const [x, y] of [[-1, 4.5], [1.2, 5.6], [0.2, 3.9]]) { g.add(mesh(new THREE.SphereGeometry(0.28, 12, 10), mat(0x1f3b36), x, y, 2.3)); g.add(mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.8, 6), mat(0x1f3b36), x + 0.25, y + 0.4, 2.3)); }
-    add(g, -29, -1, 5); }
+    add(g, -33, -18, 5); }
   // Rhythm Valley: a drum hut.
   { const g = new THREE.Group(); g.add(mesh(new THREE.CylinderGeometry(2.6, 2.6, 3, 24), mat(0xff8a5c), 0, 1.5, 0)); g.add(mesh(new THREE.CylinderGeometry(2.75, 2.75, 0.3, 24), mat(0xfff4e0), 0, 3.1, 0));
     { const band = mesh(new THREE.TorusGeometry(2.62, 0.08, 6, 30), mat(0xfde68a), 0, 0.6, 0); band.rotation.x = Math.PI / 2; g.add(band); }
     for (const s of [-1, 1]) { const st = mesh(new THREE.CylinderGeometry(0.08, 0.08, 2.6, 8), mat(0x713f12), s * 1.2, 4.2, 0); st.rotation.z = s * 0.6; g.add(st); g.add(mesh(new THREE.SphereGeometry(0.25, 10, 8), mat(0xfde68a), s * 1.95, 5.2, 0)); }
-    add(g, 29, -1, 5); }
+    add(g, 33, -18, 5); }
   // Harmony Highlands: a columned hall on a hill.
   { const g = new THREE.Group(); g.add(mesh(new THREE.SphereGeometry(6, 24, 12, 0, Math.PI * 2, 0, Math.PI / 2), mat(0xa594ef, { roughness: 0.9 }), 0, -1.5, 0));
     g.add(mesh(new THREE.BoxGeometry(6, 0.4, 3.4), mat(0xf5f3ff), 0, 4.0, 0));
@@ -242,14 +347,14 @@ function landmarks(scene) {
   { const g = new THREE.Group(); g.add(mesh(new THREE.SphereGeometry(4, 24, 14, 0, Math.PI * 2, 0, Math.PI / 2), mat(0x5b6b8c, { roughness: 0.9 }), 0, 0, 0));
     g.add(mesh(new THREE.SphereGeometry(2, 18, 12, 0, Math.PI * 2, 0, Math.PI / 2), mat(0x1e293b), 0, 0, 2.6));
     for (const [x, z, h] of [[-0.8, 3.4, 1.3], [0, 3.6, 1.9], [0.8, 3.4, 1.5], [-3.2, 1.5, 1.8], [3.0, 1.8, 1.4]]) g.add(mesh(new THREE.ConeGeometry(0.35, h, 6), mat(0x67e8f9, { roughness: 0.15, emissive: 0x22d3ee, emissiveIntensity: 0.25 }), x, h / 2, z));
-    add(g, -30, 19, 5); }
+    add(g, -31, 6, 5); }
   // Composition Kingdom: a castle.
   { const g = new THREE.Group(); const wall = mat(0xfde2ea); const roofM = mat(0xe8738f);
     g.add(mesh(new THREE.BoxGeometry(4.4, 3, 3), wall, 0, 1.5, 0));
     for (const s of [-1, 1]) { g.add(mesh(new THREE.CylinderGeometry(0.9, 0.9, 4.4, 16), wall, s * 2.6, 2.2, 0)); g.add(mesh(new THREE.ConeGeometry(1.1, 1.6, 16), roofM, s * 2.6, 5.2, 0)); }
     g.add(mesh(new THREE.ConeGeometry(1.4, 1.8, 4), roofM, 0, 3.9, 0));
     g.add(mesh(new THREE.BoxGeometry(1.2, 1.8, 0.2), mat(0x9f1239), 0, 0.9, 1.55));
-    add(g, 30, 19, 5); }
+    add(g, 31, 6, 5); }
   // Home Settlement: a cottage by the garden.
   { const g = new THREE.Group(); g.add(mesh(new THREE.BoxGeometry(3.4, 2.4, 2.8), mat(0xfff7e6), 0, 1.2, 0));
     const roof = mesh(new THREE.ConeGeometry(2.8, 1.8, 4), mat(0xf97316), 0, 3.3, 0); roof.rotation.y = Math.PI / 4; g.add(roof);
@@ -307,8 +412,8 @@ function stations(scene) {
       g.add(obj);
       creature = { group: obj, update: (t) => { obj.rotation.y = t * 0.6; } };
     }
-    const sign = labelSprite([`${a.icon} ${a.title}`, def ? def.name : ZONES.find((z) => z.id === a.zone)?.name ?? ''], { color, width: 4.4 });
-    sign.position.set(0, 3.15, 0);
+    const sign = labelSprite([`${a.icon} ${a.title}`, def ? def.name : ZONES.find((z) => z.id === a.zone)?.name ?? ''], { color, width: 3.4 });
+    sign.position.set(0, 2.95, 0);
     g.add(sign);
     const zzz = zzzSprite();
     zzz.position.set(0.8, (creature.group.userData.top ?? 1.3) + 0.9, 0);
@@ -318,31 +423,45 @@ function stations(scene) {
     ring.visible = false;
     g.add(ring);
     scene.add(g);
-    out.set(n.id, { node: n, activity: a, def, group: g, creature, sign, zzz, ring, pos: p });
+    out.set(n.id, { node: n, activity: a, def, group: g, creature, sign, zzz, ring, pos: p, homeYaw: Math.atan2(n.x - p.x, n.z - p.z) });
   }
   return out;
 }
 
 // Signposts at junctions: one board per exit, pointing along it.
 function signposts(scene) {
+  const out = [];
   for (const n of NODES.filter((x) => x.kind === 'junction')) {
     for (const to of neighbours(n.id)) {
       if (nodeById(to).kind === 'station' && Math.hypot(nodeById(to).x - n.x, nodeById(to).z - n.z) < 8) continue; // its own sign is right there
       const u = unitDir(n.id, to);
-      const nrm = { x: -u.z, z: u.x };
-      const x = n.x + u.x * 3.4 + nrm.x * 2.1;
-      const z = n.z + u.z * 3.4 + nrm.z * 2.1;
-      scene.add(mesh(new THREE.CylinderGeometry(0.08, 0.1, 1.9, 8), mat(0x92400e), x, 0.95, z));
-      const s = labelSprite([`${arrowFor(u)} ${exitLabel(n.id, to)}`], { color: zoneColor(nodeById(to).zone), width: 3.1, big: 44 });
-      s.position.set(x, 2.15, z);
+      // Stand on the far side of the path (away from the camera) so a board
+      // never hangs in front of the walker.
+      const side = -u.x > 0 ? 1 : -u.x < 0 ? -1 : 1; // normal (−u.z, u.x): pick the one with z ≤ 0
+      const nrm = { x: -u.z * side, z: u.x * side };
+      const x = n.x + u.x * 3.6 + nrm.x * 2.2;
+      const z = n.z + u.z * 3.6 + nrm.z * 2.2;
+      const post = mesh(new THREE.CylinderGeometry(0.07, 0.09, 1.6, 8), mat(0x92400e), x, 0.8, z);
+      post.visible = false;
+      scene.add(post);
+      const s = labelSprite([`${arrowFor(u)} ${exitLabel(n.id, to)}`], { color: zoneColor(nodeById(to).zone), width: 2.5, big: 44 });
+      s.position.set(x, 1.85, z);
+      s.material.opacity = 0;
+      s.visible = false;
       scene.add(s);
+      out.push({ sprite: s, post, x, z, junction: n.id, jx: n.x, jz: n.z, o: 0 });
     }
   }
+  return out;
 }
-export function arrowFor(u) {
+// Which of eight screen directions a path heads in (0 = up, clockwise).
+export function octantFor(u) {
   const a = Math.atan2(u.x, -u.z); // screen angle: 0 = up
-  const arrows = ['⬆', '↗', '➡', '↘', '⬇', '↙', '⬅', '↖'];
-  return arrows[((Math.round(a / (Math.PI / 4)) % 8) + 8) % 8];
+  return ((Math.round(a / (Math.PI / 4)) % 8) + 8) % 8;
+}
+export const OCTANT_NAMES = ['n', 'ne', 'e', 'se', 's', 'sw', 'w', 'nw'];
+export function arrowFor(u) {
+  return ['⬆', '↗', '➡', '↘', '⬇', '↙', '⬅', '↖'][octantFor(u)];
 }
 
 export function buildWorldScene(scene) {
@@ -354,7 +473,7 @@ export function buildWorldScene(scene) {
   const lm = landmarks(scene);
   const st = stations(scene);
   const avoid = [...lm, ...[...st.values()].map((s) => ({ x: s.pos.x, z: s.pos.z, r: 3.2 }))];
-  planting(scene, avoid);
-  signposts(scene);
-  return { stations: st };
+  const taken = regionScenery(scene, avoid);
+  planting(scene, taken);
+  return { stations: st, signposts: signposts(scene) };
 }

@@ -18,6 +18,10 @@ import { playCreatureDemo as demo, playActivityDemo } from './park/demos.js';
 import { openGame, closeGame, activeGame } from './park/gameHost.js';
 import { openComposer, closeComposer } from './park/composer.js';
 import { renderSettings } from './park/settings.js';
+import { createSpeech } from './ui/speech.js';
+import { chunkyCreature } from './art/chunky.js';
+import { owns } from './game/settlement.js';
+import { TUTORIAL } from './world/follow.js';
 
 const $ = (s) => document.querySelector(s);
 
@@ -50,8 +54,16 @@ function save() {
 }
 const setFrozen = () => {};
 const setUIBlocked = () => {};
-const playCreatureDemo = (def) => demo(engine, def);
+const playCreatureDemo = (def) => { speech.cancel(); demo(engine, def); };
 const isBefriended = (id) => befriended(state, id);
+// Read-aloud (off unless the player turns it on with 🗣️).
+const speech = createSpeech({ isOn: () => state.settings.readAloud === true });
+const speak = (text) => speech.speak(text);
+// Creature pictures in panels: the 3D model when the world is running, the flat drawing otherwise.
+const creatureArt = (def, opts = {}) => {
+  const mood = opts.mood ?? 'awake';
+  return (world && world.portraitImg(def, mood === 'awake' ? 'awake' : 'asleep')) || chunkyCreature(def, { prop: false, ...opts, mood });
+};
 
 ui = new UI({
   engine, state, save,
@@ -59,6 +71,10 @@ ui = new UI({
   playCreatureDemo,
   onRewards: () => { ui.updateResources(); },
   toggleBuild: () => (world ? walkTo('garden') : openSettlement()), resetCamera: () => {}, toggleSound, setUIBlocked,
+  creatureArt,
+  // Choose which friend walks with you in the world.
+  companion: () => (world ? world.companion?.id ?? null : undefined),
+  setCompanion: (def) => { state.world.companion = def.id; save(); world?.refresh(); ui.toast(`${def.emoji} ${def.name} is walking with you.`, 'good'); },
   // In the world, a creature's game is reached by walking to its station.
   launchCreature: (def) => {
     const hit = activityForCreature(def.id);
@@ -122,12 +138,13 @@ function walkTo(activityId) {
   if (world.walkTo(activityId) && a) ui.toast(`🚶 Walking to ${a.icon} ${a.title}`);
 }
 
-// Every advertised activity launches from here (stations, mode chips, the
-// All-activities list and Continue).
-function launch(activityId, modeId) {
+// Every advertised activity launches from here (stations, the guide, the
+// fallback park). opts.start === 'practice' goes straight into a practice round.
+function launch(activityId, modeId, opts = {}) {
   const a = activityById(activityId);
   if (!a) return;
   closeAllSheets();
+  speech.cancel();
   const mode = (modeId && a.modes.find((m) => m.id === modeId)) || a.modes[0];
   state.park.lastActivity = a.id;
   state.park.lastMode = modeId ? mode.id : null;
@@ -140,11 +157,22 @@ function launch(activityId, modeId) {
       break;
     }
     case 'theory': openTheory(a.kind, theoryCtx); break;
-    case 'game': openGame({ activity: a, modeId, ctx: gameCtx }); break;
+    case 'game': openGame({ activity: a, modeId, ctx: gameCtx, start: opts.start }); break;
     case 'compose': openComposer({ activity: a, ctx: gameCtx }); break;
     case 'garden': openSettlement(); break;
     default: break;
   }
+}
+
+// The first-time guide's gift, given once when its game is first won (even a practice round).
+function tutorialWin(modeId) {
+  if (!world || state.world.greeted) return;
+  if (!world.tutorialEvent('win', modeId)) return;
+  state.world.greeted = true;
+  state.resources.shards += TUTORIAL.gift;
+  persist();
+  ui.updateResources();
+  ui.toast(`🎁 Penta gave you ${TUTORIAL.gift} ⭐ for your garden!`, 'good');
 }
 
 function closeAllSheets() {
@@ -165,6 +193,7 @@ function openSettlement() {
   closeAllSheets();
   state.location = 'settlement';
   save();
+  if (owns(state, 'flower-patch') && !state.placed.length) ui.toast('🎁 A Flower Patch is yours. Pick it below, then tap a spot.', 'good');
   if (world) world.hide(); else park.hide();
   document.body.classList.add('in-settlement');
   settlement.open();
@@ -219,7 +248,7 @@ for (const id of ['activities-overlay', 'settings-overlay']) {
 }
 
 // ---------- activity contexts ----------
-async function ensureMic() { return ui.ensureTracker({ forChallenge: true }); }
+async function ensureMic() { speech.cancel(); return ui.ensureTracker({ forChallenge: true }); }
 function stopMic() { ui.stopMic(); }
 
 const challengeCtx = {
@@ -227,6 +256,8 @@ const challengeCtx = {
   toast: (m, c) => ui.toast(m, c),
   setFrozen,
   ensureMic, stopMic,
+  creatureArt,
+  speak, speechOn: () => state.settings.readAloud === true,
   openMicDialog: () => ui.showMicDialog(),
   onRewards: () => ui.updateResources(),
   onChallengeStart: (cancel) => { cancelChallenge = cancel; },
@@ -251,6 +282,11 @@ const gameCtx = {
   stopMic,
   playCreatureDemo,
   isBefriended,
+  creatureArt,
+  speak, speechOn: () => state.settings.readAloud === true,
+  // A correct practice round or a won challenge in the guide's game ends the tutorial.
+  onPracticeRound: (modeId, ok) => { if (ok) tutorialWin(modeId); },
+  onRunWon: (modeId) => tutorialWin(modeId),
   onRewards: () => ui.updateResources(),
   onClose: () => afterActivity(),
 };
@@ -271,6 +307,31 @@ installOverlayFocus({
     'collection-overlay', 'mic-overlay', 'modal-overlay'].map((id) => document.getElementById(id)),
   background: [$('#world-view'), $('#park-view'), $('#settlement-view'), $('#topbar'), $('#dock')], // toasts stay readable
 });
+
+// ---------- starter gift: the garden never starts as an empty, unaffordable field ----------
+if (!state.world.gift) {
+  state.world.gift = true;
+  if (!Object.keys(state.inventory).length && !state.placed.length) state.inventory['flower-patch'] = 1;
+}
+
+// ---------- read-aloud toggle ----------
+function updateSpeakBtn() {
+  const b = $('#btn-speak');
+  const on = state.settings.readAloud === true;
+  b.classList.toggle('active', on);
+  b.setAttribute('aria-pressed', String(on));
+  b.title = on ? 'Read aloud is on' : 'Read aloud is off';
+  b.classList.toggle('hidden', !speech.supported);
+}
+$('#btn-speak').onclick = () => {
+  state.settings.readAloud = !state.settings.readAloud;
+  save();
+  updateSpeakBtn();
+  if (state.settings.readAloud) speech.speak('Read aloud is on. I will read instructions and answers to you.', { force: true });
+  else speech.cancel();
+  ui.toast(state.settings.readAloud ? '🗣️ Read aloud is on.' : '🗣️ Read aloud is off.');
+};
+updateSpeakBtn();
 
 // ---------- title screen ----------
 $('#btn-start').onclick = async () => {
@@ -294,14 +355,15 @@ $('#btn-start').onclick = async () => {
   if (mod?.webglAvailable()) {
     try {
       world = mod.createWorldView({
-        root: $('#world-view'), state, isBefriended,
-        onEnter: (id) => launch(id),
+        root: $('#world-view'), state, engine, isBefriended, speak,
+        onEnter: (id, opts = {}) => launch(id, opts.mode, opts),
+        onTutorial: (what) => { if (what === 'skip') { state.world.greeted = true; save(); } },
         onDemo: (id) => {
           const a = activityById(id);
           const host = a?.modes.find((m) => m.creature);
           playActivityDemo(engine, id, host ? creatureById(host.creature) : null);
         },
-        onPosition: (node, zone) => { state.world = { node }; state.location = zone; save(); },
+        onPosition: (node, zone) => { state.world.node = node; state.location = zone; save(); },
       });
     } catch (err) { console.error('3D world failed to start:', err); world = null; $('#world-view').innerHTML = ''; }
   }
@@ -315,18 +377,8 @@ $('#btn-start').onclick = async () => {
     park.showHome();
     setDock('park');
   }
-  if (!state.seenIntro && world) {
-    state.seenIntro = true;
-    save();
-    ui.modal('🎵 Welcome to Pitchlings! 🎵',
-      `<p>Walk the paths of a little music world and befriend its creatures.</p>
-       <p>• <b>Walk</b>: drag anywhere on the screen like a joystick, or use the arrow keys / WASD. You stay on the paths; at a crossing, the arrow buttons show where each way goes.<br/>
-       • <b>Tap</b> a station or a spot on a path to walk there.<br/>
-       • Stand at a station and tap <b>▶ Play</b>. Each game starts with free <b>🧭 Practice</b>; win the <b>🏆 Challenge</b> to befriend its creature.<br/>
-       • <b>🧭 Places</b> lists every activity and walks you to it. <b>📖 Creatures</b> shows your friends. <b>🏡 Garden</b> walks you home.</p>
-       <p>🎙️ Singing games use your microphone (processed only on this device — never recorded or sent anywhere).</p>
-       <p style="opacity:.8">Progress saves automatically on this device. Make a backup any time in ⚙️ Settings. 💾</p>`);
-  }
+  // In the world a new player is met by the guide (Penta), not a page of text.
+  if (!state.seenIntro && world) { state.seenIntro = true; save(); }
   if (!state.seenIntro) {
     state.seenIntro = true;
     save();
@@ -343,6 +395,7 @@ $('#btn-start').onclick = async () => {
 
 // ---------- persistence ----------
 function suspendSession() {
+  speech.cancel();
   cancelChallenge?.();
   if (activeGame()) ui.toast('Game paused. Any unfinished round was not scored.');
   closeGame();

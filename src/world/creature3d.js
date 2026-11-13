@@ -24,7 +24,7 @@ function blob(m, x, y, z, sx, sy = sx, sz = sx, g = geo.sphere) {
   const mesh = new THREE.Mesh(g, m);
   mesh.position.set(x, y, z);
   mesh.scale.set(sx, sy, sz);
-  mesh.castShadow = true;
+  mesh.castShadow = Math.max(sx, sy, sz) >= 0.18; // eyes, cheeks and trim do not need shadows
   return mesh;
 }
 

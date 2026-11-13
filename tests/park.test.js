@@ -182,9 +182,9 @@ test('chunky art: every creature draws awake and asleep with its prop; landmarks
 test('the walkable world position is saved, sanitised, and absent in older saves', () => {
   const s = defaultState();
   s.world = { node: 'st-pickup' };
-  assert.deepEqual(migrate(JSON.parse(JSON.stringify(s))).world, { node: 'st-pickup' });
-  assert.deepEqual(migrate({ ...JSON.parse(JSON.stringify(s)), world: { node: '<script>' } }).world, { node: null });
+  assert.equal(migrate(JSON.parse(JSON.stringify(s))).world.node, 'st-pickup');
+  assert.equal(migrate({ ...JSON.parse(JSON.stringify(s)), world: { node: '<script>' } }).world.node, null);
   const old = JSON.parse(JSON.stringify(defaultState()));
   delete old.world;
-  assert.deepEqual(migrate(old).world, { node: null });
+  assert.equal(migrate(old).world.node, null);
 });

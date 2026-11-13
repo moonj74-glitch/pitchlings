@@ -13,6 +13,7 @@ export class AudioEngine {
     this.muted = false;
     this.started = false;
     this.voices = new Map();
+    this.dest = null; // optional alternative output for withDestination()
   }
 
   // Must be called from a user gesture. Safe to call repeatedly.
@@ -86,6 +87,14 @@ export class AudioEngine {
     if (this.master) this.master.gain.setTargetAtTime(muted ? 0 : 0.9, this.ctx.currentTime, 0.03);
   }
 
+  // Route everything scheduled inside fn() through another node (for example
+  // the walkable world's own channel, which is muted while an activity is open).
+  withDestination(node, fn) {
+    const prev = this.dest;
+    this.dest = node ?? null;
+    try { return fn(); } finally { this.dest = prev; }
+  }
+
   now() { return this.ctx ? this.ctx.currentTime : 0; }
 
   // Map an AudioContext time to a performance.now() timestamp (for tap scoring).
@@ -113,7 +122,7 @@ export class AudioEngine {
     const f = freq ?? midiToFreq(midi);
     const t = this.now() + Math.max(0, when);
     const out = this.ctx.createGain();
-    out.connect(this.master);
+    out.connect(this.dest ?? this.master);
     const o = { t, f, dur, gain, out };
     switch (instrument) {
       case 'flute': this.#flute(o); break;
@@ -229,7 +238,7 @@ export class AudioEngine {
     const out = ctx.createGain();
     out.gain.setValueAtTime(0.0001, t);
     out.gain.exponentialRampToValueAtTime(Math.max(0.0002, gain), t + 0.06);
-    out.connect(this.master);
+    out.connect(this.dest ?? this.master);
     const lp = ctx.createBiquadFilter();
     lp.type = 'lowpass';
     lp.frequency.value = 2400;
@@ -278,7 +287,7 @@ export class AudioEngine {
     osc.type = 'square';
     osc.frequency.value = high ? 1560 : 1040;
     this.env(g, t, { attack: 0.002, peak: gain * 0.22, dur: 0.045 });
-    osc.connect(g).connect(this.master);
+    osc.connect(g).connect(this.dest ?? this.master);
     osc.start(t); osc.stop(t + 0.12);
     return t;
   }
