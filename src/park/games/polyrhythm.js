@@ -2,7 +2,7 @@
 // Two drums play 2 against 3 (3 against 4 at level 3). Listen to two cycles,
 // then play both drums together for two cycles: left drum (or F key) and
 // right drum (or J key). Practice can rehearse each hand alone.
-import { el, button, tapPad, heardAt, stamp, advanced } from './kit.js';
+import { el, button, tapPad, heardAt, stamp, advanced, instruct } from './kit.js';
 import { polyGrid, scorePoly } from './logic.js';
 
 function round(stage, r) {
@@ -16,7 +16,8 @@ function round(stage, r) {
   let grid = null;
   let listening = false;
 
-  stage.appendChild(el('p', 'game-instr', `The <b>low drum</b> plays ${a} beats while the <b>high drum</b> plays ${b} beats in the same time. Listen for two cycles, then <b>play both</b>: left pad (F key) low, right pad (J key) high.`));
+  instruct(stage, `Play <b>${a}</b> on the low drum against <b>${b}</b> on the high drum.`,
+    `The low drum plays ${a} beats while the high drum plays ${b} beats in the same stretch of time. Listen for two cycles, then play both: left pad (F key) low, right pad (J key) high.`);
   const rings = el('div', 'poly-rings');
   rings.innerHTML = `<div class="ring left">${Array.from({ length: a }, (_, i) => `<i style="--a:${i / a}"></i>`).join('')}<b>${a}</b></div>
     <div class="ring right">${Array.from({ length: b }, (_, i) => `<i style="--a:${i / b}"></i>`).join('')}<b>${b}</b></div>`;
@@ -100,6 +101,6 @@ function round(stage, r) {
 
 export default {
   rounds: 3,
-  how: () => 'Two drums, two rhythms in the same time. Listen, then play both pads (or F and J keys).',
+  how: () => 'Two drums, two rhythms at once. Play both pads.',
   round,
 };

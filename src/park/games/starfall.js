@@ -1,10 +1,12 @@
 // Starfall Landing — intervals and octaves (decision recorded in HANDOFF.md:
 // the rules were never settled before this build).
 //  listen ("Where did it land?", Octave): home note, then the star's note;
-//    tap the ladder step where the star landed (1 = home … 8 = octave).
+//    tap the stair where the star landed (1 = home … 8 = octave). The stairs
+//    rise left to right so all eight fit on a phone; a first-timer's first
+//    button plays a short demo.
 //  build ("Tritone Rift", Tritone): build a named or heard jump on a
 //    half-step stone grid; the tritone resolves when you land it.
-import { el, button, esc, stamp, advanced, pick } from './kit.js';
+import { el, button, esc, stamp, advanced, pick, instruct } from './kit.js';
 import { starfallTargets, rungMidi, rungText, riftTargets, SEMITONE_NAMES, resolutionOf } from './logic.js';
 import { midiToName } from '../../core/notes.js';
 
@@ -25,44 +27,53 @@ function listenRound(stage, r) {
   let plays = 0;
   const ruled = new Set();
 
-  stage.appendChild(el('p', 'game-instr', `Step <b>1</b> is home. The star sounds home first, then lands on another step.
-    <b>Tap the step where it landed.</b>${r.level <= 1 ? ' (Only the glowing steps are used this level.)' : ''}`));
+  instruct(stage, '<b>Which step did the star land on?</b>',
+    `Step 1 is home. You hear home first, then the star’s note. A miss tells you higher or lower.${r.level <= 1 ? ' Only the bright steps are used at this level.' : ''}`);
+  // A staircase rising to the right: every step, home included, is always on screen.
   const wrap = el('div', 'starfall');
-  const sky = el('div', 'sf-sky');
-  const star = el('span', 'sf-star', STAR);
-  const ladder = el('div', 'sf-ladder');
+  const stairs = el('div', 'sf-stairs');
+  const star = el('span', 'sf-star falling', STAR);
+  const hand = el('span', 'sf-hand hidden', '👆');
+  hand.setAttribute('aria-hidden', 'true');
+  const caption = el('p', 'sf-caption', '');
+  caption.setAttribute('aria-live', 'polite');
   const rungs = [];
-  for (let i = 7; i >= 0; i--) {
+  for (let i = 0; i < 8; i++) {
     const active = targets.includes(i);
-    const b = button(`<b>${i + 1}</b><small>${i === 0 ? 'home' : i === 7 ? 'octave' : ''}</small>`, `sf-rung${active ? '' : ' off'}`);
-    b.style.setProperty('--w', `${46 + i * 7}%`);
+    const b = button(`<b>${i + 1}</b>${i === 0 ? '<small>🏠</small>' : i === 7 ? '<small class="sf-oct">octave</small>' : ''}`, `sf-rung${active ? '' : ' off'}`);
+    b.style.setProperty('--i', i);
     b.disabled = true;
     b.setAttribute('aria-label', `Step ${i + 1}${i === 0 ? ', home' : i === 7 ? ', octave' : ''}`);
     b.onclick = () => answer(i);
     rungs[i] = b;
-    ladder.appendChild(b);
+    stairs.appendChild(b);
   }
-  wrap.append(sky, ladder, star);
-  const play = button('▶ Drop the star', 'play-btn');
+  wrap.append(stairs, star, hand, caption);
+  // A first-timer's one big button shows how it works (about five seconds).
+  const demoFirst = r.firstTime && !r.shared.demoDone;
+  const play = button(demoFirst ? '👀 Show me' : '▶ Drop the star', 'play-btn');
   stage.append(play, wrap);
   const moveStar = (rung, cls) => {
     const b = rungs[rung];
     star.className = `sf-star ${cls ?? ''}`;
-    star.style.transform = `translate(-50%, ${b.offsetTop + b.offsetHeight / 2 - 19}px)`;
+    star.style.transform = `translate(${b.offsetLeft + b.offsetWidth / 2 - 19}px, ${b.offsetTop - 33}px)`;
   };
+  // The star waits in the sky (top left, above the low steps) where it gives nothing away.
+  const hover = () => { star.className = 'sf-star falling'; star.style.transform = ''; };
+  const say = (text) => { caption.textContent = text; r.say?.(text); };
   const enable = (on) => rungs.forEach((b, i) => { b.disabled = !on || !targets.includes(i) || ruled.has(i); });
 
-  play.onclick = async () => {
+  async function drop() {
     if (!(await r.audio(play))) return;
     enable(false);
     engine.stopAll();
+    caption.textContent = '';
     const s = stamp(engine);
     engine.playNote(home, { instrument: 'bell', when: 0.05, dur: 0.8, gain: 0.55 });
     engine.playNote(rungMidi(home, target), { instrument: 'bell', when: 0.95, dur: 1.0, gain: 0.55 });
     plays++;
-    star.className = 'sf-star at-home';
     moveStar(0, 'at-home');
-    r.scope.later(() => { star.className = 'sf-star falling'; star.style.transform = 'translate(-50%, 0px)'; }, 900);
+    r.scope.later(hover, 900);
     play.disabled = true;
     play.textContent = '👂 Listen…';
     r.scope.later(() => {
@@ -73,7 +84,46 @@ function listenRound(stage, r) {
       play.disabled = left <= 0;
       play.textContent = left > 0 ? '🔁 Hear it again' : '♪ No replays left';
     }, 1900);
-  };
+  }
+
+  // The demo uses a different step from the one being asked, so it shows the
+  // idea without giving the answer. Nothing in it is scored.
+  async function demo() {
+    const step = [4, 2, 7, 1].find((k) => targets.includes(k) && k !== target) ?? targets.find((k) => k !== 0 && k !== target) ?? 4;
+    const sound = await r.audio(play); // the pictures still play if sound cannot start
+    if (!r.scope.active) return;
+    play.disabled = true;
+    play.textContent = '👀 Watch…';
+    r.feedback('');
+    engine.stopAll();
+    if (sound) {
+      engine.playNote(home, { instrument: 'bell', when: 0.05, dur: 0.8, gain: 0.5 });
+      engine.playNote(rungMidi(home, step), { instrument: 'bell', when: 1.25, dur: 0.9, gain: 0.5 });
+    }
+    say('This is home.');
+    moveStar(0, 'at-home');
+    rungs[0].classList.add('glow');
+    r.scope.later(() => { say('The star jumps.'); rungs[0].classList.remove('glow'); moveStar(step, 'at-home'); }, 1250);
+    r.scope.later(() => {
+      say('Tap where it landed.');
+      const b = rungs[step];
+      hand.classList.remove('hidden', 'press');
+      hand.style.transform = `translate(${b.offsetLeft + b.offsetWidth / 2 - 14}px, ${b.offsetTop + 22}px)`;
+    }, 2500);
+    r.scope.later(() => { hand.classList.add('press'); rungs[step].classList.add('correct'); moveStar(step, 'landed'); }, 3300);
+    r.scope.later(() => {
+      hand.classList.add('hidden');
+      rungs[step].classList.remove('correct');
+      hover();
+      say('Your turn!');
+      r.shared.demoDone = true;
+      play.disabled = false;
+      play.textContent = '▶ Drop the star';
+      play.onclick = drop;
+      play.focus?.({ preventScroll: true });
+    }, 4700);
+  }
+  play.onclick = demoFirst ? demo : drop;
 
   function answer(i) {
     if (!ready || !r.scope.active) return;
@@ -124,10 +174,10 @@ function buildRound(stage, r) {
   let chosen = null;
   let heardTarget = !byEar;
 
-  const prompt = byEar
-    ? 'Listen to the star’s jump, then <b>build the same jump</b> on the stones.'
-    : `Build a <b>${esc(SEMITONE_NAMES[target])}</b>${r.level <= 1 ? ` — ${target} half step${target === 1 ? '' : 's'} up from home` : ''}. Tap stones to hear them with home, then land the star.`;
-  stage.appendChild(el('p', 'game-instr', prompt));
+  instruct(stage, byEar
+    ? 'Listen, then <b>build the same jump</b> on the stones.'
+    : `Build a <b>${esc(SEMITONE_NAMES[target])}</b>${r.level <= 1 ? ` — ${target} half step${target === 1 ? '' : 's'} up` : ''}.`,
+  'Tap a stone to hear it with home, then land the star on the right one.');
   const hear = button(byEar ? '▶ Hear the jump' : '▶ Hear home', 'play-btn');
   const grid = el('div', 'rift-grid');
   const stones = [];
@@ -197,7 +247,7 @@ function buildRound(stage, r) {
 export default {
   rounds: 5,
   how: (variant) => (variant === 'build'
-    ? 'Tap stones to hear each jump with home, then land the star on the one asked for. The tritone leans, then settles.'
-    : 'Hear home, then the star’s note. Tap the step where it landed. A miss tells you higher or lower.'),
+    ? 'Land the star on the jump that is asked for.'
+    : 'Hear home, then the star. Tap the step where it landed.'),
   round(stage, r) { (r.variant === 'build' ? buildRound : listenRound)(stage, r); },
 };

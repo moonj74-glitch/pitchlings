@@ -3,7 +3,7 @@
 //    accents disappear and you tap only on each ONE for three more bars.
 //  subdivide ("Split the beat"): a steady beat; tap 2, 3 or 4 even taps in
 //    every beat (eighths, triplets, sixteenths).
-import { el, button, esc, tapPad, heardAt, stamp, advanced, pick } from './kit.js';
+import { el, button, esc, tapPad, heardAt, stamp, advanced, pick, instruct } from './kit.js';
 import { matchTimes, meterFor, METER_NAME, subdivisionFor, SUBDIV_NAME } from './logic.js';
 
 function accentsRound(stage, r) {
@@ -22,7 +22,8 @@ function accentsRound(stage, r) {
   let listening = false;
   let tStart = 0;
 
-  stage.appendChild(el('p', 'game-instr', `Listen: the <b>loud</b> beat is ONE. After two bars the beats all go quiet-and-even — <b>tap only on every ONE</b> for three bars.${keepAccents ? ' (Practice keeps the loud ONE as a guide.)' : ''}`));
+  instruct(stage, 'Tap only on every <b>ONE</b> — the loud beat.',
+    `Listen for two bars: the loud beat is ONE. Then the beats go quiet and even. Keep tapping on every ONE for three bars.${keepAccents ? ' Practice keeps the loud ONE as a guide.' : ''}`);
   const lights = el('div', 'meter-lights');
   const play = button('▶ Start the march', 'play-btn');
   const pad = tapPad('🥁 Tap on ONE', { latencyMs: r.settings.inputLatencyMs || 0, onDown: (t) => { if (listening) taps.push(t); } });
@@ -85,7 +86,8 @@ function subdivideRound(stage, r) {
   let expected = [];
   let listening = false;
 
-  stage.appendChild(el('p', 'game-instr', `The beat clicks steadily. Split every beat into <b>${parts}</b> even taps — ${esc(SUBDIV_NAME[parts])}. One bar of counting first.`));
+  instruct(stage, `Tap <b>${parts}</b> even taps on every beat.`,
+    `That makes ${esc(SUBDIV_NAME[parts])}. The beat clicks steadily, and one bar of counting comes first.`);
   const boxes = el('div', 'subdiv', Array.from({ length: beats }, (_, b) => `<span class="sd-beat"><b>${b + 1}</b>${Array.from({ length: parts }, () => '<i></i>').join('')}</span>`).join(''));
   const play = button('▶ Start the beat', 'play-btn');
   const demo = button(`🔊 Hear ${parts} per beat`, 'ch-btn');
@@ -141,7 +143,7 @@ function subdivideRound(stage, r) {
 export default {
   rounds: 4,
   how: (variant) => (variant === 'subdivide'
-    ? 'Keep the beat steady and split each one into 2, 3 or 4 even taps.'
-    : 'Learn where the loud ONE falls, then keep tapping only on ONE when the accents stop.'),
+    ? 'Split each beat into 2, 3 or 4 even taps.'
+    : 'Find the loud ONE, then keep tapping on it.'),
   round(stage, r) { (r.variant === 'subdivide' ? subdivideRound : accentsRound)(stage, r); },
 };

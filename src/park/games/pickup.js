@@ -2,7 +2,7 @@
 // The tune's notes are stepping stones with no bar lines. Tap a stone to hear
 // the tune with its strong ONE there (a wrong ONE sounds lopsided), then put
 // the first bar line before the real ONE — after the pickup notes.
-import { el, button, esc, stamp, advanced } from './kit.js';
+import { el, button, esc, stamp, advanced, instruct } from './kit.js';
 import { pickupTune, accentsFrom } from './logic.js';
 
 function round(stage, r) {
@@ -18,7 +18,8 @@ function round(stage, r) {
   let heard = false;
   const maxTries = r.practice ? 3 : 2;
 
-  stage.appendChild(el('p', 'game-instr', `Anacrusis Ant takes little steps <b>before</b> the strong beat. Hear the tune, then <b>tap the stone where ONE is</b> — the first strong beat. Tapping a stone plays the tune with ONE there.`));
+  instruct(stage, 'Tap the stone where <b>ONE</b> is — the first strong beat.',
+    'Anacrusis Ant takes little steps <b>before</b> the strong beat. Hear the tune first. Tapping a stone plays the tune with ONE there.');
   const path = el('div', 'pickup-path');
   const stones = tune.notes.map((n, i) => {
     const b = button(`<span class="pp-note" style="--h:${(n.midi - tune.tonic + 14) / 30}"></span><small>${n.beats === 0.5 ? '♪' : '♩'}</small>`, 'pp-stone');
@@ -96,6 +97,6 @@ function round(stage, r) {
 
 export default {
   rounds: 4,
-  how: () => 'Find the first strong beat after the pickup notes. Try a stone to hear the tune lean on it.',
+  how: () => 'Find the first strong beat after the pickup notes.',
   round,
 };

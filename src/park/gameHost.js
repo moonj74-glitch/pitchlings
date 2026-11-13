@@ -126,6 +126,8 @@ export function openGame({ activity, modeId, ctx, start }) {
     const results = []; // 'ok' | 'assist' | 'no'
     let index = 0;
     const shared = {}; // games may keep state across rounds (e.g. no repeats)
+    const st0 = modeStats(state, mode.id);
+    const firstEver = practice && !st0.plays && !st0.practiceRounds; // never tried this mode before
 
     function header() {
       const h = el('div', 'run-head');
@@ -150,6 +152,8 @@ export function openGame({ activity, modeId, ctx, start }) {
       let finished = false;
       const r = {
         engine, state, level, practice, variant: mode.variant, index, total, shared, scope,
+        firstTime: firstEver && index === 0,
+        say: (text) => ctx.speak?.(text),
         rng: ctx.rng ?? Math.random,
         settings: state.settings,
         feedback(text, cls = '') { fb.textContent = text; fb.className = `ch-feedback ${cls}`; },
@@ -268,7 +272,7 @@ export function openGame({ activity, modeId, ctx, start }) {
   const only = activity.modes.length === 1 ? activity.modes[0] : null;
   const asked = modeId ? activity.modes.find((m) => m.id === modeId) : null;
   const fresh = (m) => { const st = modeStats(state, m.id); return !st.plays && !st.practiceRounds; };
-  if (start === 'practice' && (asked ?? only)) run(asked ?? only, true);
+  if ((start === 'practice' || start === 'challenge') && (asked ?? only)) run(asked ?? only, start === 'practice');
   else if (only && fresh(only)) run(only, true);
   else modeScreen(modeId ?? only?.id);
   return closeGame;

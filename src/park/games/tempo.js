@@ -3,7 +3,7 @@
 //    for 8 taps. Scored on tempo (within 8 %) and steadiness.
 //  allegro / adagio (Allegro, Adagio): a tune loops; turn the tempo dial
 //    until it runs at the marking's speed. Numbers show only in practice.
-import { el, button, esc, tapPad, heardAt, stamp, advanced, pick } from './kit.js';
+import { el, button, esc, tapPad, heardAt, stamp, advanced, pick, instruct } from './kit.js';
 import { scoreContinuation, TEMPO_MARKS, markFor, dialStart } from './logic.js';
 
 const PENDULUM = '<svg viewBox="-40 -70 80 80" aria-hidden="true"><path d="M-22 6 L-10 -60 H10 L22 6 Z" fill="#ccfbf1" stroke="#0d7a66" stroke-width="3" stroke-linejoin="round"/><g class="pend-arm"><path d="M0 0 L0 -52" stroke="#0d7a66" stroke-width="3.5" stroke-linecap="round"/><circle cx="0" cy="-30" r="6" fill="#f97316" stroke="#9a3412" stroke-width="2"/></g></svg>';
@@ -17,7 +17,8 @@ function keepRound(stage, r) {
   let guide = r.practice;
   let assisted = false;
 
-  stage.appendChild(el('p', 'game-instr', `Tempo’s pendulum ticks <b>8 times</b>. When the ticking stops, <b>keep tapping the same beat</b> for 8 more taps.`));
+  instruct(stage, 'When the ticking stops, <b>keep tapping the same beat</b>.',
+    'Tempo’s pendulum ticks 8 times, then goes quiet. Tap 8 more beats at the same speed.');
   const box = el('div', 'tempo-box');
   box.innerHTML = PENDULUM;
   const arm = box.querySelector('.pend-arm');
@@ -103,7 +104,7 @@ function dialRound(stage, r) {
   let turned = false;
   const tune = [[60, 1], [64, 0.5], [67, 0.5], [72, 1], [67, 1], [65, 0.5], [64, 0.5], [62, 1], [60, 1]];
 
-  stage.appendChild(el('p', 'game-instr', `Turn the dial until the tune runs at <b>${mark.name}</b> — ${mark.feel}. Listen while you turn.`));
+  instruct(stage, `Turn the dial to <b>${mark.name}</b> — ${mark.feel}.`, 'The tune changes speed as you turn. Listen while you turn.');
   const runner = el('div', `tempo-runner run-${markId}`, `<span class="runner">${markId === 'allegro' ? '🐇' : '🦥'}</span>`);
   const dial = el('input', 'tempo-dial');
   Object.assign(dial, { type: 'range', min: '40', max: '200', step: '1', value: String(bpm) });
@@ -154,7 +155,7 @@ function dialRound(stage, r) {
 export default {
   rounds: 4,
   how: (variant) => (variant === 'keep'
-    ? 'Hear 8 ticks, then keep the same beat going on your own. Tempo is how fast the beat goes.'
-    : 'A tune loops while you turn the tempo dial. Stop when it feels like the marking.'),
+    ? 'Hear 8 ticks, then keep the same beat going.'
+    : 'Turn the dial until the tune feels like the marking.'),
   round(stage, r) { (r.variant === 'keep' ? keepRound : dialRound)(stage, r); },
 };

@@ -4,7 +4,7 @@
 //    curve is drawn in practice and at level 1; later only the symbols.
 //  articulate: play the row of notes on the big pad — a quick tap for a
 //    staccato dot, a press-and-hold for a legato line. You hear how long you hold.
-import { el, button, esc, tapPad } from './kit.js';
+import { el, button, esc, tapPad, instruct } from './kit.js';
 import { swellFor, scoreSwell, articulationRow, judgeArticulation, STACCATO_MAX, LEGATO_MIN } from './logic.js';
 import { midiToFreq } from '../../core/notes.js';
 
@@ -20,7 +20,8 @@ function swellRound(stage, r) {
   let value = 0.4;
   let running = false;
 
-  stage.appendChild(el('p', 'game-instr', `Follow the marking <b class="dyn-mark">${esc(swell.text)}</b> — ${esc(swell.name)}. Press <b>Start</b>, then move the fader up for louder and down for softer while the playhead moves.`));
+  instruct(stage, `Follow <b class="dyn-mark">${esc(swell.text)}</b> — ${esc(swell.name)}.`,
+    'Press <b>Start</b>, then move the fader up for louder and down for softer while the playhead moves.');
   const wrap = el('div', 'dyn-stage');
   const lane = el('div', 'dyn-lane');
   lane.innerHTML = `<svg viewBox="0 0 100 50" preserveAspectRatio="none" aria-hidden="true">
@@ -93,7 +94,8 @@ function articulateRound(stage, r) {
   let tone = null;
   let downAt = 0;
 
-  stage.appendChild(el('p', 'game-instr', `Play the row on the pad: a <b>dot</b> means staccato — a quick tap. A <b>line</b> means legato — press and hold (about half a second). You hear exactly how long you hold.`));
+  instruct(stage, '<b>Dot</b> = quick tap. <b>Line</b> = press and hold.',
+    'A dot means staccato. A line means legato: hold for about half a second. You hear exactly how long you hold.');
   const row = el('div', 'artic-row', marks.map((m, i) => `<span class="artic ${m}" data-i="${i}"><i></i><b>${m === 'stacc' ? '•' : '—'}</b></span>`).join(''));
   const pad = tapPad('🎹 Tap or hold', {
     latencyMs: 0,
@@ -138,7 +140,7 @@ function articulateRound(stage, r) {
 export default {
   rounds: 4,
   how: (variant) => (variant === 'articulate'
-    ? 'Tap quickly for dots (staccato) and hold for lines (legato). You hear how long each note lasts.'
-    : 'Move the fader while the note sounds to follow the loud–soft shape. The sound follows your hand.'),
+    ? 'Tap quickly for dots; press and hold for lines.'
+    : 'Move the fader to follow the loud–soft shape.'),
   round(stage, r) { (r.variant === 'articulate' ? articulateRound : swellRound)(stage, r); },
 };

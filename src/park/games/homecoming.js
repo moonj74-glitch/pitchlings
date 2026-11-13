@@ -6,7 +6,7 @@
 //    then pick the new home note by trying each one.
 //  picardy (Picardy Tortoise): tap a chord note to raise or lower it a half
 //    step; make the ending bright (major) or keep it dark (minor).
-import { el, button, esc, tapPad, heardAt, stamp, advanced, bellRow, BELL_COLORS, pick } from './kit.js';
+import { el, button, esc, tapPad, heardAt, stamp, advanced, bellRow, BELL_COLORS, pick, instruct } from './kit.js';
 import { homeTune, isHome, DEGREE_STEPS, changesRound, romanTriad, matchTimes, modulationRound, picardyChord, chordQuality, shiftNote, QUALITY_TEXT, noteName, midiOf } from './logic.js';
 import { midiToName, PLAIN_NAMES } from '../../core/notes.js';
 
@@ -24,7 +24,8 @@ function tonicRound(stage, r) {
   let heard = false;
   const maxTries = r.practice ? 3 : 2;
 
-  stage.appendChild(el('p', 'game-instr', 'The tune stops <b>before it gets home</b>. Tap the bells to try an ending — the tune replays with it. Pick the ending that sounds <b>finished</b>.'));
+  instruct(stage, 'Pick the ending that sounds <b>finished</b>.',
+    'The tune stops before it gets home. Tap a bell to try an ending — the tune replays with it.');
   const play = button('▶ Hear the tune', 'play-btn');
   const row = bellRow(DEGREE_STEPS.map((s) => tune.tonic + s), { labels, colors: BELL_COLORS, onTap: (i) => tryEnding(i), cls: 'home-bells' });
   const confirm = button('🏠 This one is home', 'ch-btn primary');
@@ -84,7 +85,8 @@ function changesGame(stage, r) {
   let expected = [];
   let listening = false;
 
-  stage.appendChild(el('p', 'game-instr', `Chords play, one per beat-block. Tap <b>Change!</b> every time the <b>chord changes</b> (${round.changes.length} changes). Repeated chords are not changes.`));
+  instruct(stage, 'Tap <b>Change!</b> each time the chord changes.',
+    `Chords play one per block. There are ${round.changes.length} changes. A repeated chord is not a change.`);
   const strip = el('div', 'chord-strip', round.chords.map((c) => `<span class="cs-block">${r.practice ? esc(c) : ''}</span>`).join(''));
   const play = button('▶ Play the chords', 'play-btn');
   const pad = tapPad('🔄 Change!', { latencyMs: r.settings.inputLatencyMs || 0, onDown: (t) => { if (listening) taps.push(t); } });
@@ -139,7 +141,8 @@ function modulationGame(stage, r) {
   let choice = null;
   let assisted = false;
 
-  stage.appendChild(el('p', 'game-instr', 'The butterfly’s tune moves to a <b>new key</b> partway through. <b>Tap “Key change!”</b> the moment it lifts, then find the <b>new home note</b>.'));
+  instruct(stage, 'Tap <b>Key change!</b> the moment the tune lifts.',
+    'The butterfly’s tune moves to a new key partway through. After that, find the new home note.');
   const play = button('▶ Play the tune', 'play-btn');
   const pad = tapPad('🦋 Key change!', { latencyMs: r.settings.inputLatencyMs || 0, onDown: (t) => { if (listening && tapAt == null) { tapAt = t; pad.textContent = '✔ Tapped'; } } });
   pad.classList.add('hidden');
@@ -176,7 +179,7 @@ function modulationGame(stage, r) {
     phase = 'home';
     pad.classList.add('hidden');
     homes.classList.remove('hidden');
-    homes.innerHTML = '<p class="game-instr">Now: which note is the <b>new home</b>? Try each — it plays the end of the tune landing there.</p>';
+    homes.innerHTML = '<p class="game-instr">Which note is the <b>new home</b>? Tap to try each.</p>';
     const choices = [...new Set(round.choices)].sort(() => r.rng() - 0.5);
     const row = el('div', 'ch-actions');
     const btns = choices.map((m) => {
@@ -220,9 +223,8 @@ function picardyGame(stage, r) {
   const maxTries = r.practice ? 4 : 2;
   const keyName = noteName(chord.root);
 
-  stage.appendChild(el('p', 'game-instr', `A tune in <b>${esc(keyName)} minor</b> ends on this chord. ${wantBright
-    ? 'Make the ending <b>bright</b> like a sunrise — a <b>Picardy third</b>.'
-    : 'Keep the ending <b>dark</b> and minor.'} Tap a note’s ▲ or ▼ to move it a half step; every change replays the ending.`));
+  instruct(stage, wantBright ? 'Make the last chord <b>bright</b> — a Picardy third.' : 'Keep the last chord <b>dark</b> and minor.',
+    `A tune in <b>${esc(keyName)} minor</b> ends on this chord. Tap a note’s ▲ or ▼ to move it a half step; every change replays the ending.`);
   const box = el('div', 'picardy');
   const play = button('▶ Hear the ending', 'play-btn');
   const quality = el('div', 'picardy-quality');
@@ -286,10 +288,10 @@ function picardyGame(stage, r) {
 export default {
   rounds: 4,
   how: (variant) => ({
-    tonic: 'Try endings on the bells and choose the one that sounds finished — the tonic.',
-    changes: 'Tap each time the chord changes. Repeats don’t count.',
-    modulation: 'Tap when the tune lifts into a new key, then find its new home note.',
-    picardy: 'Move one note of the final chord a half step to make the ending bright or dark.',
+    tonic: 'Choose the ending that sounds finished — the tonic.',
+    changes: 'Tap each time the chord changes.',
+    modulation: 'Tap when the tune lifts into a new key.',
+    picardy: 'Move one note to make the ending bright or dark.',
   })[variant] ?? '',
   round(stage, r) { ({ tonic: tonicRound, changes: changesGame, modulation: modulationGame, picardy: picardyGame })[r.variant](stage, r); },
 };

@@ -4,7 +4,7 @@
 //  weave (Counterpoint): the chorus sings four notes up high; choose a low
 //    bell for each beat so every pair sounds sweet and your line moves its
 //    own way. Hear both lines together before you check.
-import { el, button, esc, bellRow, BELL_COLORS, stamp, advanced, flash } from './kit.js';
+import { el, button, esc, bellRow, BELL_COLORS, stamp, advanced, flash, instruct } from './kit.js';
 import { PENTA, PENTA_NAMES, makeCall, compareEcho, checkWeave, intervalClass, solveWeave } from './logic.js';
 
 const HIGH = 72; // C5: the chorus's upper line
@@ -22,7 +22,8 @@ function echoRound(stage, r) {
   let assisted = false;
   const maxTries = r.practice ? 3 : 2;
 
-  stage.appendChild(el('p', 'game-instr', `The bell chorus sings <b>${call.length} notes</b>. Then <b>play them back</b> on the bells.${showLights ? ' Watch the bells light up.' : ' This level: listen only, no lights.'}`));
+  instruct(stage, `Listen, then <b>play the ${call.length} notes back</b>.`,
+    showLights ? 'The bells light up as the chorus sings. Tap the same bells in the same order.' : 'This level: listen only — the bells do not light up.');
   const contour = el('div', 'echo-contour', '');
   const row = bellRow(PENTA.map((_, i) => bellMidi(i, HIGH)), { labels: PENTA_NAMES, colors: BELL_COLORS, onTap: (i, b) => tap(i, b), cls: 'penta' });
   const slots = el('div', 'echo-slots', call.map(() => '<span class="slot"></span>').join(''));
@@ -110,7 +111,8 @@ function weaveRound(stage, r) {
   let assisted = false;
   const maxTries = r.practice ? 4 : 2;
 
-  stage.appendChild(el('p', 'game-instr', 'The chorus sings the <b>top line</b>. Pick one <b>low bell for each beat</b> so every pair sounds sweet — and let your line go its own way (up when theirs goes down).'));
+  instruct(stage, 'Pick a <b>low bell for each beat</b> that sounds sweet with the top line.',
+    'The chorus sings the top line. Let your line go its own way: up when theirs goes down.');
   const grid = el('div', 'weave-grid');
   grid.style.setProperty('--cols', 4);
   const top = el('div', 'weave-top');
@@ -180,7 +182,7 @@ function weaveRound(stage, r) {
 export default {
   rounds: 4,
   how: (variant) => (variant === 'weave'
-    ? 'Choose a low bell for each beat under the chorus. Sweet pairs and a line that moves its own way win.'
-    : 'Listen to the bell chorus, then play the same notes back in order. A miss shows you where it went wrong.'),
+    ? 'Choose a low bell under each beat of the chorus.'
+    : 'Listen to the bells, then play the same notes back.'),
   round(stage, r) { (r.variant === 'weave' ? weaveRound : echoRound)(stage, r); },
 };

@@ -3,7 +3,7 @@
 //    beats, where the monkey hops. Taps on the beat are pointed out.
 //  puff (Syncopuff): read and tap back syncopated rhythms (notes that start
 //    off the beat and are held across it), using the rhythm staff.
-import { el, button, esc, tapPad, heardAt, stamp, advanced, pick } from './kit.js';
+import { el, button, esc, tapPad, heardAt, stamp, advanced, pick, instruct } from './kit.js';
 import { scoreOffbeats } from './logic.js';
 import { buildNotation, renderNotationSvg } from '../../game/notation.js';
 import { scoreTapBack, gradeOf } from '../../game/rhythm.js';
@@ -17,7 +17,8 @@ function andsRound(stage, r) {
   let first = 0;
   let listening = false;
 
-  stage.appendChild(el('p', 'game-instr', `Count “<b>1 and 2 and</b>…”. The clicks are on the numbers. <b>Tap only on the “and”</b> — in between — for 8 beats, after one bar of counting.`));
+  instruct(stage, 'Tap on every <b>“and”</b> — in between the clicks.',
+    'Count “1 and 2 and…”. The clicks are on the numbers. After one bar of counting, tap only the “ands” for 8 beats.');
   const lane = el('div', 'and-lane', Array.from({ length: 8 }, (_, i) => `<span class="al-beat">${(i % 4) + 1}</span><span class="al-and">&amp;</span>`).join(''));
   const play = button('▶ Start the beat', 'play-btn');
   const pad = tapPad('🐒 Hop on “and”', { latencyMs: r.settings.inputLatencyMs || 0, onDown: (t) => { if (listening) { taps.push(t); } } });
@@ -84,7 +85,8 @@ function puffRound(stage, r) {
   let taps = [];
   let listening = false;
 
-  stage.appendChild(el('p', 'game-instr', 'Syncopuff puffs up <b>off the beat</b> and stays puffed <b>across</b> it. Listen (the staff lights up), then <b>tap it back</b>.'));
+  instruct(stage, 'Listen, then <b>tap the rhythm back</b>.',
+    'Syncopuff puffs up <b>off the beat</b> and stays puffed <b>across</b> it. The staff lights up as it plays.');
   const notation = el('div', 'notation', renderNotationSvg(model) + '<div class="notation-caption">rhythm staff · a note that starts on an “and” and lasts over the next beat is syncopated</div>');
   const play = button('▶ Play the rhythm', 'play-btn');
   const pad = tapPad(`☁️ Tap it back (${pattern.length} taps)`, { latencyMs: r.settings.inputLatencyMs || 0, onDown: (t) => tap(t) });
@@ -141,7 +143,7 @@ function puffRound(stage, r) {
 export default {
   rounds: 4,
   how: (variant) => (variant === 'puff'
-    ? 'Read the rhythm staff, listen, and tap back rhythms whose notes push across the beat.'
-    : 'The clicks are on the beat. Tap in between them, on every “and”.'),
+    ? 'Listen, then tap back rhythms that push across the beat.'
+    : 'Tap in between the clicks, on every “and”.'),
   round(stage, r) { (r.variant === 'puff' ? puffRound : andsRound)(stage, r); },
 };

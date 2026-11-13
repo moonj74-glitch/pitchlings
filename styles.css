@@ -140,6 +140,9 @@ html, body {
    child of a flex column could otherwise shrink to nothing at 320 px) */
 #ch-body > *, #theory-body > *, .ws-card > *, .cof-info > *, .hall-section > * { flex-shrink: 0; }
 .ch-instructions { text-align: center; font-size: 15px; line-height: 1.45; opacity: 0.95; }
+.ch-instructions .ch-round { display: block; font-size: 12px; opacity: .8; }
+.ch-instructions .ch-do { display: block; font-size: 19px; line-height: 1.25; }
+.ch-instructions .ch-do + small { display: block; font-size: 13px; opacity: .85; }
 .ch-rounds { display: flex; gap: 6px; }
 .ch-rounds .dot { width: 14px; height: 14px; border-radius: 50%; background: rgba(255,255,255,0.2); }
 .ch-rounds .dot.ok { background: var(--good); }
@@ -749,7 +752,7 @@ body.in-settlement #toast-area { top: calc(var(--top) + 64px); }
 #game-body { display: flex; flex-direction: column; gap: 12px; align-items: stretch; }
 #game-body > * { flex-shrink: 0; }
 .game-teaches { margin: 0; font-size: 15px; line-height: 1.45; opacity: 0.95; }
-.game-instr { margin: 0; font-size: 15px; line-height: 1.45; text-align: center; }
+.game-instr { margin: 0; font-size: 17px; line-height: 1.35; text-align: center; }
 .game-note { margin: 0; font-size: 12px; opacity: 0.8; text-align: center; }
 .game-stage { display: flex; flex-direction: column; gap: 12px; align-items: center; }
 .game-stage > * { flex-shrink: 0; }
@@ -796,23 +799,38 @@ body.in-settlement #toast-area { top: calc(var(--top) + 64px); }
 .bell.wrong { outline: 4px solid var(--bad); }
 .bell:disabled { opacity: 0.55; }
 
-/* Starfall Landing */
-.starfall { width: 100%; max-width: 420px; display: flex; flex-direction: column; }
-.sf-sky { position: relative; height: 34px; }
-.sf-star { position: absolute; left: 50%; top: 0; width: 38px; height: 38px; transform: translate(-50%, 0); transition: transform .5s cubic-bezier(.3,1.4,.6,1); z-index: 2; pointer-events: none; }
+/* Starfall Landing: a staircase rising to the right, so every step fits a phone */
+.starfall { position: relative; width: 100%; max-width: 440px; }
+.sf-stairs { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 4px; align-items: end; height: 226px; }
+.sf-rung { height: calc(46px + var(--i) * 20px); min-width: 0; display: flex; flex-direction: column; align-items: center; justify-content: flex-start; gap: 2px; padding: 6px 0 0;
+  border-radius: 12px 12px 6px 6px; cursor: pointer; border: 2px solid rgba(255,255,255,0.7); background: linear-gradient(180deg, #8b72e8, #5b42b8); color: #fff; font: inherit; font-size: 18px; }
+.sf-rung b { line-height: 1; }
+.sf-rung small { font-size: 15px; line-height: 1; }
+.sf-rung small.sf-oct { font-size: 11px; opacity: .85; writing-mode: vertical-rl; letter-spacing: 1px; margin-top: 4px; }
+.sf-rung.off { opacity: .3; }
+.sf-rung:disabled { cursor: default; }
+.sf-rung.glow { box-shadow: 0 0 0 4px rgba(255,220,90,0.9); }
+.sf-rung.correct { background: linear-gradient(180deg, #46d08a, #1f9e5f); }
+.sf-rung.wrong { background: linear-gradient(180deg, #ff9d8a, #d4582c); }
+.sf-star { position: absolute; left: 0; top: 0; width: 38px; height: 38px; transform: translate(44px, 6px); transition: transform .5s cubic-bezier(.3,1.4,.6,1); z-index: 2; pointer-events: none; }
 .sf-star svg { width: 100%; height: 100%; }
 .sf-star.falling { animation: twinkleStar .5s ease-in-out infinite alternate; }
 .sf-star.landed svg path { fill: #7ff0b0; }
 .sf-star.missed svg path { fill: #ff9d8a; }
 @keyframes twinkleStar { to { opacity: .5; } }
-.sf-ladder { display: flex; flex-direction: column; align-items: center; gap: 5px; }
-.sf-rung { width: var(--w); min-height: 44px; display: flex; align-items: center; justify-content: space-between; padding: 0 14px; border-radius: 14px; cursor: pointer;
-  border: 3px solid rgba(255,255,255,0.7); background: linear-gradient(180deg, #8b72e8, #5b42b8); color: #fff; font: inherit; font-size: 17px; }
-.sf-rung small { font-size: 12px; opacity: .85; }
-.sf-rung.off { opacity: .3; }
-.sf-rung:disabled { cursor: default; }
-.sf-rung.correct { background: linear-gradient(180deg, #46d08a, #1f9e5f); }
-.sf-rung.wrong { background: linear-gradient(180deg, #ff9d8a, #d4582c); }
+.sf-hand { position: absolute; left: 0; top: 0; font-size: 28px; line-height: 1; z-index: 3; pointer-events: none; transition: transform .5s ease-out; }
+.sf-hand.hidden { display: none; }
+.sf-hand.press { animation: sfPress .35s ease-out; }
+@keyframes sfPress { 50% { scale: .8; } }
+.sf-caption { position: absolute; left: 2px; top: 52px; width: 46%; margin: 0; font-size: 16px; font-weight: 900; line-height: 1.2; text-align: left; pointer-events: none; }
+@media (prefers-reduced-motion: reduce) { .sf-star, .sf-hand { transition: none; } .sf-star.falling, .sf-hand.press { animation: none; } }
+/* the fold-away explanation under each game's one-line instruction */
+.game-how { width: 100%; max-width: 480px; font-size: 13px; line-height: 1.4; text-align: center; opacity: .92; margin-top: -6px; }
+.game-how summary { display: inline-block; cursor: pointer; padding: 6px 12px; border-radius: 999px; font-weight: 800; list-style: none; text-decoration: underline; text-underline-offset: 3px; }
+.game-how summary::-webkit-details-marker { display: none; }
+.game-how summary:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+.game-how p { margin: 4px 0 0; }
+.game-tip { margin: -4px 0 0; font-size: 15px; text-align: center; padding: 4px 12px; border-radius: 999px; background: rgba(255,255,255,0.14); }
 .rift-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; width: 100%; max-width: 480px; }
 .rift-stone { min-height: 52px; border-radius: 16px; border: 2px solid rgba(255,255,255,0.6); background: rgba(255,255,255,0.12); color: var(--text); font: inherit; cursor: pointer; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 2px; }
 .rift-stone b { font-size: 15px; }
@@ -987,8 +1005,6 @@ body.in-settlement #toast-area { top: calc(var(--top) + 64px); }
 .cmp-item { display: flex; align-items: center; gap: 8px; padding: 6px 8px; border-radius: 14px; background: rgba(255,255,255,0.08); margin-bottom: 6px; }
 .cmp-item span { flex: 1; display: flex; flex-direction: column; min-width: 0; }
 .cmp-item small { font-size: 11px; opacity: 0.8; }
-.starfall { position: relative; }
-.sf-sky { height: 40px; }
 .meter-note { font-size: 12px; opacity: 0.85; text-align: center; margin-top: 6px; line-height: 1.35; }
 
 /* Note Names answer flow: choices select; the sticky bar shows the answer and checks it. */

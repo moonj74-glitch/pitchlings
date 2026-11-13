@@ -93,15 +93,18 @@ export class UI {
     for (const c of caught) (caughtBySpecies[c.speciesId] ??= []).push(c);
     $('#collection-count').textContent = `${new Set(caught.map((c) => c.speciesId)).size}/${CREATURES.length}`;
 
+    // The creature as it looks in the world (3D) when that is available.
+    const art = (def, opts) => (this.ctx.creatureArt ? this.ctx.creatureArt(def, opts) : chunkyCreature(def, opts));
+    const walking = this.ctx.companion?.();
     for (const def of CREATURES) {
       const mine = caughtBySpecies[def.id] ?? [];
       const card = el('div', 'creature-card' + (mine.length ? '' : ' unknown'));
       const rarity = mine.length ? mine[mine.length - 1].rarity : null;
       card.innerHTML = mine.length
-        ? `<div class="swatch portrait" style="--tint:#${def.colors.accent.toString(16).padStart(6, '0')}">${chunkyCreature(def, { mood: 'awake', prop: false })}</div>
-           <div class="cname">${def.name}</div>
+        ? `<div class="swatch portrait" style="--tint:#${def.colors.accent.toString(16).padStart(6, '0')}">${art(def, { mood: 'awake', prop: false })}</div>
+           <div class="cname">${def.name}${walking === def.id ? ' <span title="Walking with you" aria-label="walking with you">🚶</span>' : ''}</div>
            <div class="rarity rarity-${rarity}">${rarity}${mine.length > 1 ? ` ×${mine.length}` : ''}</div>`
-        : `<div class="swatch silhouette">${chunkyCreature(def, { mood: 'asleep', prop: false })}</div><div class="cname">${def.name}</div><div class="rarity">not met yet</div>`;
+        : `<div class="swatch silhouette">${art(def, { mood: 'asleep', prop: false })}</div><div class="cname">${def.name}</div><div class="rarity">not met yet</div>`;
       card.setAttribute('role', 'button');
       card.tabIndex = 0;
       card.onclick = () => this.showCreatureDetail(def, mine, !mine.length);
@@ -130,7 +133,11 @@ export class UI {
       <div class="kbd-row">
         <button class="ch-btn primary" id="cd-demo">🔊 Play sound example</button>
         ${this.ctx.launchCreature ? `<button class="ch-btn" id="cd-go">▶ ${mine.length ? 'Play its game' : 'Go befriend it'}</button>` : ''}
+        ${mine.length && this.ctx.setCompanion && this.ctx.companion?.() !== undefined
+    ? (this.ctx.companion() === def.id ? '<button class="ch-btn" id="cd-walk" disabled>💚 Walking with you</button>' : '<button class="ch-btn" id="cd-walk">🚶 Walk with me</button>') : ''}
       </div>`;
+    const walk = d.querySelector('#cd-walk');
+    if (walk && !walk.disabled) walk.onclick = () => { this.ctx.setCompanion(def); this.showCollection(); this.showCreatureDetail(def, mine, hintOnly); };
     d.querySelector('#cd-demo').onclick = () => this.ctx.playCreatureDemo(def);
     const go = d.querySelector('#cd-go');
     if (go) go.onclick = () => this.ctx.launchCreature(def);

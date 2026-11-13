@@ -2,7 +2,7 @@
 // Seven lanterns hold a scale (major or natural minor). Raise or lower any
 // lantern a half step and hear the scale change colour. Turn it into the mode
 // asked for; the game names whatever mode you actually built.
-import { el, button, esc } from './kit.js';
+import { el, button, esc, instruct } from './kit.js';
 import { MODES, modeOffsets, identifyMode, modeTask, MODE_HINT } from './logic.js';
 import { noteName } from '../../core/theory.js';
 
@@ -30,7 +30,8 @@ function round(stage, r) {
   let assisted = false;
   const maxTries = r.practice ? 4 : 2;
 
-  stage.appendChild(el('p', 'game-instr', `These lanterns play a <b>${esc(from.name)}</b> scale. Change it into <b>${esc(to.name)}</b>.${r.practice || r.level <= 1 ? ` ${esc(MODE_HINT[to.id] ?? '')}` : ''} Tap ▲ ▼ to move a lantern a half step.`));
+  instruct(stage, `Turn <b>${esc(from.name)}</b> into <b>${esc(to.name)}</b>. Tap ▲ ▼ to move a lantern.`,
+    `${r.practice || r.level <= 1 ? `${esc(MODE_HINT[to.id] ?? '')} ` : ''}Each tap moves a lantern one half step. Play your scale to hear it.`);
   const row = el('div', 'lanterns');
   const play = button('▶ Play my scale', 'play-btn');
   const now = el('div', 'mode-now');
@@ -83,6 +84,6 @@ function round(stage, r) {
 
 export default {
   rounds: 4,
-  how: () => 'Raise or lower lanterns a half step to turn one scale into a mode. Dorian is minor with a bright 6th.',
+  how: () => 'Move lanterns a half step to turn one scale into another.',
   round,
 };

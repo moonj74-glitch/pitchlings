@@ -423,4 +423,4 @@ setInterval(() => {
 persist(); // write the migrated save once
 
 // Tiny debug handle used by the browser tests (no secrets).
-window.__pitchlings = { state, engine, park, settlement, launch, ui, version: '0.5.0-dev', zoneById, modeById, get world() { return world; } };
+window.__pitchlings = { state, engine, park, settlement, launch, ui, version: '0.6.0-dev', zoneById, modeById, activityById, get world() { return world; } };

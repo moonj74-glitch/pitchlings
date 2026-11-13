@@ -191,7 +191,7 @@ export function createWorldView({ root, state, engine, isBefriended, onEnter, on
   let last = performance.now();
   let nearStation = null;
   let lastWaysKey = '';
-  let lastPromptKey = '';
+  let lastPromptKey = null; // null forces the card to be drawn again
   let holdForRelease = false; // arrived at a station: wait until the input is let go
   const awakeOverride = new Set(); // creatures awake for this session (the guide)
   const trail = createTrail(8);
@@ -292,22 +292,26 @@ export function createWorldView({ root, state, engine, isBefriended, onEnter, on
     tut = { phase: 'greet', def, station, pts, total: lengthOf(pts), s: Math.min(GUIDE_LEAD, lengthOf(pts)), good: 0, guide, onPlatform: false, yaw: 0, hello: false, offRoute: false };
     awakeOverride.add(def.id);
     station.creature.group.visible = false;
-    lastPromptKey = '';
+    lastPromptKey = null;
   }
   function endTutorial() {
     if (!tut) return;
     scene.remove(tut.guide.group);
     tut.station.creature.group.visible = true;
     tut = null;
-    lastPromptKey = '';
+    lastPromptKey = null;
   }
   function updateTutorial(dt, t, p) {
     if (!tut) return;
-    if (tut.phase === 'won') return;
+    if (tut.phase === 'won') {
+      // The thank-you card goes away by itself once you walk off.
+      if (Math.hypot(tut.station.node.x - p.x, tut.station.node.z - p.z) > 8) endTutorial();
+      return;
+    }
     const gt = guideTarget(tut.pts, p, tut.good);
     tut.good = gt.good;
     tut.offRoute = !gt.onRoute && tut.phase !== 'greet';
-    if (tut.phase === 'greet' && (moving || autoRoute)) { tut.phase = 'lead'; lastPromptKey = ''; }
+    if (tut.phase === 'greet' && (moving || autoRoute)) { tut.phase = 'lead'; lastPromptKey = null; }
     if (!tut.onPlatform) {
       const before = tut.s;
       tut.s = Math.min(gt.target, tut.s + 9 * dt);
@@ -326,7 +330,7 @@ export function createWorldView({ root, state, engine, isBefriended, onEnter, on
         tut.station.waveUntil = performance.now() + 2500;
       }
     }
-    if (tut.phase === 'lead' && nearStation === tut.station) { tut.phase = 'arrived'; lastPromptKey = ''; }
+    if (tut.phase === 'lead' && nearStation === tut.station) { tut.phase = 'arrived'; lastPromptKey = null; }
   }
 
   // ---------------- the companion ----------------
@@ -381,7 +385,8 @@ export function createWorldView({ root, state, engine, isBefriended, onEnter, on
   function renderPrompt() {
     const s = nearStation;
     const guiding = tut && (tut.phase === 'greet' || tut.phase === 'lead' || tut.phase === 'won');
-    const key = s ? `s:${s.node.id}:${tut?.phase ?? ''}:${s.def ? isAwake(s.def) : ''}` : guiding ? `t:${tut.phase}:${tut.offRoute}` : '';
+    const key = tut?.phase === 'won' && (!s || s === tut.station) ? `t:won:${isBefriended(tut.def.id)}`
+      : s ? `s:${s.node.id}:${tut?.phase ?? ''}:${s.def ? isAwake(s.def) : ''}:${s.def ? isBefriended(s.def.id) : ''}` : guiding ? `t:${tut.phase}:${tut.offRoute}` : '';
     if (key === lastPromptKey) return;
     lastPromptKey = key;
     if (!key) { promptEl.classList.add('hidden'); promptEl.innerHTML = ''; root.style.setProperty('--prompt-h', '0px'); root.style.setProperty('--prompt-w', '0px'); return; }
@@ -400,14 +405,27 @@ export function createWorldView({ root, state, engine, isBefriended, onEnter, on
       promptEl.querySelector('.wp-hear').onclick = () => { s.demoUntil = performance.now() + 3200; onDemo(s.activity.id); };
       say = guideLine ? 'Tap Play and echo my bells!' : `${s.activity.title}. ${s.activity.teaches.split('. ')[0]}.`;
     } else if (tut?.phase === 'won') {
+      // After the first win: point at the next good thing (the challenge, then the garden).
+      const friend = isBefriended(tut.def.id);
+      const stars = state.resources?.shards ?? 0;
       promptEl.className = 'w-prompt guide';
       promptEl.innerHTML = `
         <div class="wp-row"><span class="wp-art">${portraitImg(tut.def)}</span>
-          <div class="wp-text"><div class="wp-title"><b>🎉 You did it!</b></div>
-          <p>Penta gave you <b>${TUTORIAL.gift} ⭐</b> for your garden. Win Penta’s 🏆 Challenge and it will walk with you.</p></div></div>
-        <div class="wp-actions"><button type="button" class="wp-play">OK</button></div>`;
-      promptEl.querySelector('.wp-play').onclick = () => { endTutorial(); nearStation = null; };
-      say = `You did it! Penta gave you ${TUTORIAL.gift} stars for your garden. Win Penta's challenge and it will walk with you.`;
+          <div class="wp-text"><div class="wp-title"><b>🎉 ${friend ? 'Penta is your friend!' : 'You did it!'}</b></div>
+          <p>${friend ? `Penta will walk with you now. You have <b>${stars} ⭐</b> — plant something in your garden.`
+    : `Penta gave you <b>${TUTORIAL.gift} ⭐</b>. Win the 🏆 Challenge and Penta will walk with you.`}</p></div></div>
+        <div class="wp-actions"><button type="button" class="wp-play">${friend ? '🏡 Walk to My Garden' : '🏆 Challenge'}</button>
+        <button type="button" class="wp-hear wp-ok">OK</button></div>`;
+      const station = tut.station;
+      promptEl.querySelector('.wp-play').onclick = () => {
+        if (friend) { endTutorial(); nearStation = null; walkToNode('garden'); return; }
+        // Penta stays to see how the challenge goes, then points to the garden.
+        audio.update(false, performance.now());
+        onEnter(station.activity.id, { mode: TUTORIAL.mode, start: 'challenge' });
+      };
+      promptEl.querySelector('.wp-ok').onclick = () => { endTutorial(); nearStation = null; };
+      say = friend ? 'Penta is your friend! Penta will walk with you now. Plant something in your garden.'
+        : `You did it! Penta gave you ${TUTORIAL.gift} stars. Win the challenge and Penta will walk with you.`;
     } else {
       const off = tut.offRoute;
       promptEl.className = `w-prompt guide${tut.phase === 'lead' ? ' compact' : ''}`;
@@ -615,7 +633,7 @@ export function createWorldView({ root, state, engine, isBefriended, onEnter, on
     camera.aspect = w / h;
     camera.fov = w < h ? 52 : 42;
     camera.updateProjectionMatrix();
-    lastPromptKey = '';
+    lastPromptKey = null;
   }
 
   // ---------------- input ----------------
@@ -704,7 +722,7 @@ export function createWorldView({ root, state, engine, isBefriended, onEnter, on
     }
     if (celebrated) audio.fanfare();
     syncCompanion();
-    lastPromptKey = '';
+    lastPromptKey = null;
     lastWaysKey = '-';
   }
 
@@ -722,7 +740,7 @@ export function createWorldView({ root, state, engine, isBefriended, onEnter, on
     // The guide reacts to the first success in its game (see main.js).
     tutorialEvent(name, modeId) {
       if (!tut || tut.phase === 'won') return false;
-      if (name === 'win' && modeId === TUTORIAL.mode) { tut.phase = 'won'; lastPromptKey = ''; return true; }
+      if (name === 'win' && modeId === TUTORIAL.mode) { tut.phase = 'won'; lastPromptKey = null; return true; }
       return false;
     },
     portrait: (def, mood) => portraits.get(def, mood),

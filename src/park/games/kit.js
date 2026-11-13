@@ -5,6 +5,12 @@ export function el(tag, cls, html) {
   if (html != null) e.innerHTML = html;
   return e;
 }
+// One short line says what to do. The longer explanation folds away under
+// "How it works" for anyone who wants it (and stays out of everyone else's way).
+export function instruct(stage, short, more = '') {
+  stage.appendChild(el('p', 'game-instr', short));
+  if (more) stage.appendChild(el('details', 'game-how', `<summary>How it works</summary><p>${more}</p>`));
+}
 export const esc = (s) => String(s).replace(/[&<>"]/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[ch]));
 
 export function button(label, cls = 'ch-btn', onClick) {

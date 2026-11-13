@@ -3,7 +3,7 @@
 // until the wobble (beating) disappears, then say it's in tune. Practice shows
 // the cents needle; in the challenge it is a hint (recorded as assisted).
 // Level 3 asks for a chromatic half step above the reference instead.
-import { el, button, esc } from './kit.js';
+import { el, button, esc, instruct } from './kit.js';
 import { centsLabel, tuningTolerance, beatRate } from './logic.js';
 import { midiToFreq, midiToName } from '../../core/notes.js';
 
@@ -26,9 +26,10 @@ function round(stage, r) {
   let needleShown = r.practice;
   let assisted = false;
 
-  stage.appendChild(el('p', 'game-instr', chromatic
-    ? `Tune the flower <b>one half step above</b> the bell (a chromatic step, ${esc(midiToName(refMidi + 1))}). Slide until it sits cleanly one key higher.`
-    : 'The bell and the flower play together. <b>Slide the flower</b> until the wobble disappears, then tap <b>In tune!</b>'));
+  if (chromatic) instruct(stage, 'Slide the flower <b>one half step above</b> the bell.',
+    `That is a chromatic step: ${esc(midiToName(refMidi + 1))}. Slide until it sits cleanly one key higher.`);
+  else instruct(stage, '<b>Slide the flower</b> until the wobble stops.',
+    'The bell and the flower play together. Two notes that are almost the same wobble; in tune, the wobble disappears. Then tap <b>In tune!</b>');
   const garden = el('div', 'tuning');
   garden.innerHTML = `<div class="tg-bell" aria-hidden="true">🔔<small>${esc(midiToName(refMidi))}</small></div><div class="tg-flower">${FLOWER}</div>
     <div class="tg-wobble" aria-live="off"><span></span></div>`;
@@ -92,6 +93,6 @@ function round(stage, r) {
 
 export default {
   rounds: 4,
-  how: () => 'Slide the flower until the wobble between it and the bell disappears. Practice shows a cents needle.',
+  how: () => 'Slide the flower until the wobble disappears.',
   round,
 };

@@ -20,6 +20,58 @@ test('every game mode in the catalogue has a registered engine with rounds and i
   }
 });
 
+test('every mode card says what you do in one short line', () => {
+  for (const m of allModes().filter((x) => x.engine === 'game')) {
+    const words = GAMES[m.game].how(m.variant).trim().split(/\s+/).length;
+    assert.ok(words <= 12, `${m.id}: ${words} words on its card`);
+  }
+});
+
+// A stage that records what a game puts on screen, enough to read its
+// instruction line without a browser.
+function fakeDom() {
+  const made = [];
+  const node = (tag) => {
+    const n = {
+      tag, className: '', innerHTML: '', textContent: '', children: [], style: { setProperty() {} }, dataset: {}, classList: { add() {}, remove() {}, toggle() {}, contains: () => false },
+      appendChild(c) { this.children.push(c); return c; }, append(...c) { this.children.push(...c); }, prepend(...c) { this.children.unshift(...c); },
+      setAttribute() {}, addEventListener() {}, removeEventListener() {}, querySelector: () => null, querySelectorAll: () => [], focus() {}, getContext: () => null,
+      get firstElementChild() { return this.children[0] ?? null; }, get offsetLeft() { return 0; }, get offsetTop() { return 0; }, get offsetWidth() { return 40; }, get offsetHeight() { return 40; },
+    };
+    made.push(n);
+    return n;
+  };
+  return { made, document: { createElement: node, createElementNS: (_, t) => node(t), querySelector: () => null, body: node('body') } };
+}
+
+test('every game round opens with one short instruction (the detail folds away)', async () => {
+  const saved = globalThis.document;
+  const longest = [];
+  try {
+    for (const m of allModes().filter((x) => x.engine === 'game')) {
+      for (const [level, practice] of [[1, true], [3, false]]) {
+        const dom = fakeDom();
+        globalThis.document = dom.document;
+        const stage = dom.document.createElement('div');
+        const r = {
+          engine: { ctx: null, stopAll() {}, playNote() { return 0; }, playTick() { return 0; }, playSequence() { return []; }, playRhythm() { return { onsets: [] }; }, perfTimeFor: () => 0, now: () => 0 },
+          state: { settings: {} }, settings: { inputLatencyMs: 0 }, level, practice, variant: m.variant, index: 0, total: 4, shared: {}, firstTime: practice,
+          scope: { active: true, later() {}, onCleanup() {}, cancel() {} }, rng: Math.random, feedback() {}, probe() {}, audio: async () => true, done() {}, say() {},
+        };
+        try { GAMES[m.game].round(stage, r); } catch { /* layout code may need a real browser; the instruction is added first */ }
+        const instr = dom.made.filter((n) => n.className === 'game-instr');
+        assert.ok(instr.length >= 1, `${m.id}: has an instruction line`);
+        const text = instr[0].innerHTML.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim();
+        const words = text.split(' ').length;
+        longest.push([words, m.id, text]);
+        assert.ok(words <= 14, `${m.id} (level ${level}): ${words} words — "${text}"`);
+      }
+    }
+  } finally { globalThis.document = saved; }
+  // Before this build the longest opening instruction was 45 words.
+  assert.ok(Math.max(...longest.map((x) => x[0])) <= 14);
+});
+
 test('matchTimes: removes a constant latency, counts misses and extras', () => {
   const exp = [1000, 1500, 2000, 2500];
   const late = exp.map((t) => t + 90);

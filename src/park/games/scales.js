@@ -2,7 +2,7 @@
 // Start on the root crystal; add each next crystal with a whole step, a half
 // step or (pentatonic) a step and a half. Each crystal sounds and shows its
 // spelled name. A wrong step cracks: undo and try again (assisted).
-import { el, button, esc } from './kit.js';
+import { el, button, esc, instruct } from './kit.js';
 import { SCALE_TARGETS, scaleTargetFor, nextScaleNote, scaleRoots, noteName, midiOf } from './logic.js';
 
 function round(stage, r) {
@@ -18,7 +18,9 @@ function round(stage, r) {
   const showPattern = r.practice || r.level <= 1;
   r.probe({ answer: target.steps });
 
-  stage.appendChild(el('p', 'game-instr', `Build a <b>${esc(noteName(root))} ${esc(target.name)}</b> up to the next ${esc(noteName(root))}. Add each crystal with a step.${showPattern ? ` Pattern: <b>${target.steps.map((s) => (s === 2 ? 'W' : s === 1 ? 'H' : 'W+H')).join(' ')}</b> (W = whole step, H = half step).` : ''}`));
+  instruct(stage, `Build <b>${esc(noteName(root))} ${esc(target.name)}</b>, one step at a time.`,
+    `Climb to the next ${esc(noteName(root))}. W is a whole step (two keys); H is a half step (the very next key).`);
+  if (showPattern) stage.appendChild(el('p', 'game-tip', `Pattern: <b>${target.steps.map((s) => (s === 2 ? 'W' : s === 1 ? 'H' : 'W+H')).join(' ')}</b>`));
   const stairs = el('div', 'stairs');
   const controls = el('div', 'ch-actions stair-controls');
   const whole = button('⬆⬆ Whole step', 'ch-btn primary');
@@ -73,6 +75,6 @@ function round(stage, r) {
 
 export default {
   rounds: 3,
-  how: () => 'Climb from the root with whole and half steps. Each crystal sounds as you add it.',
+  how: () => 'Climb from the root with whole and half steps.',
   round,
 };

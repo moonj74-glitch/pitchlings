@@ -189,6 +189,7 @@ export function startChallenge(creature, ctx) {
     body.appendChild(el('div', 'ch-instructions', success
       ? `<b>You befriended ${creature.name}!</b> 🎉<br/>${resultLine}`
       : `Not quite this time — but every musician retries. 💪<br/>${resultLine} — try again!`));
+    ctx.speak?.(success ? `You befriended ${creature.name}!` : 'Not quite this time. Every musician retries.');
 
     if (success) {
       const rng = ctx.rng ?? Math.random;
@@ -210,7 +211,7 @@ export function startChallenge(creature, ctx) {
       ctx.onRewards?.();
       const card = el('div', 'ch-instructions');
       card.innerHTML = `
-        <div class="results-art">${creature.look ? chunkyCreature(creature, { mood: 'awake', celebrate: true }) : creature.emoji}</div>
+        <div class="results-art">${ctx.creatureArt ? ctx.creatureArt(creature, { mood: 'awake', celebrate: true }) : creature.look ? chunkyCreature(creature, { mood: 'awake', celebrate: true }) : creature.emoji}</div>
         <div style="font-size:20px;font-weight:bold">${creature.name} joined your collection!</div>
         <div class="rarity-${rarity}" style="font-weight:bold;text-transform:capitalize">${rarity}</div>
         <div style="margin-top:6px">+${award.shards + bonus} ⭐ &nbsp; +${award.notes} 🎵</div>`;
@@ -236,6 +237,9 @@ export function startChallenge(creature, ctx) {
     actions.append(again, leave);
     body.appendChild(actions);
   }
+
+  // Read-aloud (when the player has switched it on) says the one thing to do.
+  const say = (instr, text) => ctx.speak?.(text ?? instr.textContent);
 
   function nextRound() {
     if (!scope.active || finished) return;
@@ -321,7 +325,8 @@ export function startChallenge(creature, ctx) {
       ? '🧭 Guided practice: up to 3 tries; each miss narrows the choices (12 → 4 → 2). Hinted wins are recorded separately.'
       : '🎯 Test myself: one try, all 12 choices, no hints.');
     // Short on purpose: the answer controls must stay on screen on a phone.
-    instr.innerHTML = `Round ${roundIdx + 1}/${rounds} · Level ${level} — listen, choose a <b>note name</b> and an <b>octave</b>, then tap <b>Check answer</b>.`;
+    instr.innerHTML = `<small class="ch-round">Round ${roundIdx + 1}/${rounds} · Level ${level}</small><b class="ch-do">Which note is it?</b><small>Pick a note name and an octave, then Check answer.</small>`;
+    say(instr, 'Which note is it? Pick a note name and an octave, then tap Check answer.');
 
     const modeRow = el('div', 'mode-row');
     const guidedBtn = el('button', 'ch-btn', '🧭 Guided practice');
@@ -474,6 +479,7 @@ export function startChallenge(creature, ctx) {
         <div class="verdict-detail">${v.detail} <span class="verdict-time">(${(resp / 1000).toFixed(1)}s)</span></div>
         ${v.relation && !res.correct ? `<div class="verdict-detail">${v.relation}</div>` : ''}
         ${res.correct && assisted ? '<div class="verdict-badge">🧭 with hints — recorded separately</div>' : ''}`;
+      ctx.speak?.(`${res.correct ? 'Correct' : 'Incorrect'}. ${v.title}`);
       const listen = el('div', 'verdict-listen');
       const pickedMidi = midiFor(pickedPc, pickedOct);
       listenButton(`🔊 Hear ${res.targetName}`, [midi], listen);
@@ -591,8 +597,9 @@ export function startChallenge(creature, ctx) {
     const beat = 60 / bpm;
 
     instr.innerHTML = steadyMode
-      ? `Round ${roundIdx + 1}/${rounds} · ${bpm} BPM<br/>▶ Follow the steady beat — tap the pad <b>in time</b> with each tick (8 taps).`
-      : `Round ${roundIdx + 1}/${rounds} · ${bpm} BPM<br/>▶ Listen to the rhythm (with a 4-beat count-in), then <b>tap it back</b>. The staff shows the same rhythm.`;
+      ? `<small class="ch-round">Round ${roundIdx + 1}/${rounds} · ${bpm} BPM</small><b class="ch-do">Tap in time with each tick.</b><small>8 taps on the pad.</small>`
+      : `<small class="ch-round">Round ${roundIdx + 1}/${rounds} · ${bpm} BPM</small><b class="ch-do">Listen, then tap it back.</b><small>Four clicks count you in. The staff shows the same rhythm.</small>`;
+    say(instr, steadyMode ? 'Tap in time with each tick.' : 'Listen, then tap it back.');
 
     const playBtn = el('button', 'play-btn', '▶ Play the rhythm');
     const pad = el('div', 'tap-pad hidden', steadyMode ? '🥁 Tap in time!' : '🥁 Tap it back!');
@@ -760,11 +767,12 @@ export function startChallenge(creature, ctx) {
     const levelHold = SING_HOLD_MS[level - 1] ?? 1000;
 
     instr.innerHTML = fromMemory
-      ? `Round ${roundIdx + 1}/${rounds} · Level ${level}<br/>
-         🎼 The note is <b style="font-size:30px;color:#ffd166">${midiToName(target, 'both')}</b><br/>
-         <small>Sing it <b>from memory</b> — no reference is played — and hold it steady. No peeking at a piano! 😉</small>`
-      : `Round ${roundIdx + 1}/${rounds} · Level ${level}<br/>
-         🔊 First <b>listen</b> to the note, then <b>sing it back</b> and hold it steady.`;
+      ? `<small class="ch-round">Round ${roundIdx + 1}/${rounds} · Level ${level}</small>
+         <b class="ch-do">Sing <span style="font-size:30px;color:#ffd166">${midiToName(target, 'both')}</span> from memory.</b>
+         <small>No note is played first. Hold it steady.</small>`
+      : `<small class="ch-round">Round ${roundIdx + 1}/${rounds} · Level ${level}</small>
+         <b class="ch-do">Listen, then sing it back.</b><small>Hold the note steady.</small>`;
+    say(instr, fromMemory ? `Sing ${midiToName(target, 'both')} from memory. Hold it steady.` : 'Listen, then sing it back. Hold the note steady.');
 
     const hearBtn = el('button', 'play-btn', '▶ Hear the note');
     const singBtn = el('button', 'ch-btn primary hidden', '🎙️ Sing it now');
