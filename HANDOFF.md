@@ -1,3 +1,151 @@
+# Pitchlings — a living world, fewer words, a real first five minutes (PITCHLINGS PREDEPLOYv10 proposal → v11 return)
+
+Date: November 13, 2026. Branch `claude/adoring-bell-qnl0a6`, built from `d224bdd` (code `df4f55f`,
+v0.5.0) to **v0.6.0**. Candidate code checkpoint: **`97e39e1`** (v0.6.0). Jason approved items 1–3 of
+the v10 proposal as one build ("Do it"); items 4–6 (reasons to come back, real-phone trust,
+housekeeping) wait until Jason has played this. Nothing was merged, deployed or published; both
+existing previews are untouched.
+
+## What changed
+
+**1. The world feels alive**
+
+- **Sound in the world**, on its own channel: a soft breeze with the odd bird (no pitch), footsteps,
+  each creature's tune as you come within about nine metres, and a fanfare when a creature becomes
+  your friend. The channel shuts the moment any panel covers the world, when the tab goes to the
+  background, and when the Sound switch is off; activity launch also silences anything still ringing.
+- **Creatures are the stars.** The camera is closer and lower, and moves in to frame you and the
+  creature at a station. Creatures turn to face you, hop when you arrive, and a new friend spins in
+  a burst of stars. **One befriended creature walks behind you** (newest by default; choose in
+  📖 Creatures → 🚶 Walk with me). It waits on its own platform when you are at its station.
+- **Sign clutter is gone.** Only the nearest station shows its name; the boards at a crossing show
+  only while you are walking, and give way to one button per path, placed at the edge of the screen
+  that path leads to.
+- **Each region has its own look**: its own ground colour, plus mushrooms (Pitch Grove), drums and
+  boulders (Rhythm Valley), columns and lavender (Harmony Highlands), glowing crystals (Scale
+  Caverns), pennants and roses (Composition Kingdom), sunflowers (home), and a few low hills.
+
+**2. Fewer words, faster to the fun**
+
+- Every round opens with **one short line** (longest now 14 words; Starfall's was 45). The rest
+  folds away under **How it works**. Mode cards say what you do in one line.
+- **Starfall Landing**: the eight steps are a staircase rising to the right, so step 1 (home) is
+  always on screen (in phone landscape the words and button sit beside it). A first-timer's one big
+  button is **👀 Show me**, a five-second demo, which then becomes **▶ Drop the star**. The demo
+  uses a different step from the one being asked.
+- A first visit to a one-game station **starts a practice round at once**; **🏆 Challenge** is one tap
+  from any practice result.
+- **🗣️ Read aloud** in the top bar (off until tapped) speaks instructions and results with the
+  device's own voice. It stops when the microphone listens.
+- The **3D creature** you met in the world is the picture on station cards, mode cards, results and
+  in the Creatures book.
+
+**3. A real first five minutes**
+
+- A brand-new player is met at the plaza by **Penta** (the Pentatonic creature) instead of a text
+  box: "Hi! I'm Penta. Drag anywhere to walk — follow me to my bells!" Penta walks a few steps
+  ahead and waits if you wander; **🚶 Walk with Penta** does the walking for you; **Skip** ends it.
+- At the bells, **▶ Play** goes straight into an echo round (three bells, lights on, no microphone).
+  The first correct echo earns **10 ⭐** once. Penta's card then offers the **🏆 Challenge**; winning
+  it makes Penta a friend who walks with you, and the card offers **🏡 Walk to My Garden**.
+- The garden is no longer an empty, unaffordable field: a **free Flower Patch** is waiting, and
+  the stars from the first few minutes buy a second piece.
+
+## New decisions in this build (Jason to judge)
+
+- **Penta as the guide**, its nickname and lines, its route (plaza → West Fork → Pitch Grove →
+  Chorus of Echoes), the 10 ⭐ gift (only on the guided path; Skip forgoes it), and that the guide
+  appears only for a player with no friends who has not been greeted.
+- **Companion rules**: newest friend by default, chosen in the Creatures book, about half size,
+  follows your trail a step and a half behind, stays on its platform at its own station.
+- **World sound**: what plays and when; each creature's tune at most once every 14 seconds,
+  **moved to a different key every time** (up to five half steps either way) and the fanfare and
+  Penta's hello in random keys, so the world never hands out a fixed reference note before a
+  note-naming or singing round. The bed has no pitch.
+- **Camera**: closer and lower, frames the station, leans slightly ahead when walking, and slides
+  clear of the card in phone landscape. Reduced-motion devices get no lean and no celebration spin.
+- **Tall landmarks moved** north of their paths (note tree, drum hut, crystal cave, castle), so
+  nothing tall stands between the camera and the walker.
+- **Starter Flower Patch**: free, once, to anyone whose garden and inventory are both empty — that
+  includes an existing player who never bought anything. Nobody loses anything.
+- **The welcome text box is gone in the 3D world** (Penta replaces it). Its two notices moved to
+  the title screen in two short lines: the microphone is used only on the device and never
+  recorded or sent; progress saves on the device and backups are in Settings. The microphone dialog
+  and Settings still say the same before any microphone use.
+- **Straight-to-practice** on a first visit to a one-game station, and **Done** on a practice result
+  closing a one-game station back to walking.
+- **Starfall staircase**: each step is the full height of its column but narrower than before
+  (about 40 px wide on an iPhone 13 profile, 31 px on a 320 px phone; 46–186 px tall).
+- The **wording** of every shortened instruction and mode card.
+- Read-aloud uses the browser's built-in speech; which voice it gets depends on the device.
+
+## Save and safety
+
+New save fields `world.greeted`, `world.gift`, `world.companion` and `settings.readAloud`, all
+sanitised on load; older saves gain safe defaults and keep everything else. No existing key was
+renamed or removed. Scoring rules are unchanged: nothing is scored on silence, denied microphone or
+failed playback; practice, the demo and the guide never award a creature; assisted and unaided
+results stay separate; awards are once per run. The microphone is untouched by this build.
+
+## Verification on this candidate
+
+Evidence kinds: **unit** = Node tests; **browser** = headless Chromium with software WebGL (about
+3–5 frames a second) driving the real interface; **emulated** = Playwright iPhone 13 portrait or
+landscape device profiles (touch, size, pixel ratio) — not a physical phone; **simulated
+microphone** = the pitch tracker replaced by a scripted one. **No physical device was used, and
+nobody has listened to this build**: sound checks read the audio graph, they do not judge how it
+sounds.
+
+The full pass ran on code `6c4ed69`. One change came after it (`97e39e1`: station cards ended in
+two full stops); the world-facing scripts marked † were run again on `97e39e1`.
+
+| Check | Kind | Result |
+|---|---|---|
+| Unit suite, 309 tests (was 292). New: guide target and route, gift once, guide stays ahead / waits / never walks back, companion trail and choice, direction buttons never collide, regions, world channel routing and silence, every creature tune changes key in full, read-aloud text and switch, new save fields, every round's instruction ≤ 14 words, every mode card ≤ 12 words, station card sentence | unit | pass |
+| `npm run check`: tests, build, dist verification — 5 files, 985 kB (277 kB gzipped; budget 350 kB) | unit / build | pass |
+| **New-player journey**: greeting with no text box → drag to walk (guide stays ahead) → Walk with Penta → arrive → ▶ Play goes straight into an echo round with no menu, world sound off → first correct echo +10 ⭐, second echo no second gift → thank-you card → 🏆 Challenge from the card, all rounds won → Penta befriended, 3D portrait on results → card offers the garden → Penta walks behind you (under 2 m) → garden: free Flower Patch owned and placed for 0 ⭐ → reload: no guide, friend, stars, garden and position kept, no second gift | emulated iPhone 13 portrait † and landscape †; browser 320×568 and 1280×800 | pass ×4 |
+| **Skip**: guide ends for good, card clears, no gift stars, Flower Patch still given | same four | pass |
+| **Existing save** (2 friends, 37 ⭐, a Bell Tower): no guide, nothing added or removed, newest friend walks; choosing Octave in the Creatures book changes and saves the companion; all 23 creatures show a 3D portrait | same four | pass |
+| **Read-aloud**: off by default; on speaks its confirmation and a game's instruction ("Tap the stone where ONE is, the first strong beat."); off again; setting saved | same four (speech engine replaced by a recorder; no voice was heard) | pass |
+| **World sound channel** †: open while walking; every creature-tune note on the way goes through it; closed (gain 0) in Note Names with no world sound for 6 s; reopens on close; closed by a park game, theory, composer, Creatures and Settings; closed in the background; the Sound switch mutes everything | browser 1280×800 (audio graph values) | pass |
+| **All 22 game modes**: entry (mode card, or straight to practice at one-game stations), a correct practice round, every challenge round won, results, the same creature awarded as in v0.5.0, return to the same place | browser 390×844 | 22/22 |
+| **First screen of each game** (22 modes): the instruction and the first control are on screen | emulated iPhone 13 portrait | 22/22; 20 need no scrolling at all |
+| same | browser 320×568 | instruction 22/22; first control 20/22 (Weave a second voice and Crystal Stairs need a scroll) |
+| same | emulated iPhone 13 landscape | instruction 22/22; first control 14/22 — phone landscape still scrolls in most games, as it did before this build |
+| **Starfall** †: all eight steps and the button on screen without scrolling; demo runs about 5 s, shows a different step from the answer, scores nothing; a round is then answered | emulated portrait and landscape; browser 320×568 | pass |
+| **Regression**: Note Names guided, Tap-Back, Sing It Back and Memory Stone (simulated microphone), microphone denial unscored, theory creatures, garden, composer save and edit, a lost run, a duplicate win, cancel, background during a timing game, restart identical, backup export / invalid import / fresh-profile restore, legacy save, keyboard walking with reduced motion, touch targets and overflow of the world HUD at four sizes | browser, simulated microphone | pass |
+| **All 21 stations** †: Places → walk → card → Play → the right panel → close → same station and same camera | browser 1280×800 | 21/21 on `6c4ed69`. On `97e39e1`: 21/21 for station, card, panel and return; 20/21 for the camera reading — Off-Beat Hop was read while the camera was still settling in the slow test browser. Re-checked on its own: once settled, the camera is identical before, during and after the activity. |
+| One continuous journey with reload †; phone-style drag, direction button and tap walking †; Note Names answer flow at three sizes | browser / emulated | pass |
+| Physical iPhone, a real speaker, a real microphone, a real voice | physical | **not performed** |
+
+## Limits and things not verified
+
+- **No physical device and no listening.** How loud the breeze, footsteps and tunes are against
+  each other, whether tunes come too often, and what the read-aloud voice sounds like on iOS are
+  all Jason's to judge.
+- **Frame rate on a real phone** with the added scenery was not measured (software rendering at
+  3–5 frames a second says nothing about it). While a panel covers the world the 3D scene is now
+  redrawn about once a second instead of every frame, to leave timing games the whole frame.
+- **Phone landscape** still scrolls in most games (Starfall is fixed). On a 320 px wide phone two
+  games need a scroll to reach the first control.
+- **Narrow targets**: Starfall's steps are 40 px wide on an iPhone 13 profile and 31 px on a
+  320 px phone (46–186 px tall). Unchanged from before: Tritone stones 43 px wide, Homecoming
+  bells 40 px wide, Mode Lantern arrows 40 px tall.
+- The browser test scripts still live outside the repository (item 6 of the proposal).
+
+## Files
+
+- Reference pictures of this build (emulated iPhone 13, half size): `docs/living-world-reference/`.
+- Built runtime of `97e39e1`: `dist/` (5 files). SHA-256: `index.html` 97c29781…ac59e,
+  `assets/index-D7rK-Ti-.js` c5b28250…69704, `assets/index-Daqqf4Z8.css` bd63b621…2c248,
+  `assets/main-B7PnmjFi.js` e1c9dfd3…df0c8, `assets/worldView-DPDMGVUC.js` 9c6d34aa…ed57d.
+
+## Waiting for Jason (not built)
+
+Items 4–6 of the v10 proposal: reasons to come back, trust on a real phone, and housekeeping
+(test scripts into the repo, 3D garden). Nothing from them is in this build.
+
+
 # Pitchlings — walkable 3D world + repaired answers (PITCHLINGS PREDEPLOYv6 build → v7 return)
 
 Date: November 11, 2026. Branch `claude/adoring-bell-qnl0a6`, built from `e1bfec3` (code `bbd33f6`,
