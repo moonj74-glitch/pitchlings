@@ -198,6 +198,8 @@ export function createWorldView({ root, state, engine, isBefriended, onEnter, on
   let comp = null; // the befriended creature walking with the player
   let tut = null;  // the first-time guide
 
+  // People who ask their device for less motion get no spinning and no camera lean.
+  const calm = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
   const pointNow = () => pointOf(pos);
   const isAwake = (def) => !def || isBefriended(def.id) || awakeOverride.has(def.id);
   for (const s of world.stations.values()) s.wasFriend = s.def ? isBefriended(s.def.id) : true;
@@ -538,7 +540,7 @@ export function createWorldView({ root, state, engine, isBefriended, onEnter, on
       if (s.def) {
         const celebrating = (s.celebrateUntil ?? 0) > now;
         const g = s.creature.group;
-        g.rotation.y = celebrating ? g.rotation.y + dt * 9 : lerpAngle(g.rotation.y, d < 8 ? Math.atan2(p.x - s.pos.x, p.z - s.pos.z) : s.homeYaw, dt * 5);
+        g.rotation.y = celebrating && !calm ? g.rotation.y + dt * 9 : lerpAngle(g.rotation.y, d < 8 ? Math.atan2(p.x - s.pos.x, p.z - s.pos.z) : s.homeYaw, dt * 5);
         g.position.y = 0.44 + (celebrating ? Math.abs(Math.sin(t * 9)) * 0.5
           : (s.waveUntil ?? 0) > now ? Math.abs(Math.sin(t * 11)) * 0.18
             : (s.singUntil ?? 0) > now ? Math.abs(Math.sin(t * 6)) * 0.06 : 0);
@@ -587,7 +589,7 @@ export function createWorldView({ root, state, engine, isBefriended, onEnter, on
     const up = (portrait ? 9.6 : 6.8) * zoom;
     const fx = nearStation ? p.x + (nearStation.pos.x - p.x) * 0.45 : p.x;
     const fz = nearStation ? p.z + (nearStation.pos.z - p.z) * 0.45 : p.z;
-    const lead = moving ? 2.4 : 0;
+    const lead = moving && !calm ? 2.4 : 0;
     const ka = Math.min(1, dt * 1.8);
     ahead.x += ((stepLen ? dx / stepLen : 0) * lead - ahead.x) * ka;
     ahead.z += ((stepLen ? dz / stepLen : 0) * lead - ahead.z) * ka;
