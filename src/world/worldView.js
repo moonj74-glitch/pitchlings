@@ -656,6 +656,11 @@ export function createWorldView({ root, state, engine, isBefriended, onEnter, on
   const goQuiet = () => audio.update(false, performance.now());
   document.addEventListener('visibilitychange', () => { if (document.hidden) { releaseAll(); goQuiet(); } });
   window.addEventListener('pagehide', goQuiet);
+  // A panel covering the world makes it inert: shut the channel at that moment,
+  // not on the next drawn frame (a slow device may take a while to draw one).
+  if (typeof MutationObserver === 'function') {
+    new MutationObserver(() => { if (root.hasAttribute('inert')) goQuiet(); }).observe(root, { attributes: true, attributeFilter: ['inert'] });
+  }
 
   const raycaster = new THREE.Raycaster();
   const ndc = new THREE.Vector2();
@@ -737,6 +742,7 @@ export function createWorldView({ root, state, engine, isBefriended, onEnter, on
     show() { root.classList.remove('hidden'); visible = true; last = performance.now(); lastSize = ''; if (!raf) raf = requestAnimationFrame(frame); },
     hide() { root.classList.add('hidden'); visible = false; keys.clear(); audio.update(false, performance.now()); },
     refresh,
+    quiet: goQuiet,
     walkTo(activityOrNode) {
       const n = nodeById(activityOrNode) ?? NODES.find((x) => x.activity === activityOrNode);
       return n ? walkToNode(n.id) : false;
