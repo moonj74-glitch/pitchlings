@@ -651,7 +651,11 @@ export function createWorldView({ root, state, engine, isBefriended, onEnter, on
   // Interrupted input (app switch, call, lock screen, focus loss): never keep walking.
   const releaseAll = () => { keys.clear(); stick = null; holdForRelease = false; stickEl.classList.add('hidden'); };
   window.addEventListener('blur', releaseAll);
-  document.addEventListener('visibilitychange', () => { if (document.hidden) releaseAll(); });
+  // In the background the frame loop stops, so the world channel is shut here
+  // (on the audio clock) — the breeze must not keep playing behind a locked screen.
+  const goQuiet = () => audio.update(false, performance.now());
+  document.addEventListener('visibilitychange', () => { if (document.hidden) { releaseAll(); goQuiet(); } });
+  window.addEventListener('pagehide', goQuiet);
 
   const raycaster = new THREE.Raycaster();
   const ndc = new THREE.Vector2();

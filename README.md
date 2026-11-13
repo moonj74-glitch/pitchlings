@@ -61,22 +61,34 @@ microphone test** — see HANDOFF.md.
 
 ## How to play (mobile-first)
 
+- **First time:** Penta, a star-shaped creature, meets you at the plaza and leads you to its bells
+  (walk yourself, or tap **Walk with Penta**; **Skip** is always there). Your first echo earns 10 ⭐;
+  win Penta's challenge and Penta walks with you. A free Flower Patch waits in your garden.
 - **The world:** a small 3D island. From Tonic Plaza, paths lead to Pitch Grove (west), Rhythm
   Valley (east), Harmony Highlands (north, through the gate), Scale Caverns and Composition Kingdom
-  (south-west and south-east) and your Home garden (south). Fences, planting and signposts show
-  where the paths go.
+  (south-west and south-east) and your Home garden (south). Each region has its own ground colour
+  and scenery (mushrooms, drums, columns, crystals, pennants, sunflowers).
+- **It is alive:** creatures turn to you and play their tune as you come near (in a different key
+  every time), you hear your footsteps and a soft breeze, and a new friend celebrates. A befriended
+  creature walks behind you; choose which one in 📖 Creatures → **Walk with me**. The world goes
+  silent whenever an activity is open, so nothing can give an answer away.
 - **Walking:** drag anywhere on the screen like a joystick, or use the arrow keys / WASD. The avatar
-  stays on the paths. Where two ways match your direction it stops and arrow buttons name each way;
-  it also stops at every station until you let go. Tap a station or a spot near a path to walk there.
+  stays on the paths. When you stop where paths meet, a button for each way appears at the edge of
+  the screen it leads to; it also stops at every station until you let go. Tap a station or a spot
+  near a path to walk there.
 - **Stations:** stand at one to see what it teaches, **▶ Play** (or Enter) and **🔊 Hear it**.
   Activities open as panels; closing one leaves you exactly where you were.
 - **Bottom bar:** 🧭 Places (every activity — choose one and you walk there) · 📖 Creatures ·
   🏡 Garden (walks you home). Without WebGL the game falls back to the earlier park menus.
 - **Note Names:** tap a note name and an octave (they only select — the line under them says
   "Your answer: C4"), then **✔ Check answer**. The verdict says Correct or Incorrect.
-- **Every park game** opens on its modes: **🧭 Practice** (unscored, hints) and **🏆 Challenge**
-  (3–5 rounds). Each round waits for you, says right or wrong, lets you compare by ear, and narrows
-  hints on a miss; hinted wins are recorded separately. Winning (60 %+) befriends the creature once.
+- **Every park game** has **🧭 Practice** (unscored, hints) and **🏆 Challenge** (3–5 rounds). A
+  first visit to a one-game station starts a practice round straight away; the challenge is one tap
+  from any practice result. Each round opens with one short line (the rest folds away under **How it
+  works**), waits for you, says right or wrong, lets you compare by ear, and narrows hints on a miss;
+  hinted wins are recorded separately. Winning (60 %+) befriends the creature once.
+- **🗣️ Read aloud** (top bar, off until you turn it on) speaks instructions and results with the
+  device's own voice. Nothing is sent anywhere. It stops when the microphone listens.
 - **Pitch Grove:** Note Names, Starfall Landing (intervals, octave; Tritone Rift), Tuning Garden
   (cents), Chorus of Echoes (echo a call; weave a second voice), Sing It Back, Memory Stone.
 - **Rhythm Valley:** Rhythm Tap-Back, Tempo Track (keep the beat; Allegro/Adagio dial), Meter March
@@ -105,7 +117,11 @@ src/
   world/paths.js      pure: the path network, constrained walking, junction choices, routes
   world/scene.js      three.js island, paths, fences, planting, landmarks, stations, signs
   world/creature3d.js modelled 3D creatures from each creature's look
-  world/worldView.js  renderer, avatar, follow camera, input, station prompt, junction arrows
+  world/worldView.js  renderer, avatar, follow camera, input, station prompt, direction buttons
+  world/worldAudio.js world sound on its own channel (bed, footsteps, creature tunes, fanfare)
+  world/follow.js     pure: the first-time guide's route and the walking companion's trail
+  world/portraits.js  pictures of the 3D creatures for cards and panels
+  ui/speech.js        read-aloud (Web Speech API, on-device)
   park/catalog.js     pure: zones -> activities -> modes (the finite inventory), location migration
   park/progress.js    pure: once-only awards, practice stats, theory-goal creatures, songs
   park/backup.js      pure: backup export/import validation and safe restore

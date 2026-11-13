@@ -145,6 +145,7 @@ function launch(activityId, modeId, opts = {}) {
   if (!a) return;
   closeAllSheets();
   speech.cancel();
+  engine.stopAll?.(); // nothing from the world (a tune, a fanfare, a demo) may sound into an activity
   const mode = (modeId && a.modes.find((m) => m.id === modeId)) || a.modes[0];
   state.park.lastActivity = a.id;
   state.park.lastMode = modeId ? mode.id : null;
