@@ -193,6 +193,7 @@ export function createWorldView({ root, state, engine, isBefriended, onEnter, on
   let lastWaysKey = '';
   let lastPromptKey = null; // null forces the card to be drawn again
   let holdForRelease = false; // arrived at a station: wait until the input is let go
+  let lastCoveredDraw = 0;
   const awakeOverride = new Set(); // creatures awake for this session (the guide)
   const trail = createTrail(8);
   let comp = null; // the befriended creature walking with the player
@@ -483,6 +484,12 @@ export function createWorldView({ root, state, engine, isBefriended, onEnter, on
     if (!visible || document.hidden) { audio.update(false, now); return; }
     const paused = root.hasAttribute('inert');
     audio.update(!paused, now);
+    if (paused) {
+      // Covered by a panel: leave the activity (often a timing game) the whole
+      // frame, and only refresh the dimmed picture behind it about once a second.
+      if (now - lastCoveredDraw < 1000) return;
+      lastCoveredDraw = now;
+    }
     const before = pointNow();
     if (!paused) {
       const dir = inputDir();

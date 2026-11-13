@@ -9,7 +9,8 @@ import { NODES, nodeById, neighbours, unitDir, route } from '../src/world/paths.
 import { octantFor, OCTANT_NAMES, REGIONS } from '../src/world/scene.js';
 import { createWorldAudio } from '../src/world/worldAudio.js';
 import { ZONES, activityById } from '../src/park/catalog.js';
-import { creatureById } from '../src/game/data/creatures.js';
+import { creatureById, CREATURES } from '../src/game/data/creatures.js';
+import { playCreatureDemo } from '../src/park/demos.js';
 import { speakable, createSpeech } from '../src/ui/speech.js';
 import { defaultState, migrate } from '../src/core/storage.js';
 import { AudioEngine } from '../src/audio/engine.js';
@@ -223,6 +224,26 @@ test('world tunes move to a different key each time (no fixed reference pitch)',
     seen.add(played[0]);
   }
   assert.ok(seen.size >= 4, `expected different keys, got ${[...seen]}`);
+});
+
+test('every creature tune can be moved to another key in full (no part stays at its written pitch)', () => {
+  for (const def of CREATURES) {
+    const run = (opts) => {
+      const engine = engineWithMock();
+      const notes = [];
+      const real = engine.playNote.bind(engine);
+      engine.playNote = (midi, o) => { notes.push(midi); return real(midi, o); };
+      const tones = [];
+      engine.startTone = (...a) => { tones.push(a); return { stop() {}, setFreq() {}, setGain() {} }; };
+      playCreatureDemo(engine, def, opts);
+      return { notes, tones };
+    };
+    const plain = run({ stop: false });
+    const moved = run({ stop: false, transpose: 3, gain: 0.4 });
+    assert.equal(moved.notes.length, plain.notes.length, def.id);
+    assert.deepEqual(moved.notes, plain.notes.map((n) => n + 3), `${def.id}: every note moves with the key`);
+    assert.equal(moved.tones.length, 0, `${def.id}: no continuous tone escapes the key change`);
+  }
 });
 
 // ---------------- read-aloud ----------------
