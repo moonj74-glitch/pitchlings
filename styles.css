@@ -825,9 +825,18 @@ body.in-settlement #toast-area { top: calc(var(--top) + 64px); }
 @keyframes sfPress { 50% { scale: .8; } }
 .sf-caption { position: absolute; left: 2px; top: 52px; width: 46%; margin: 0; font-size: 16px; font-weight: 900; line-height: 1.2; text-align: left; pointer-events: none; }
 @media (prefers-reduced-motion: reduce) { .sf-star, .sf-hand { transition: none; } .sf-star.falling, .sf-hand.press { animation: none; } }
+/* phone landscape: the words and the button on the left, the staircase on the right — nothing scrolls */
+@media (orientation: landscape) and (max-height: 520px) {
+  .game-stage.gs-starfall:has(> .starfall) { display: grid; grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.2fr); column-gap: 16px; row-gap: 8px; align-items: center; justify-items: center; }
+  .gs-starfall > .starfall { grid-column: 2; grid-row: 1 / span 3; }
+  .gs-starfall .sf-stairs { height: 196px; }
+  .gs-starfall .sf-rung { height: calc(44px + var(--i) * 16px); }
+  .gs-starfall .sf-caption { top: 44px; }
+}
 /* the fold-away explanation under each game's one-line instruction */
 .game-how { width: 100%; max-width: 480px; font-size: 13px; line-height: 1.4; text-align: center; opacity: .92; margin-top: -6px; }
-.game-how summary { display: inline-block; cursor: pointer; padding: 6px 12px; border-radius: 999px; font-weight: 800; list-style: none; text-decoration: underline; text-underline-offset: 3px; }
+/* a small-looking link with a full-size tap area (the padding is given back as negative margin) */
+.game-how summary { display: inline-block; cursor: pointer; padding: 13px 16px; margin: -9px 0; border-radius: 999px; font-weight: 800; list-style: none; text-decoration: underline; text-underline-offset: 3px; }
 .game-how summary::-webkit-details-marker { display: none; }
 .game-how summary:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
 .game-how p { margin: 4px 0 0; }

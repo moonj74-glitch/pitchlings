@@ -199,6 +199,8 @@ export function createWorldView({ root, state, engine, isBefriended, onEnter, on
   let comp = null; // the befriended creature walking with the player
   let tut = null;  // the first-time guide
 
+  // Phone landscape puts the card beside the view (the same rule as the stylesheet).
+  const sideCard = typeof matchMedia === 'function' ? matchMedia('(orientation: landscape) and (max-height: 520px)') : { matches: false };
   // People who ask their device for less motion get no spinning and no camera lean.
   const calm = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
   const pointNow = () => pointOf(pos);
@@ -597,13 +599,13 @@ export function createWorldView({ root, state, engine, isBefriended, onEnter, on
     const fx = nearStation ? p.x + (nearStation.pos.x - p.x) * 0.45 : p.x;
     const fz = nearStation ? p.z + (nearStation.pos.z - p.z) * 0.45 : p.z;
     const lead = moving && !calm ? 2.4 : 0;
-    const ka = Math.min(1, dt * 1.8);
+    const ka = Math.min(1, dt * (moving ? 1.8 : 4.5)); // lean in gently, come to rest promptly
     ahead.x += ((stepLen ? dx / stepLen : 0) * lead - ahead.x) * ka;
     ahead.z += ((stepLen ? dz / stepLen : 0) * lead - ahead.z) * ka;
     // When the card sits beside the view (phone landscape), slide the view
     // over so the walker stands in the open part, not under the card.
     let side = 0;
-    if (!portrait && !promptEl.classList.contains('hidden') && promptEl.offsetLeft > root.clientWidth * 0.25) {
+    if (sideCard.matches && !promptEl.classList.contains('hidden')) {
       const halfW = Math.hypot(back, up - 0.9) * Math.tan((camera.fov * Math.PI) / 360) * camera.aspect;
       side = (1 - promptEl.offsetLeft / root.clientWidth) * halfW;
     }
