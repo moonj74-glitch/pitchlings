@@ -142,18 +142,69 @@ export function createWorldView({ root, state, engine, isBefriended, onEnter, on
       <div class="w-ways" role="group" aria-label="Paths from here"></div>
       <div class="w-prompt hidden" role="group" aria-label="Here"></div>
       <div class="w-stick hidden" aria-hidden="true"><i></i></div>
+      <div class="w-lost hidden" role="alert"><p>The 3D view stopped on this device. Your progress is saved.</p><button type="button" class="wp-play">↻ Reload the world</button></div>
     </div>`;
   const canvas = root.querySelector('.w-canvas');
   const whereEl = root.querySelector('.w-where');
   const promptEl = root.querySelector('.w-prompt');
   const waysEl = root.querySelector('.w-ways');
   const stickEl = root.querySelector('.w-stick');
+  const lostEl = root.querySelector('.w-lost');
+  lostEl.querySelector('button').onclick = () => location.reload();
 
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+  // Quality steps for slower phones: sharpness first, then shadows. The game
+  // starts sharp and steps down (never back up) if frames keep taking too long.
+  const QUALITY = [
+    { pixelRatio: 2, shadows: true }, { pixelRatio: 1.5, shadows: true },
+    { pixelRatio: 1.25, shadows: true }, { pixelRatio: 1, shadows: false },
+  ];
+  const pinned = /[?&]quality=high\b/.test(location.search); // for screenshots and tests
+  let quality = 0;
+  let slowFrames = 0, sampleFrames = 0, sampleMs = 0;
+  const applyQuality = () => {
+    const q = QUALITY[quality];
+    renderer.setPixelRatio(Math.min(q.pixelRatio, window.devicePixelRatio || 1));
+    if (renderer.shadowMap.enabled !== q.shadows) {
+      renderer.shadowMap.enabled = q.shadows;
+      scene.traverse((o) => { if (o.material) o.material.needsUpdate = true; });
+    }
+    lastSize = '';
+  };
+  // Called once per drawn frame while walking in the open (not under a panel).
+  const watchSpeed = (ms) => {
+    if (pinned || quality >= QUALITY.length - 1) return;
+    sampleFrames++; sampleMs += ms;
+    if (sampleFrames < 45) return;
+    const avg = sampleMs / sampleFrames;
+    sampleFrames = 0; sampleMs = 0;
+    slowFrames = avg > 30 ? slowFrames + 1 : 0; // under about 33 frames a second
+    if (slowFrames >= 2) { quality++; slowFrames = 0; applyQuality(); }
+  };
   renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   renderer.outputColorSpace = THREE.SRGBColorSpace;
+  // Phones can take the graphics context away (memory pressure, a long time in
+  // the background). Wait for it to come back; if it does not, offer a reload —
+  // progress is saved all the time, so nothing is lost.
+  let lostTimer = 0;
+  canvas.addEventListener('webglcontextlost', (e) => {
+    e.preventDefault();
+    contextLost = true;
+    audio?.update(false, performance.now());
+    clearTimeout(lostTimer);
+    lostTimer = setTimeout(() => {
+      if (!contextLost) return;
+      lostEl.classList.remove('hidden');
+    }, 4000);
+  });
+  canvas.addEventListener('webglcontextrestored', () => {
+    contextLost = false;
+    clearTimeout(lostTimer);
+    lostEl.classList.add('hidden');
+    applyQuality();
+  });
   const scene = new THREE.Scene();
   scene.add(new THREE.HemisphereLight(0xffffff, 0x7fbf86, 1.9));
   const sun = new THREE.DirectionalLight(0xfff4e0, 2.4);
@@ -194,6 +245,8 @@ export function createWorldView({ root, state, engine, isBefriended, onEnter, on
   let lastPromptKey = null; // null forces the card to be drawn again
   let holdForRelease = false; // arrived at a station: wait until the input is let go
   let lastCoveredDraw = 0;
+  let last0 = performance.now();
+  let contextLost = false;
   const awakeOverride = new Set(); // creatures awake for this session (the guide)
   const trail = createTrail(8);
   let comp = null; // the befriended creature walking with the player
@@ -484,8 +537,11 @@ export function createWorldView({ root, state, engine, isBefriended, onEnter, on
     const dt = Math.min(0.1, (now - last) / 1000); // slow devices still walk at full speed
     last = now;
     if (!visible || document.hidden) { audio.update(false, now); return; }
+    if (contextLost) return;
     const paused = root.hasAttribute('inert');
     audio.update(!paused, now);
+    if (!paused) watchSpeed(now - last0);
+    last0 = now;
     if (paused) {
       // Covered by a panel: leave the activity (often a timing game) the whole
       // frame, and only refresh the dimmed picture behind it about once a second.
@@ -780,6 +836,7 @@ export function createWorldView({ root, state, engine, isBefriended, onEnter, on
       return { stations: [...world.stations.values()].filter((s) => s.group.visible && s.sign.visible).length, signposts: world.signposts.filter((s) => s.sprite.visible).length };
     },
     get sound() { return { active: audio.active, bus: audio.busGain }; },
+    get quality() { return { level: quality, ...QUALITY[quality], pinned, lost: contextLost }; },
     renderer,
   };
 }

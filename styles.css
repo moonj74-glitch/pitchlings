@@ -1113,3 +1113,8 @@ body.in-world #dock { grid-template-columns: repeat(3, 1fr); }
 .mc-how { opacity: 0.92; }
 /* the top bar on narrow phones: the microphone setup lives in Settings */
 @media (max-width: 400px) { #btn-mic { display: none !important; } }
+/* the graphics context did not come back: a calm card with a reload button */
+.w-lost { position: absolute; left: 50%; top: 40%; transform: translate(-50%, -50%); width: min(340px, calc(100% - 32px)); padding: 14px; border-radius: 20px; background: #fff; border: 3px solid var(--teal); text-align: center; box-shadow: 0 10px 26px rgba(31,59,54,0.25); }
+.w-lost.hidden { display: none; }
+.w-lost p { margin: 0 0 10px; font-weight: 800; }
+.w-lost .wp-play { width: 100%; }

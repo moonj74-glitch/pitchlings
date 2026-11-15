@@ -22,6 +22,7 @@ Playwright and its Chromium must already be installed (they are in Claude Code c
 | `stations` | every station: walk there, its card, Play, the right panel, back to the same spot |
 | `journey`, `phone`, `keyboard`, `answer` | walking by keys, drag and buttons; the Note Names answer flow |
 | `timing` | the tap-along timing check saves the right allowance, stops if Settings closes, and a late tapper then wins a timing game |
+| `perf` | draw calls and triangles per frame at four places; the 3D view survives losing its graphics context, and offers a reload if it does not come back |
 | `regions` | pictures of each region (not a test) |
 
 Simulated microphone and a speech recorder stand in for real hardware. None of this replaces

@@ -16,7 +16,7 @@ const opts = which === 'desktop' ? { viewport: { width: 1280, height: 800 }, dev
   const p = await ctx.newPage();
   const errors = [];
   p.on('pageerror', (e) => errors.push(e.message));
-  await p.goto((process.env.PITCHLINGS_URL || 'http://localhost:8080/'));
+  await p.goto((process.env.PITCHLINGS_URL || 'http://localhost:8080/') + '?quality=high');
   await p.waitForSelector('#btn-start:not([disabled])');
   await p.click('#btn-start');
   await p.waitForFunction(() => window.__pitchlings?.world, null, { timeout: 30000 });

@@ -5,11 +5,11 @@
 import * as THREE from 'three';
 
 const geo = {
-  sphere: new THREE.SphereGeometry(1, 28, 20),
+  sphere: new THREE.SphereGeometry(1, 22, 16),
   lowSphere: new THREE.SphereGeometry(1, 14, 10),
   cone: new THREE.ConeGeometry(1, 1, 18),
   cyl: new THREE.CylinderGeometry(1, 1, 1, 16),
-  half: new THREE.SphereGeometry(1, 28, 14, 0, Math.PI * 2, 0, Math.PI / 2),
+  half: new THREE.SphereGeometry(1, 22, 11, 0, Math.PI * 2, 0, Math.PI / 2),
 };
 const mats = new Map();
 export function mat(color, opts = {}) {

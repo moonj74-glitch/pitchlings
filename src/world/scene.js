@@ -8,6 +8,7 @@ import { ZONES, activityById } from '../park/catalog.js';
 import { creatureById } from '../game/data/creatures.js';
 import { buildCreature, mat } from './creature3d.js';
 import { makeRng } from '../core/rng.js';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 
 const ISLAND_R = 52;
 const zoneColor = (id) => ZONES.find((z) => z.id === id)?.color ?? '#1fa38a';
@@ -73,6 +74,41 @@ function mesh(geometry, material, x = 0, y = 0, z = 0, { cast = true, receive = 
   const m = new THREE.Mesh(geometry, material);
   m.position.set(x, y, z); m.castShadow = cast; m.receiveShadow = receive;
   return m;
+}
+
+// ---------------- fewer draw calls ----------------
+// Things that never move (ground patches, paths, landmarks, platforms) are
+// merged into one mesh per material: the picture is identical, but a phone's
+// graphics chip gets a few large jobs instead of hundreds of small ones.
+export function mergeStatic(scene, meshes) {
+  scene.updateMatrixWorld(true);
+  const groups = new Map();
+  for (const m of meshes) {
+    if (!m.isMesh || m.isInstancedMesh || !m.visible) continue;
+    const key = `${m.material.uuid}|${m.castShadow}|${m.receiveShadow}`;
+    if (!groups.has(key)) groups.set(key, { material: m.material, cast: m.castShadow, receive: m.receiveShadow, list: [] });
+    groups.get(key).list.push(m);
+  }
+  let removed = 0;
+  for (const g of groups.values()) {
+    if (g.list.length < 2) continue;
+    const geos = g.list.map((m) => {
+      const geo = m.geometry.index ? m.geometry.clone() : m.geometry.clone();
+      geo.applyMatrix4(m.matrixWorld);
+      for (const name of Object.keys(geo.attributes)) if (!['position', 'normal', 'uv'].includes(name)) geo.deleteAttribute(name);
+      return geo.index ? geo : geo;
+    });
+    const indexed = geos.every((x) => x.index);
+    const merged = mergeGeometries(indexed ? geos : geos.map((x) => (x.index ? x.toNonIndexed() : x)));
+    geos.forEach((x) => x.dispose());
+    if (!merged) continue;
+    const out = new THREE.Mesh(merged, g.material);
+    out.castShadow = g.cast; out.receiveShadow = g.receive;
+    out.matrixAutoUpdate = false;
+    scene.add(out);
+    for (const m of g.list) { m.parent?.remove(m); removed++; }
+  }
+  return removed;
 }
 
 // ---------------- the island ----------------
@@ -299,7 +335,7 @@ function planting(scene, avoid) {
   const q = new THREE.Quaternion();
   const sc = new THREE.Vector3();
   const trunk = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.2, 0.28, 1.6, 8), mat(0xa16207), trees.length);
-  const canopy = new THREE.InstancedMesh(new THREE.SphereGeometry(1, 16, 12), mat(0x4fbf73, { roughness: 0.8 }), trees.length * 2);
+  const canopy = new THREE.InstancedMesh(new THREE.SphereGeometry(1, 12, 9), mat(0x4fbf73, { roughness: 0.8 }), trees.length * 2);
   const greens = [0x4fbf73, 0x3fae66, 0x63c97f];
   trees.forEach((t, i) => {
     trunk.setMatrixAt(i, m4.compose(new THREE.Vector3(t.x, 0.8 * t.s, t.z), q, sc.set(t.s, t.s, t.s)));
@@ -310,7 +346,7 @@ function planting(scene, avoid) {
   });
   trunk.castShadow = canopy.castShadow = true;
   scene.add(trunk, canopy);
-  const bush = new THREE.InstancedMesh(new THREE.SphereGeometry(1, 14, 10), mat(0x5cc98a, { roughness: 0.85 }), bushes.length);
+  const bush = new THREE.InstancedMesh(new THREE.SphereGeometry(1, 10, 7), mat(0x5cc98a, { roughness: 0.85 }), bushes.length);
   bushes.forEach((b, i) => bush.setMatrixAt(i, m4.compose(new THREE.Vector3(b.x, 0.35 * b.s, b.z), q, sc.set(b.s, b.s * 0.75, b.s))));
   bush.castShadow = true;
   scene.add(bush);
@@ -471,7 +507,12 @@ export function buildWorldScene(scene) {
   paths(scene);
   fences(scene);
   const lm = landmarks(scene);
+  const fixed = [];
+  scene.traverse((o) => { if (o.isMesh && !o.isInstancedMesh) fixed.push(o); });
   const st = stations(scene);
+  // Station platforms never move either (the creatures on them do).
+  for (const s of st.values()) for (const m of s.group.children.slice(0, 3)) { scene.attach(m); fixed.push(m); }
+  mergeStatic(scene, fixed);
   const avoid = [...lm, ...[...st.values()].map((s) => ({ x: s.pos.x, z: s.pos.z, r: 3.2 }))];
   const taken = regionScenery(scene, avoid);
   planting(scene, taken);
