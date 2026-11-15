@@ -1,6 +1,8 @@
 // Settings sheet: sound, singing setup, note-ID mode, how cents work, and
 // backup export / import. DOM only; rules are in backup.js and storage.js.
 import { makeBackup, backupFileName, parseBackup, restoreBackup, summarize } from './backup.js';
+import { tapPad, heardAt } from './games/kit.js';
+import { calibrateLatency } from './games/logic.js';
 
 const esc = (s) => String(s).replace(/[&<>"]/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[ch]));
 
@@ -14,6 +16,17 @@ export function renderSettings(body, ctx) {
       <p class="set-note"><b>Cents</b> measure how close a sung or tuned note is. 100 cents is one piano key (a half step).
         The singing meter counts you in tune within 50 cents. Sharp means a little too high, flat a little too low.
         Your microphone is used only on this device; nothing is recorded or sent anywhere.</p>
+    </section>
+    <section class="set-group">
+      <h3>Tap timing</h3>
+      <p class="set-note">Headphones (Bluetooth especially) play sound a little late, which can make rhythm games feel unfair.
+        Tap along with a steady click for ten seconds and the games will allow for it.
+        Now: <b id="set-lat-now">${latencyText(state.settings.inputLatencyMs)}</b>.</p>
+      <div class="set-row">
+        <button type="button" class="ch-btn" id="set-lat">🎧 Check my tap timing</button>
+        ${state.settings.inputLatencyMs ? '<button type="button" class="ch-btn" id="set-lat-reset">Reset to none</button>' : ''}
+      </div>
+      <div id="set-lat-box" class="lat-box hidden" aria-live="polite"></div>
     </section>
     <section class="set-group">
       <h3>Note Names</h3>
@@ -40,6 +53,9 @@ export function renderSettings(body, ctx) {
       <div id="set-restore" class="set-restore" aria-live="polite"></div>
     </section>`;
   body.querySelector('#set-sound').onclick = () => ctx.toggleSound();
+  body.querySelector('#set-lat').onclick = () => tapCalibration(body, ctx);
+  const latReset = body.querySelector('#set-lat-reset');
+  if (latReset) latReset.onclick = () => { state.settings.inputLatencyMs = 0; ctx.save(); renderSettings(body, ctx); ctx.toast('Tap timing reset.', 'good'); };
   body.querySelector('#set-mic').onclick = () => ctx.openMic();
   body.querySelectorAll('[data-mode]').forEach((b) => {
     b.onclick = () => { state.settings.noteIdMode = b.dataset.mode; ctx.save(); renderSettings(body, ctx); };
@@ -104,4 +120,91 @@ export function renderSettings(body, ctx) {
     try { offer(await file.text()); } catch { out.innerHTML = '<p class="bad">❌ The file could not be read. Your current progress is unchanged.</p>'; }
     e.target.value = '';
   };
+}
+
+function latencyText(ms) {
+  if (!ms) return 'no allowance';
+  return ms > 0 ? `allowing ${ms} ms for late sound` : `allowing ${-ms} ms for early taps`;
+}
+
+// Ten seconds of tapping along with a steady click (100 beats a minute):
+// four clicks to count in, then sixteen to tap with. Nothing here is scored.
+// Leaving Settings, closing it or switching apps stops it and changes nothing.
+const BPM = 100, COUNT_IN = 4, BEATS = 16;
+async function tapCalibration(body, ctx) {
+  const { engine, state } = ctx;
+  const box = body.querySelector('#set-lat-box');
+  const start = body.querySelector('#set-lat');
+  box.classList.remove('hidden');
+  start.disabled = true;
+  let ok = false;
+  try { ok = await engine.start(); } catch { ok = false; }
+  if (!ok || engine.ctx?.state !== 'running') {
+    box.innerHTML = '<p class="bad">Sound could not start, so nothing was measured. Turn the sound on and try again.</p>';
+    start.disabled = false;
+    return;
+  }
+  engine.stopAll?.();
+  const beat = 60 / BPM;
+  const heard = [];
+  const taps = [];
+  let live = true;
+  const timers = [];
+  const stop = (why) => {
+    if (!live) return;
+    live = false;
+    timers.forEach((t) => { clearTimeout(t); clearInterval(t); });
+    engine.stopAll?.();
+    document.removeEventListener('visibilitychange', onHide);
+    if (why) { box.innerHTML = `<p>${why} Nothing was changed.</p>`; start.disabled = false; }
+  };
+  const onHide = () => { if (document.hidden) stop('Stopped when the app went to the background.'); };
+  document.addEventListener('visibilitychange', onHide);
+  box.innerHTML = '<p class="lat-say">Listen to four clicks, then <b>tap the pad with every click</b>.</p>';
+  const pad = tapPad('🥁 Tap with the click', { latencyMs: 0, onDown: (t) => { if (live) taps.push(t); } });
+  pad.classList.add('lat-pad');
+  const dots = document.createElement('div');
+  dots.className = 'lat-dots';
+  dots.innerHTML = Array.from({ length: BEATS }, () => '<i></i>').join('');
+  const cancel = document.createElement('button');
+  cancel.type = 'button'; cancel.className = 'ch-btn'; cancel.textContent = 'Stop';
+  cancel.onclick = () => stop('Stopped.');
+  box.append(pad, dots, cancel);
+  pad.focus({ preventScroll: true });
+  // Closing Settings (or leaving it) stops the clicks at once.
+  const watch = setInterval(() => {
+    const overlay = body.closest('.overlay');
+    if (!body.isConnected || overlay?.classList.contains('hidden')) stop();
+  }, 150);
+  timers.push(watch);
+  for (let i = 0; i < COUNT_IN + BEATS; i++) {
+    const at = engine.playTick({ when: 0.4 + i * beat, high: i % 4 === 0, gain: 0.55 });
+    if (i >= COUNT_IN) {
+      const h = heardAt(engine, at);
+      heard.push(h);
+      const k = i - COUNT_IN;
+      timers.push(setTimeout(() => { if (live) dots.children[k]?.classList.add('on'); }, Math.max(0, h - performance.now())));
+    }
+  }
+  const end = heard[heard.length - 1] + beat * 1000;
+  timers.push(setTimeout(() => {
+    if (!live) return;
+    if (!body.isConnected) { stop(); return; }
+    live = false;
+    clearInterval(watch);
+    document.removeEventListener('visibilitychange', onHide);
+    const res = calibrateLatency(heard, taps, beat * 1000);
+    start.disabled = false;
+    if (!res.ok) {
+      box.innerHTML = `<p class="bad">${res.reason === 'few' ? `Only ${res.matched} taps landed near a click — tap once with every click.` : 'The taps were too uneven to trust.'} Nothing was changed. Try again when you are ready.</p>`;
+      return;
+    }
+    state.settings.inputLatencyMs = res.latencyMs;
+    ctx.save();
+    ctx.toast(`Tap timing saved: ${latencyText(res.latencyMs)}.`, 'good');
+    renderSettings(body, ctx);
+    const again = body.querySelector('#set-lat-box');
+    again.classList.remove('hidden');
+    again.innerHTML = `<p class="good">✅ Done. Your taps came about <b>${Math.abs(res.latencyMs)} ms ${res.latencyMs >= 0 ? 'after' : 'before'}</b> each click (steady to within ${res.spread} ms). Rhythm games now allow for that.</p>`;
+  }, Math.max(0, end - performance.now())));
 }

@@ -596,6 +596,13 @@ html, body {
 .set-group h3 { margin: 6px 0; font-size: 16px; color: var(--accent); }
 .set-row { display: flex; flex-wrap: wrap; gap: 8px; margin: 6px 0; }
 .set-note { font-size: 13px; line-height: 1.45; opacity: 0.9; }
+.lat-box { display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 10px; border-radius: 16px; background: rgba(255,255,255,0.08); }
+.lat-box.hidden { display: none; }
+.lat-box p { margin: 0; text-align: center; font-size: 15px; }
+.lat-pad { width: 100%; max-width: 320px; min-height: 96px; }
+.lat-dots { display: flex; gap: 5px; flex-wrap: wrap; justify-content: center; }
+.lat-dots i { width: 12px; height: 12px; border-radius: 50%; background: rgba(255,255,255,0.25); }
+.lat-dots i.on { background: var(--accent); }
 #set-paste { width: 100%; font: 12px ui-monospace, Menlo, monospace; border-radius: 12px; border: 2px solid rgba(255,255,255,0.3); background: rgba(0,0,0,0.2); color: var(--text); padding: 8px; user-select: text; -webkit-user-select: text; }
 .file-btn { position: relative; overflow: hidden; display: inline-flex; align-items: center; }
 .file-btn input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }

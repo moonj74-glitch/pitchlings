@@ -243,3 +243,25 @@ test('overlay focus can find a re-rendered control again', async () => {
   assert.equal(restoreKey(el('hud-btn', { id: 'btn-settings' })), '#btn-settings');
   assert.equal(restoreKey(null), null);
 });
+
+test('tap timing check: finds a steady delay, refuses too few or uneven taps', () => {
+  const beat = 600;
+  const heard = Array.from({ length: 16 }, (_, i) => 1000 + i * beat);
+  // Bluetooth-like: every tap about 210 ms late, with a little wobble.
+  const late = heard.map((h, i) => h + 210 + ((i % 3) - 1) * 12);
+  const r = L.calibrateLatency(heard, late, beat);
+  assert.equal(r.ok, true);
+  assert.ok(Math.abs(r.latencyMs - 210) <= 12, `got ${r.latencyMs}`);
+  // Slightly early tappers are allowed for too.
+  const early = L.calibrateLatency(heard, heard.map((h) => h - 30), beat);
+  assert.equal(early.latencyMs, -30);
+  // A few stray taps and a missed click do not spoil it.
+  const messy = [...late.slice(0, 7), ...late.slice(8), 1000 + 4 * beat + 300];
+  assert.ok(Math.abs(L.calibrateLatency(heard, messy, beat).latencyMs - 210) <= 12);
+  // Too few taps, or taps all over the place: nothing is saved.
+  assert.deepEqual([L.calibrateLatency(heard, late.slice(0, 5), beat).ok, L.calibrateLatency(heard, late.slice(0, 5), beat).reason], [false, 'few']);
+  const wild = heard.map((h, i) => h + (i % 2 ? 20 : 260));
+  assert.equal(L.calibrateLatency(heard, wild, beat).reason, 'uneven');
+  // Nothing outside the range a device could really have.
+  assert.ok(L.calibrateLatency(heard, heard.map((h) => h + 500), beat).ok === false || L.calibrateLatency(heard, heard.map((h) => h + 500), beat).latencyMs <= L.CALIBRATION.maxMs);
+});

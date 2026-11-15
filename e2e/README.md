@@ -21,6 +21,7 @@ Playwright and its Chromium must already be installed (they are in Claude Code c
 | `regression` | original challenges (simulated microphone), microphone denial, theory, garden, composer, lost and duplicate runs, cancel, background, restart, backups, old saves, keyboard, touch targets |
 | `stations` | every station: walk there, its card, Play, the right panel, back to the same spot |
 | `journey`, `phone`, `keyboard`, `answer` | walking by keys, drag and buttons; the Note Names answer flow |
+| `timing` | the tap-along timing check saves the right allowance, stops if Settings closes, and a late tapper then wins a timing game |
 | `regions` | pictures of each region (not a test) |
 
 Simulated microphone and a speech recorder stand in for real hardware. None of this replaces

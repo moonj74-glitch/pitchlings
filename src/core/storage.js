@@ -104,7 +104,7 @@ export function migrate(parsed) {
   merged.settings.vocalRange = validRange(settings.vocalRange)
     ? { ...settings.vocalRange } : { ...base.settings.vocalRange };
   merged.settings.micCalibrated = settings.micCalibrated === true && validRange(settings.vocalRange);
-  merged.settings.inputLatencyMs = Number.isFinite(settings.inputLatencyMs) ? settings.inputLatencyMs : 0;
+  merged.settings.inputLatencyMs = Number.isFinite(settings.inputLatencyMs) ? Math.round(Math.max(-80, Math.min(400, settings.inputLatencyMs))) : 0;
   merged.settings.noteIdMode = settings.noteIdMode === 'unaided' ? 'unaided' : 'guided';
   const resources = isRecord(parsed.resources) ? parsed.resources : {};
   merged.resources = { ...base.resources, ...resources };

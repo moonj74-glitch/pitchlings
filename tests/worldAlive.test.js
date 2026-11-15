@@ -313,3 +313,11 @@ test('new save fields default safely, survive a round trip, and reject junk', ()
   assert.equal(up.stars, 42);
   assert.deepEqual(up.world, { node: null, greeted: false, gift: false, companion: null });
 });
+
+test('the saved tap timing is clamped to what a device could really have', () => {
+  const s = JSON.parse(JSON.stringify(defaultState()));
+  for (const [given, kept] of [[220, 220], [99999, 400], [-500, -80], ['x', 0], [12.6, 13]]) {
+    s.settings.inputLatencyMs = given;
+    assert.equal(migrate(JSON.parse(JSON.stringify(s))).settings.inputLatencyMs, kept);
+  }
+});

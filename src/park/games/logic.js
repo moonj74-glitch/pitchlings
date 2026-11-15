@@ -362,3 +362,34 @@ export function judgeArticulation(mark, heldSeconds) {
 }
 
 export { noteName, midiOf, CHORD_TYPES, INTERVALS };
+
+// ---------------- tap timing calibration ----------------
+// The player taps along with a steady click. Each tap is paired with the click
+// it is nearest to (within half a beat); the typical gap is the delay between
+// hearing and tapping on this device (Bluetooth headphones add 150–300 ms).
+// Taps that wander are not trusted: the result needs enough steady taps.
+export const CALIBRATION = { minTaps: 8, maxSpreadMs: 70, minMs: -80, maxMs: 400 };
+export function calibrateLatency(heard, taps, beatMs) {
+  const half = beatMs / 2;
+  const used = new Set();
+  const gaps = [];
+  for (const t of taps) {
+    let best = -1, bestAbs = Infinity;
+    heard.forEach((h, i) => {
+      if (used.has(i)) return;
+      // Late taps are far more common than early ones: look a little further after a click.
+      const d = t - h;
+      if (d < -half * 0.6 || d > half * 1.6) return;
+      if (Math.abs(d) < bestAbs) { bestAbs = Math.abs(d); best = i; }
+    });
+    if (best >= 0) { used.add(best); gaps.push(t - heard[best]); }
+  }
+  if (gaps.length < CALIBRATION.minTaps) return { ok: false, reason: 'few', matched: gaps.length };
+  const sorted = [...gaps].sort((a, b) => a - b);
+  const median = sorted[Math.floor(sorted.length / 2)];
+  const dev = sorted.map((g) => Math.abs(g - median)).sort((a, b) => a - b);
+  const spread = dev[Math.floor(dev.length / 2)]; // median absolute deviation
+  if (spread > CALIBRATION.maxSpreadMs) return { ok: false, reason: 'uneven', matched: gaps.length, spread: Math.round(spread) };
+  const latencyMs = Math.round(Math.max(CALIBRATION.minMs, Math.min(CALIBRATION.maxMs, median)));
+  return { ok: true, latencyMs, matched: gaps.length, spread: Math.round(spread) };
+}
