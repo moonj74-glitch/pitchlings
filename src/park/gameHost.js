@@ -11,7 +11,7 @@
 import { createChallengeScope } from '../game/challenges.js';
 import { creatureById } from '../game/data/creatures.js';
 import { chunkyCreature, propSvg } from '../art/chunky.js';
-import { recordRun, recordPractice, modeStats, newRunId, isBefriended, modeStars, starText, MAX_STARS } from './progress.js';
+import { recordRun, recordPractice, modeStats, newRunId, isBefriended, modeStars, starText, MAX_STARS, recordJam } from './progress.js';
 import { zoneById } from './catalog.js';
 import { GAMES } from './games/index.js';
 
@@ -276,5 +276,143 @@ export function openGame({ activity, modeId, ctx, start }) {
   if ((start === 'practice' || start === 'challenge') && (asked ?? only)) run(asked ?? only, start === 'practice');
   else if (only && fresh(only)) run(only, true);
   else modeScreen(modeId ?? only?.id);
+  return closeGame;
+}
+
+// ---------------- the mixed jam ----------------
+// Five rounds, one from each of several games you have already won (see
+// progress.js). Same lifetime rules as a challenge: each round in its own scope,
+// closing or backgrounding stops everything, failed playback is never scored,
+// and the jam is recorded once, when its results open.
+export function openJam({ rounds, ctx }) {
+  closeGame();
+  const overlay = $('#game-overlay');
+  const body = $('#game-body');
+  const title = $('#game-title');
+  const sessionScope = createChallengeScope();
+  let roundScope = null;
+  const { engine, state, save } = ctx;
+  const runId = newRunId();
+  const results = [];
+  const shared = {};
+  let index = 0;
+  overlay.classList.remove('hidden');
+  overlay.style.setProperty('--zc', '#8b72e8');
+  title.textContent = '🎶 Mixed jam';
+  const stopEverything = () => { roundScope?.cancel(); roundScope = null; engine.stopAll?.(); ctx.stopMic?.(); };
+  const cleanup = () => {
+    stopEverything();
+    sessionScope.cancel();
+    overlay.classList.add('hidden');
+    $('#game-close').onclick = null;
+    save();
+    ctx.onClose?.(null);
+  };
+  active = { activity: { id: 'jam' }, cleanup };
+  $('#game-close').onclick = () => closeGame();
+  const onVisibility = () => {
+    if (!document.hidden || active?.activity.id !== 'jam') return;
+    closeGame();
+    ctx.toast?.('Jam paused. Any unfinished round was not scored.');
+  };
+  document.addEventListener('visibilitychange', onVisibility);
+  sessionScope.onCleanup(() => document.removeEventListener('visibilitychange', onVisibility));
+  const plainText = (html) => String(html).replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim();
+
+  function nextRound() {
+    if (!sessionScope.active) return;
+    stopEverything();
+    if (index >= rounds.length) { showResults(); return; }
+    const mode = rounds[index];
+    const game = GAMES[mode.game];
+    const level = 1 + Math.min(2, modeStats(state, mode.id).wins);
+    roundScope = createChallengeScope();
+    const scope = roundScope;
+    body.innerHTML = '';
+    const head = el('div', 'run-head');
+    head.innerHTML = `<b>${esc(mode.activityIcon ?? '')} ${esc(mode.title)}</b><span class="ch-rounds">${rounds.map((_, i) => `<span class="dot ${results[i] ?? (i === index ? 'now' : '')}"></span>`).join('')}</span>`;
+    const stage = el('div', `game-stage gs-${mode.game}`);
+    const fb = el('div', 'ch-feedback');
+    fb.setAttribute('aria-live', 'polite');
+    body.append(head, stage, fb);
+    let finished = false;
+    const r = {
+      engine, state, level, practice: false, variant: mode.variant, index, total: rounds.length, shared, scope,
+      firstTime: false, say: (text) => ctx.speak?.(text),
+      rng: ctx.rng ?? Math.random,
+      settings: state.settings,
+      feedback(text, cls = '') { fb.textContent = text; fb.className = `ch-feedback ${cls}`; },
+      probe(data) { try { globalThis.__pitchlingsProbe?.({ mode: mode.id, round: index, practice: false, jam: true, ...data }); } catch { /* test hook only */ } },
+      async audio(button) {
+        if (engine.ctx ? engine.ctx.state === 'running' : typeof engine.start !== 'function') return scope.active;
+        if (button) button.disabled = true;
+        let ok = false;
+        try { ok = await engine.start(); } catch { ok = false; }
+        if (button) button.disabled = false;
+        if (!scope.active) return false;
+        if (!ok) r.feedback('Sound could not start. Tap the play button again. Nothing was scored.', '');
+        return ok && scope.active;
+      },
+      done({ ok, assisted = false, title: vt, detail = '', listen = [] }) {
+        if (finished || !scope.active) return;
+        finished = true;
+        stopEverything();
+        results[index] = ok ? (assisted ? 'assist' : 'ok') : 'no';
+        ctx.speak?.(`${ok ? 'Correct.' : 'Not quite.'} ${vt ?? ''}. ${plainText(detail)}`);
+        const v = el('div', `verdict ${ok ? (assisted ? 'assist' : 'good') : 'bad'}`);
+        v.setAttribute('role', 'status');
+        v.innerHTML = `<div class="verdict-icon">${ok ? (assisted ? '🧭' : '✅') : '❌'}</div>
+          <div class="verdict-title">${esc(vt ?? (ok ? 'Yes!' : 'Not quite'))}</div>
+          ${detail ? `<div class="verdict-detail">${detail}</div>` : ''}`;
+        const lrow = el('div', 'verdict-listen');
+        for (const item of listen) {
+          const b = el('button', 'ch-btn', esc(item.label));
+          b.onclick = () => { if (sessionScope.active) { engine.stopAll?.(); item.play(); } };
+          lrow.appendChild(b);
+        }
+        if (listen.length) v.appendChild(lrow);
+        const next = el('button', 'ch-btn primary verdict-next', index + 1 >= rounds.length ? 'See results 🎉' : 'Next round ▶');
+        next.onclick = () => { if (!sessionScope.active) return; index++; nextRound(); };
+        v.appendChild(next);
+        body.appendChild(v);
+        const dot = body.querySelector('.ch-rounds')?.children[index];
+        if (dot) dot.className = `dot ${results[index]}`;
+        next.focus({ preventScroll: true });
+        v.scrollIntoView?.({ block: 'nearest', behavior: 'smooth' });
+      },
+    };
+    try {
+      game.round(stage, r);
+      ctx.speak?.(stage.querySelector('.game-instr')?.textContent ?? '');
+    } catch (err) {
+      console.error(err);
+      r.feedback('Something went wrong in this round. It was not scored.', 'bad');
+    }
+  }
+
+  function showResults() {
+    stopEverything();
+    const correct = results.filter((x) => x === 'ok' || x === 'assist').length;
+    const assisted = results.filter((x) => x === 'assist').length;
+    const award = recordJam(state, { runId, rounds: rounds.length, correct, assisted });
+    save();
+    ctx.onRewards?.();
+    body.innerHTML = '';
+    const box = el('div', `results ${correct >= Math.ceil(rounds.length * 0.6) ? 'win' : 'retry'}`);
+    box.innerHTML = `<h3>${correct === rounds.length ? '🎶 A perfect jam!' : correct >= 3 ? '🎶 Nice jamming!' : '🎶 Good practice'}</h3>
+      <p class="results-line">${correct}/${rounds.length} correct${assisted ? ` — ${correct - assisted} on your own, ${assisted} with hints 🧭` : ''}</p>
+      ${award ? `<p class="results-award">+${award.shards} ⭐ &nbsp; +${award.notes} 🎵</p><p class="results-line">Best jam: ${award.best}/${rounds.length}</p>` : ''}`;
+    body.appendChild(box);
+    const actions = el('div', 'ch-actions');
+    const again = el('button', 'ch-btn primary', '🎶 Another jam');
+    again.onclick = () => ctx.onJamAgain?.();
+    const back = el('button', 'ch-btn', '‹ Back to walking');
+    back.onclick = () => closeGame();
+    actions.append(again, back);
+    body.appendChild(actions);
+    ctx.speak?.(`${correct} of ${rounds.length} correct.`);
+    again.focus({ preventScroll: true });
+  }
+  nextRound();
   return closeGame;
 }

@@ -89,6 +89,12 @@ microphone test** — see HANDOFF.md.
   hinted wins are recorded separately. Winning (60 %+) befriends the creature once.
 - **🗣️ Read aloud** (top bar, off until you turn it on) speaks instructions and results with the
   device's own voice. Nothing is sent anywhere. It stops when the microphone listens.
+- **⭐ Stars:** each challenge won earns a star, up to three per game (the level rises with the
+  first two). Station cards, game cards and 🧭 Places show how many you have.
+- **🎶 Mixed jam** (top of 🧭 Places, once you have won two games): five quick rounds drawn from
+  the games you have won, at your level in each. It pays a few stars once per jam and keeps your best.
+- **Install it:** in Safari, Share → Add to Home Screen. It opens full screen and plays offline;
+  progress stays on the device.
 - **Pitch Grove:** Note Names, Starfall Landing (intervals, octave; Tritone Rift), Tuning Garden
   (cents), Chorus of Echoes (echo a call; weave a second voice), Sing It Back, Memory Stone.
 - **Rhythm Valley:** Rhythm Tap-Back, Tempo Track (keep the beat; Allegro/Adagio dial), Meter March
@@ -98,7 +104,8 @@ microphone test** — see HANDOFF.md.
   third), Harmony Hall, Circle of Fifths. **Scale Caverns:** Crystal Stairs, Mode Lanterns.
 - **Composition Kingdom:** Creature Composer (write a tune and chords, creatures perform, save and
   edit up to 8 songs) and Dynamics Stage (loud/soft fader; staccato and legato).
-- **⚙️ Settings:** sound, microphone and singing range, how cents work, Note Names mode, and
+- **⚙️ Settings:** sound, microphone and singing range, **🎧 tap timing** (tap along for ten seconds
+  so headphone delay does not make rhythm games unfair), how cents work, Note Names mode, and
   **backup**: save a backup file or copy its text, restore from a file or pasted text (an invalid
   backup never touches your progress; a restore keeps a copy of what it replaced).
 
@@ -122,6 +129,9 @@ src/
   world/follow.js     pure: the first-time guide's route and the walking companion's trail
   world/portraits.js  pictures of the 3D creatures for cards and panels
   ui/speech.js        read-aloud (Web Speech API, on-device)
+  offline.js          registers the offline worker (built from sw-template.js by vite.config.js)
+e2e/                  browser checks (Playwright): npm run e2e — see e2e/README.md
+public/               home-screen manifest and icons
   park/catalog.js     pure: zones -> activities -> modes (the finite inventory), location migration
   park/progress.js    pure: once-only awards, practice stats, theory-goal creatures, songs
   park/backup.js      pure: backup export/import validation and safe restore

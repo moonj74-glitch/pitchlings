@@ -12,10 +12,10 @@ import { createSettlementView } from './shell/settlementView.js';
 import { createParkView, renderActivityList } from './shell/parkView.js';
 import { installOverlayFocus } from './shell/overlays.js';
 import { UI } from './ui/ui.js';
-import { activityById, modeById, zoneForLocation, zoneById, activityForCreature } from './park/catalog.js';
-import { isBefriended as befriended, checkTheoryCreatures, activityStars } from './park/progress.js';
+import { activityById, modeById, zoneForLocation, zoneById, activityForCreature, allModes } from './park/catalog.js';
+import { isBefriended as befriended, checkTheoryCreatures, activityStars, jamModes, pickJamRounds, JAM_MIN_MODES, JAM_ROUNDS } from './park/progress.js';
 import { playCreatureDemo as demo, playActivityDemo } from './park/demos.js';
-import { openGame, closeGame, activeGame } from './park/gameHost.js';
+import { openGame, closeGame, activeGame, openJam } from './park/gameHost.js';
 import { openComposer, closeComposer } from './park/composer.js';
 import { renderSettings } from './park/settings.js';
 import { createSpeech } from './ui/speech.js';
@@ -232,13 +232,40 @@ $('#dock-park').onclick = () => {
 $('#dock-all').onclick = () => {
   closeAllSheets();
   renderActivityList($('#activities-body'), { isBefriended, starsFor, onLaunch: (id) => launch(id) });
+  addJamCard($('#activities-body'));
   ui.setOverlayVisible('activities-overlay', true);
 };
+// ---------- the mixed jam (a short mix of games you have already won) ----------
+function jamPool() {
+  return jamModes(state, allModes()).map((m) => ({ ...m, activityIcon: activityById(m.activity)?.icon ?? '' }));
+}
+function startJam() {
+  const pool = jamPool();
+  if (pool.length < JAM_MIN_MODES) { ui.toast(`Win the 🏆 challenge in ${JAM_MIN_MODES} games to unlock a mixed jam.`); return; }
+  closeAllSheets();
+  speech.cancel();
+  engine.stopAll?.();
+  world?.quiet?.();
+  openJam({ rounds: pickJamRounds(pool), ctx: { ...gameCtx, onJamAgain: startJam } });
+}
+function addJamCard(container) {
+  const pool = jamPool();
+  const ready = pool.length >= JAM_MIN_MODES;
+  const card = document.createElement('section');
+  card.className = `jam-card${ready ? '' : ' locked'}`;
+  card.innerHTML = `<div class="jam-text"><b>🎶 Mixed jam</b><small>${ready
+    ? `${JAM_ROUNDS} quick rounds from games you have won${state.jam?.best ? ` · best ${state.jam.best}/${JAM_ROUNDS}` : ''}`
+    : `Win the 🏆 challenge in ${JAM_MIN_MODES} games to unlock (${pool.length}/${JAM_MIN_MODES})`}</small></div>
+    <button type="button" class="ch-btn${ready ? ' primary' : ''}" ${ready ? '' : 'disabled'}>${ready ? '▶ Jam' : '🔒'}</button>`;
+  card.querySelector('button').onclick = startJam;
+  container.prepend(card);
+}
 // Places: every activity, grouped by region; choosing one walks there.
 function openPlaces() {
   closeAllSheets();
   $('#activities-title').textContent = '🧭 Places — choose one and walk there';
   renderActivityList($('#activities-body'), { isBefriended, starsFor, onLaunch: (id) => walkTo(id) });
+  addJamCard($('#activities-body'));
   ui.setOverlayVisible('activities-overlay', true);
 }
 $('#activities-close').onclick = () => ui.setOverlayVisible('activities-overlay', false);
@@ -428,7 +455,7 @@ setInterval(() => {
 persist(); // write the migrated save once
 
 // Tiny debug handle used by the browser tests (no secrets).
-window.__pitchlings = { state, engine, park, settlement, launch, ui, version: '0.7.0-dev', zoneById, modeById, activityById, get world() { return world; } };
+window.__pitchlings = { state, engine, park, settlement, launch, startJam, ui, version: '0.7.0-dev', zoneById, modeById, activityById, get world() { return world; } };
 
 // Home-screen install and offline play (built game on https or localhost only).
 // (This module loads after the title screen, often after the page's load event.)

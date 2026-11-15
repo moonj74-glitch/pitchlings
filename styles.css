@@ -1145,3 +1145,10 @@ body.in-world #dock { grid-template-columns: repeat(3, 1fr); }
   .game-stage .play-btn { padding: 9px 24px; font-size: 18px; min-height: 46px; }
   .game-instr { font-size: 16px; }
 }
+/* the mixed jam, at the top of Places */
+.jam-card { display: flex; align-items: center; gap: 12px; padding: 12px 14px; margin-bottom: 12px; border-radius: 18px; background: linear-gradient(135deg, rgba(139,114,232,0.35), rgba(255,194,75,0.25)); border: 2px solid rgba(255,255,255,0.35); }
+.jam-card .jam-text { flex: 1; display: flex; flex-direction: column; gap: 2px; }
+.jam-card b { font-size: 17px; }
+.jam-card small { font-size: 13px; opacity: .9; }
+.jam-card .ch-btn { min-height: 48px; }
+.jam-card.locked { opacity: .8; }

@@ -176,3 +176,50 @@ export function activityStars(state, activity, typeOf = () => null) {
   return { earned: per.reduce((a, b) => a + b, 0), total: modes.length * MAX_STARS, per };
 }
 export const starText = (n, of = MAX_STARS) => '⭐'.repeat(n) + '☆'.repeat(Math.max(0, of - n));
+
+// ---------------- the mixed jam ----------------
+// A short session that revisits what you have already learned: one round each
+// from park games whose challenge you have won, at your level in each. It never
+// changes a game's stars or creatures; it gives a few stars and coins, once per
+// jam, and remembers your best score.
+export const JAM_ROUNDS = 5;
+export const JAM_MIN_MODES = 2;
+export function sanitizeJam(raw) {
+  const r = raw && typeof raw === 'object' ? raw : {};
+  const n = (v) => (Number.isFinite(v) && v >= 0 ? Math.floor(v) : 0);
+  return { plays: n(r.plays), best: Math.min(JAM_ROUNDS, n(r.best)), lastRunId: typeof r.lastRunId === 'string' ? r.lastRunId.slice(0, 40) : null };
+}
+// The modes a jam can draw from: park games (not composing) you have won at least once.
+export function jamModes(state, modes) {
+  return modes.filter((m) => m.engine === 'game' && m.game && modeStats(state, m.id).wins >= 1);
+}
+// Pick the rounds: as many different games as possible, never the same mode twice in a row.
+export function pickJamRounds(modes, rng = Math.random, n = JAM_ROUNDS) {
+  if (!modes.length) return [];
+  const shuffle = (a) => { const b = [...a]; for (let i = b.length - 1; i > 0; i--) { const j = Math.floor(rng() * (i + 1)); [b[i], b[j]] = [b[j], b[i]]; } return b; };
+  const byGame = new Map();
+  for (const m of shuffle(modes)) { if (!byGame.has(m.game)) byGame.set(m.game, []); byGame.get(m.game).push(m); }
+  const firsts = [...byGame.values()].map((list) => list[0]);
+  const rest = shuffle(modes.filter((m) => !firsts.includes(m)));
+  const pool = [...firsts, ...rest];
+  const out = [];
+  for (let i = 0; out.length < n; i++) {
+    let m = pool[i % pool.length];
+    if (out.length && out[out.length - 1].id === m.id && modes.length > 1) m = pool[(i + 1) % pool.length];
+    out.push(m);
+  }
+  return out;
+}
+export function recordJam(state, { runId, rounds, correct, assisted = 0 }) {
+  const j = sanitizeJam(state.jam);
+  if (!runId || j.lastRunId === runId) return null;
+  j.lastRunId = runId;
+  j.plays++;
+  j.best = Math.max(j.best, correct);
+  state.jam = j;
+  const unaided = correct - assisted;
+  const award = { correct, rounds, shards: correct * 2 + (unaided === rounds ? 3 : 0), notes: correct, best: j.best };
+  state.resources.shards += award.shards;
+  state.resources.notes += award.notes;
+  return award;
+}

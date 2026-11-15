@@ -206,3 +206,39 @@ test('stars: one per challenge won, up to three per mode; none for theory, compo
   // Every game and challenge station can earn stars.
   for (const a of ACTIVITIES.filter((x) => x.engine === 'game' || x.engine === 'challenge')) assert.ok(activityStars(defaultState(), a, () => 'noteId')?.total >= 3, a.id);
 });
+
+test('mixed jam: draws from games you have won, varies them, pays once, keeps your best', async () => {
+  const P = await import('../src/park/progress.js');
+  const { allModes } = await import('../src/park/catalog.js');
+  const s = defaultState();
+  assert.equal(P.jamModes(s, allModes()).length, 0, 'nothing won, no jam');
+  const win = (id) => { s.games[id] = { ...P.freshModeStats(), plays: 1, wins: 1 }; };
+  ['starfall-intervals', 'starfall-tritone', 'tempo-keep', 'pickup'].forEach(win);
+  s.games['meter-accents'] = { ...P.freshModeStats(), plays: 3, wins: 0 }; // played but never won
+  const pool = P.jamModes(s, allModes());
+  assert.deepEqual(pool.map((m) => m.id).sort(), ['pickup', 'starfall-intervals', 'starfall-tritone', 'tempo-keep']);
+  assert.ok(pool.every((m) => m.engine === 'game'), 'no composing, theory or original challenges');
+  let seed = 7; const rng = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+  for (let k = 0; k < 20; k++) {
+    const rounds = P.pickJamRounds(pool, rng);
+    assert.equal(rounds.length, P.JAM_ROUNDS);
+    assert.equal(new Set(rounds.slice(0, 3).map((m) => m.game)).size, 3, 'the first rounds come from different games');
+    for (let i = 1; i < rounds.length; i++) assert.notEqual(rounds[i].id, rounds[i - 1].id, 'never the same mode twice in a row');
+  }
+  assert.equal(P.pickJamRounds([pool[0]], rng).length, P.JAM_ROUNDS, 'a single mode still fills a jam');
+  assert.deepEqual(P.pickJamRounds([], rng), []);
+  // Paying out: once per jam, more for doing it on your own; never touches stars or creatures.
+  const before = { shards: s.resources.shards, notes: s.resources.notes, coll: s.collection.length, wins: s.games.pickup.wins };
+  const a = P.recordJam(s, { runId: 'j1', rounds: 5, correct: 5, assisted: 0 });
+  assert.deepEqual([a.shards, a.notes, a.best], [13, 5, 5]);
+  assert.equal(P.recordJam(s, { runId: 'j1', rounds: 5, correct: 5 }), null, 'the same jam pays once');
+  const b = P.recordJam(s, { runId: 'j2', rounds: 5, correct: 3, assisted: 1 });
+  assert.deepEqual([b.shards, b.notes, b.best], [6, 3, 5]);
+  assert.equal(s.resources.shards - before.shards, 19);
+  assert.equal(s.collection.length, before.coll);
+  assert.equal(s.games.pickup.wins, before.wins);
+  assert.deepEqual(P.sanitizeJam({ plays: -1, best: 99, lastRunId: 7 }), { plays: 0, best: 5, lastRunId: null });
+  assert.deepEqual(migrate(JSON.parse(JSON.stringify(s))).jam, { plays: 2, best: 5, lastRunId: 'j2' });
+  const old = JSON.parse(JSON.stringify(defaultState())); delete old.jam;
+  assert.deepEqual(migrate(old).jam, { plays: 0, best: 0, lastRunId: null });
+});
