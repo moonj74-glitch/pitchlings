@@ -428,7 +428,7 @@ setInterval(() => {
 persist(); // write the migrated save once
 
 // Tiny debug handle used by the browser tests (no secrets).
-window.__pitchlings = { state, engine, park, settlement, launch, ui, version: '0.6.0-dev', zoneById, modeById, activityById, get world() { return world; } };
+window.__pitchlings = { state, engine, park, settlement, launch, ui, version: '0.7.0-dev', zoneById, modeById, activityById, get world() { return world; } };
 
 // Home-screen install and offline play (built game on https or localhost only).
 // (This module loads after the title screen, often after the page's load event.)
