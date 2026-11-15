@@ -188,3 +188,21 @@ test('the walkable world position is saved, sanitised, and absent in older saves
   delete old.world;
   assert.equal(migrate(old).world.node, null);
 });
+
+test('stars: one per challenge won, up to three per mode; none for theory, composing or the garden', async () => {
+  const { activityStars, modeStars, starText } = await import('../src/park/progress.js');
+  const { ACTIVITIES } = await import('../src/park/catalog.js');
+  const s = defaultState();
+  const starfall = ACTIVITIES.find((a) => a.id === 'starfall');
+  assert.deepEqual(activityStars(s, starfall), { earned: 0, total: 6, per: [0, 0] });
+  s.games = { 'starfall-intervals': { plays: 5, wins: 5, best: 1, rounds: 0, correct: 0, assisted: 0, practiceRounds: 0 }, 'starfall-tritone': { plays: 1, wins: 1, best: 1, rounds: 0, correct: 0, assisted: 0, practiceRounds: 0 } };
+  assert.deepEqual(activityStars(s, starfall), { earned: 4, total: 6, per: [3, 1] });
+  const names = ACTIVITIES.find((a) => a.id === 'note-names');
+  s.stats = { noteId: { attempts: 4, successes: 2 } };
+  assert.deepEqual(activityStars(s, names, () => 'noteId'), { earned: 2, total: 3, per: [2] });
+  for (const id of ['workshop', 'composer', 'garden']) assert.equal(activityStars(s, ACTIVITIES.find((a) => a.id === id)), null, id);
+  assert.equal(modeStars({ games: { x: { wins: 'junk' } } }, { id: 'x' }), 0);
+  assert.equal(starText(1), '⭐☆☆');
+  // Every game and challenge station can earn stars.
+  for (const a of ACTIVITIES.filter((x) => x.engine === 'game' || x.engine === 'challenge')) assert.ok(activityStars(defaultState(), a, () => 'noteId')?.total >= 3, a.id);
+});

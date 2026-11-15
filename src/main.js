@@ -13,7 +13,7 @@ import { createParkView, renderActivityList } from './shell/parkView.js';
 import { installOverlayFocus } from './shell/overlays.js';
 import { UI } from './ui/ui.js';
 import { activityById, modeById, zoneForLocation, zoneById, activityForCreature } from './park/catalog.js';
-import { isBefriended as befriended, checkTheoryCreatures } from './park/progress.js';
+import { isBefriended as befriended, checkTheoryCreatures, activityStars } from './park/progress.js';
 import { playCreatureDemo as demo, playActivityDemo } from './park/demos.js';
 import { openGame, closeGame, activeGame } from './park/gameHost.js';
 import { openComposer, closeComposer } from './park/composer.js';
@@ -56,6 +56,8 @@ const setFrozen = () => {};
 const setUIBlocked = () => {};
 const playCreatureDemo = (def) => { speech.cancel(); demo(engine, def); };
 const isBefriended = (id) => befriended(state, id);
+// Stars on a station: one per challenge won, up to three per mode (see progress.js).
+const starsFor = (activity) => activityStars(state, activity, (cid) => creatureById(cid)?.challenge?.type ?? null);
 // Read-aloud (off unless the player turns it on with 🗣️).
 const speech = createSpeech({ isOn: () => state.settings.readAloud === true });
 const speak = (text) => speech.speak(text);
@@ -228,14 +230,14 @@ $('#dock-park').onclick = () => {
 };
 $('#dock-all').onclick = () => {
   closeAllSheets();
-  renderActivityList($('#activities-body'), { isBefriended, onLaunch: (id) => launch(id) });
+  renderActivityList($('#activities-body'), { isBefriended, starsFor, onLaunch: (id) => launch(id) });
   ui.setOverlayVisible('activities-overlay', true);
 };
 // Places: every activity, grouped by region; choosing one walks there.
 function openPlaces() {
   closeAllSheets();
   $('#activities-title').textContent = '🧭 Places — choose one and walk there';
-  renderActivityList($('#activities-body'), { isBefriended, onLaunch: (id) => walkTo(id) });
+  renderActivityList($('#activities-body'), { isBefriended, starsFor, onLaunch: (id) => walkTo(id) });
   ui.setOverlayVisible('activities-overlay', true);
 }
 $('#activities-close').onclick = () => ui.setOverlayVisible('activities-overlay', false);
@@ -357,7 +359,7 @@ $('#btn-start').onclick = async () => {
   if (mod?.webglAvailable()) {
     try {
       world = mod.createWorldView({
-        root: $('#world-view'), state, engine, isBefriended, speak,
+        root: $('#world-view'), state, engine, isBefriended, speak, starsFor,
         onEnter: (id, opts = {}) => launch(id, opts.mode, opts),
         onTutorial: (what) => { if (what === 'skip') { state.world.greeted = true; save(); } },
         onDemo: (id) => {

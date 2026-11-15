@@ -11,7 +11,7 @@
 import { createChallengeScope } from '../game/challenges.js';
 import { creatureById } from '../game/data/creatures.js';
 import { chunkyCreature, propSvg } from '../art/chunky.js';
-import { recordRun, recordPractice, modeStats, newRunId, isBefriended } from './progress.js';
+import { recordRun, recordPractice, modeStats, newRunId, isBefriended, modeStars, starText, MAX_STARS } from './progress.js';
 import { zoneById } from './catalog.js';
 import { GAMES } from './games/index.js';
 
@@ -97,7 +97,7 @@ export function openGame({ activity, modeId, ctx, start }) {
           <h3>${esc(mode.title)}</h3>
           ${def ? `<p class="mc-friend">${friend ? `💚 ${esc(def.name)} is your friend` : `💤 Win the 🏆 to befriend <b>${esc(def.name)}</b>`}</p>` : ''}
           <p class="mc-how">${game?.how ? game.how(mode.variant) : ''}</p>
-          ${st.plays ? `<p class="mc-stats">Best ${Math.round(st.best * 100)}% · ${st.wins} win${st.wins === 1 ? '' : 's'}</p>` : ''}
+          <p class="mc-stats"><span class="mc-stars" aria-label="${modeStars(state, mode)} of ${MAX_STARS} stars">${starText(modeStars(state, mode))}</span>${st.plays ? ` · best ${Math.round(st.best * 100)}%` : ''}${modeStars(state, mode) && modeStars(state, mode) < MAX_STARS ? ' · win again for the next star' : ''}</p>
           <div class="mc-actions">
             <button type="button" class="ch-btn mc-practice${fresh ? ' primary' : ''}">🧭 ${fresh ? 'Try it' : 'Practice'}</button>
             <button type="button" class="ch-btn mc-challenge${fresh ? '' : ' primary'}">🏆 Challenge</button>
@@ -242,7 +242,8 @@ export function openGame({ activity, modeId, ctx, start }) {
         : award.success ? `<h3>🎉 Challenge won!</h3>${def ? `<p>${esc(def.name)} cheers you on.</p>` : ''}`
         : `<h3>Not this time — every musician retries 💪</h3><p>Try a few practice rounds, then go again.</p>`}
         <p class="results-line">${line}</p>
-        <p class="results-award">+${award.shards} ⭐ &nbsp; +${award.notes} 🎵</p>`;
+        <p class="results-award">+${award.shards} ⭐ &nbsp; +${award.notes} 🎵</p>
+        ${award.success ? `<p class="results-stars" aria-label="${modeStars(state, mode)} of ${MAX_STARS} stars for this game">${starText(modeStars(state, mode))}${modeStars(state, mode) < MAX_STARS ? ' · next time is a little harder' : ' · every star!'}</p>` : ''}`;
       body.appendChild(box);
       for (const a of award.achievements) ctx.toast?.(`🏆 Achievement: ${a}`, 'good');
       if (award.creature) ctx.toast?.(`${def.emoji} ${def.name} befriended!`, 'good');

@@ -4,6 +4,7 @@
 // No game rules live here — launching hands off to main.js.
 import { ZONES, zoneById, activitiesInZone, ACTIVITIES, activityById } from '../park/catalog.js';
 import { creatureById } from '../game/data/creatures.js';
+import { firstSentence } from '../world/follow.js';
 import { chunkyCreature, zoneLandmark, travellerSvg, propSvg } from '../art/chunky.js';
 
 const MASCOT = {
@@ -232,7 +233,7 @@ export function createParkView({ root, isBefriended, onLaunch, onDemo, onZone, g
 }
 
 // The All-activities sheet: every activity grouped by zone, one tap launches.
-export function renderActivityList(container, { isBefriended, onLaunch }) {
+export function renderActivityList(container, { isBefriended, onLaunch, starsFor = () => null }) {
   container.innerHTML = ZONES.map((z) => `
     <section class="al-zone" style="--zc:${z.color};--zl:${z.light}">
       <h3>${z.icon} ${esc(z.name)}</h3>
@@ -240,7 +241,8 @@ export function renderActivityList(container, { isBefriended, onLaunch }) {
         const hosts = a.modes.filter((m) => m.creature);
         const friends = hosts.filter((m) => isBefriended(m.creature)).length;
         return `<button type="button" class="al-item" data-act="${a.id}"><span class="al-icon">${a.icon}</span>
-          <span class="al-text"><b>${esc(a.title)}</b><small>${esc(a.teaches.split('. ')[0])}.</small></span>
+          <span class="al-text"><b>${esc(a.title)}</b><small>${esc(firstSentence(a.teaches))}</small></span>
+          ${(() => { const st = starsFor(a); return st ? `<span class="al-stars" aria-label="${st.earned} of ${st.total} stars">⭐ ${st.earned}/${st.total}</span>` : ''; })()}
           ${hosts.length ? `<span class="al-friends" aria-label="${friends} of ${hosts.length} creature friends">${'💚'.repeat(friends)}${'💤'.repeat(hosts.length - friends)}</span>` : ''}</button>`;
       }).join('')}</div>
     </section>`).join('');

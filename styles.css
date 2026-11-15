@@ -1118,3 +1118,30 @@ body.in-world #dock { grid-template-columns: repeat(3, 1fr); }
 .w-lost.hidden { display: none; }
 .w-lost p { margin: 0 0 10px; font-weight: 800; }
 .w-lost .wp-play { width: 100%; }
+/* stars: one per challenge won, up to three per game */
+.al-stars { flex: 0 0 auto; font-size: 12px; font-weight: 900; padding: 3px 8px; border-radius: 999px; background: rgba(255,194,75,0.22); white-space: nowrap; }
+.w-prompt .wp-stars { margin-top: 2px; font-size: 14px; letter-spacing: 1px; color: #b7791f; font-weight: 800; }
+.mc-stars { letter-spacing: 1px; }
+.results-stars { font-size: 20px; letter-spacing: 2px; margin: 4px 0 0; }
+/* Phone landscape (and very short screens): the one-line instruction, then the
+   button that starts the round, then the game — so the first thing to tap is
+   never below the fold. The panel header is slimmer there too. */
+@media (orientation: landscape) and (max-height: 520px), (max-height: 600px) and (max-width: 360px) {
+  .game-panel .panel-header { padding: 6px 14px; }
+  .game-panel .panel-header h2 { font-size: 17px; }
+  .game-panel .close-btn { width: 44px; height: 40px; }
+  .game-panel > div:not(.panel-header) { padding: 8px 14px; }
+  #game-body { gap: 8px; }
+  .run-head { font-size: 14px; }
+  .game-stage { gap: 8px; }
+  .game-stage:not(.gs-starfall) > * { order: 3; }
+  .game-stage:not(.gs-starfall) > .game-instr { order: 0; }
+  .game-stage:not(.gs-starfall) > .game-how { order: 1; }
+  .game-stage:not(.gs-starfall) > .play-btn,
+  .game-stage:not(.gs-starfall) > .stair-controls,
+  .game-stage.gs-dynamics > .artic-row, .game-stage.gs-dynamics > .game-pad { order: 2; }
+  .game-stage .game-pad { min-height: 84px; padding-top: 12px; padding-bottom: 12px; }
+  .game-stage:not(.gs-starfall) > .game-tip { order: 1; }
+  .game-stage .play-btn { padding: 9px 24px; font-size: 18px; min-height: 46px; }
+  .game-instr { font-size: 16px; }
+}

@@ -156,3 +156,23 @@ export function checkTheoryCreatures(state, rng = Math.random) {
 }
 
 export const newRunId = () => `r${Date.now().toString(36)}${Math.floor(Math.random() * 1e6).toString(36)}`;
+
+// ---------------- stars: a reason to come back ----------------
+// Each mode with a challenge earns up to three stars: one for each challenge won,
+// and each win also raises the level (the hardest level is reached at two wins).
+// Park games count their own wins; the original challenges count their
+// successes by challenge type. Theory, composing and the garden have no stars.
+export const MAX_STARS = 3;
+export function modeStars(state, mode, challengeType = null) {
+  const wins = challengeType ? (state.stats?.[challengeType]?.successes ?? 0) : modeStats(state, mode.id).wins;
+  return Math.max(0, Math.min(MAX_STARS, Math.floor(Number(wins) || 0)));
+}
+// typeOf(creatureId) -> the original challenge's type, for 'challenge' activities.
+export function activityStars(state, activity, typeOf = () => null) {
+  if (activity.engine !== 'game' && activity.engine !== 'challenge') return null;
+  const modes = activity.modes.filter((m) => m.creature || activity.engine === 'game');
+  if (!modes.length) return null;
+  const per = modes.map((m) => modeStars(state, m, activity.engine === 'challenge' ? typeOf(m.creature) : null));
+  return { earned: per.reduce((a, b) => a + b, 0), total: modes.length * MAX_STARS, per };
+}
+export const starText = (n, of = MAX_STARS) => '⭐'.repeat(n) + '☆'.repeat(Math.max(0, of - n));

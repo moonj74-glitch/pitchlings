@@ -134,7 +134,7 @@ const lerpAngle = (a, b, k) => {
   return a + d * Math.min(1, k);
 };
 
-export function createWorldView({ root, state, engine, isBefriended, onEnter, onDemo, onPosition, onTutorial, speak }) {
+export function createWorldView({ root, state, engine, isBefriended, onEnter, onDemo, onPosition, onTutorial, speak, starsFor = () => null }) {
   root.innerHTML = `
     <canvas class="w-canvas" aria-label="The music world. Use the arrow keys or drag to walk along the paths."></canvas>
     <div class="w-hud">
@@ -444,19 +444,20 @@ export function createWorldView({ root, state, engine, isBefriended, onEnter, on
     const s = nearStation;
     const guiding = tut && (tut.phase === 'greet' || tut.phase === 'lead' || tut.phase === 'won');
     const key = tut?.phase === 'won' && (!s || s === tut.station) ? `t:won:${isBefriended(tut.def.id)}`
-      : s ? `s:${s.node.id}:${tut?.phase ?? ''}:${s.def ? isAwake(s.def) : ''}:${s.def ? isBefriended(s.def.id) : ''}` : guiding ? `t:${tut.phase}:${tut.offRoute}` : '';
+      : s ? `s:${s.node.id}:${tut?.phase ?? ''}:${s.def ? isAwake(s.def) : ''}:${s.def ? isBefriended(s.def.id) : ''}:${starsFor(s.activity)?.earned ?? ''}` : guiding ? `t:${tut.phase}:${tut.offRoute}` : '';
     if (key === lastPromptKey) return;
     lastPromptKey = key;
     if (!key) { promptEl.classList.add('hidden'); promptEl.innerHTML = ''; root.style.setProperty('--prompt-h', '0px'); root.style.setProperty('--prompt-w', '0px'); return; }
     let say = '';
     if (s && !(tut?.phase === 'won' && s === tut.station)) {
       const friend = s.def ? isBefriended(s.def.id) : null;
+      const stars = starsFor(s.activity);
       const guideLine = tut?.phase === 'arrived' && s === tut.station;
       promptEl.className = 'w-prompt';
       promptEl.innerHTML = `
         <div class="wp-row">${s.def ? `<span class="wp-art">${portraitImg(s.def, isAwake(s.def) ? 'awake' : 'asleep')}</span>` : ''}
           <div class="wp-text"><div class="wp-title"><b>${s.activity.icon} ${esc(s.activity.title)}</b>${s.def ? `<small>${friend ? `💚 ${esc(s.def.name)} is your friend` : guideLine ? '⭐ Penta: “Tap Play and echo my bells!”' : `💤 ${esc(s.def.name)} wants to be friends`}</small>` : ''}</div>
-          <p>${esc(firstSentence(s.activity.teaches))}</p></div></div>
+          <p>${esc(firstSentence(s.activity.teaches))}</p>${stars ? `<p class="wp-stars" aria-label="${stars.earned} of ${stars.total} stars">${'⭐'.repeat(stars.earned)}${'☆'.repeat(stars.total - stars.earned)}${stars.earned < stars.total ? '' : ' · all stars!'}</p>` : ''}</div></div>
         <div class="wp-actions"><button type="button" class="wp-play">▶ ${s.activity.engine === 'garden' ? 'Open the garden' : 'Play'}</button>
         <button type="button" class="wp-hear" aria-label="Hear what ${esc(s.activity.title)} sounds like">🔊 Hear it</button></div>`;
       promptEl.querySelector('.wp-play').onclick = () => enter(s);
