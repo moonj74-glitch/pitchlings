@@ -22,6 +22,7 @@ import { createSpeech } from './ui/speech.js';
 import { chunkyCreature } from './art/chunky.js';
 import { owns } from './game/settlement.js';
 import { TUTORIAL } from './world/follow.js';
+import { registerOffline } from './offline.js';
 
 const $ = (s) => document.querySelector(s);
 
@@ -428,3 +429,7 @@ persist(); // write the migrated save once
 
 // Tiny debug handle used by the browser tests (no secrets).
 window.__pitchlings = { state, engine, park, settlement, launch, ui, version: '0.6.0-dev', zoneById, modeById, activityById, get world() { return world; } };
+
+// Home-screen install and offline play (built game on https or localhost only).
+// (This module loads after the title screen, often after the page's load event.)
+if (document.readyState === 'complete') registerOffline(); else window.addEventListener('load', () => { registerOffline(); });

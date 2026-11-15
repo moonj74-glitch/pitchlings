@@ -1,7 +1,41 @@
 import { defineConfig } from 'vite';
+import { createHash } from 'node:crypto';
+import { readdirSync, statSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
+
+// Offline play: after the build, write sw.js listing every file the game needs.
+// Its cache name changes whenever any file changes, so a new version replaces
+// the old cache cleanly. See src/offline.js for how the page uses it.
+function offlineWorker() {
+  return {
+    name: 'pitchlings-offline',
+    apply: 'build',
+    generateBundle(_, bundle) {
+      const files = Object.keys(bundle).filter((f) => !f.endsWith('.map'));
+      const pub = [];
+      const walk = (dir, base = '') => {
+        for (const n of readdirSync(dir)) {
+          const p = join(dir, n);
+          if (statSync(p).isDirectory()) walk(p, `${base}${n}/`); else pub.push(`${base}${n}`);
+        }
+      };
+      walk('public');
+      const hash = createHash('sha256');
+      for (const f of files.sort()) { const b = bundle[f]; hash.update(f); hash.update(b.type === 'chunk' ? b.code : b.source); }
+      for (const f of pub.sort()) { hash.update(f); hash.update(readFileSync(join('public', f))); }
+      const version = hash.digest('hex').slice(0, 12);
+      const list = ['./', ...[...files, ...pub].filter((f) => f !== 'sw.js').map((f) => `./${f}`)];
+      const source = readFileSync('src/sw-template.js', 'utf8')
+        .replace('__VERSION__', version)
+        .replace('__FILES__', JSON.stringify(list));
+      this.emitFile({ type: 'asset', fileName: 'sw.js', source });
+    },
+  };
+}
 
 export default defineConfig({
   base: './',
+  plugins: [offlineWorker()],
   build: {
     target: 'es2020',
     chunkSizeWarningLimit: 1200,
