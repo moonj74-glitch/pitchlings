@@ -4,7 +4,12 @@ Prepared by Claude Code, November 9, 2026 (PITCHLINGS PREDEPLOYv1); updated Nove
 the complete activity park (PITCHLINGS PREDEPLOYv4) and the walkable 3D world (PREDEPLOYv7), and
 November 13, 2026 for the living world (PREDEPLOYv11).
 
-> **Current candidate: v0.6.0, the living world** (code commit in HANDOFF.md, top section). The
+> **Current candidate: v0.7.0** (stars, mixed jam, tap timing, lighter world, home-screen install
+> and offline play; code commit in HANDOFF.md, top section). Expect `# pass 313` and `verify-dist: OK —
+> 11 files`. Note that v0.7.0 includes an offline worker (`sw.js`): an installed or cached copy updates
+> once every Pitchlings tab is closed. Earlier note for v0.6.0, still true:
+>
+> **v0.6.0, the living world** (code commit in HANDOFF.md, top section). The
 > build steps below are unchanged; expect `# pass 307` and `verify-dist: OK — 5 files … gzipped`.
 > The existing v0.4.0 preview (activity park) and the original playtest must not be overwritten: a
 > v0.6.0 preview needs its own new target and Jason's authorization. The smoke test in section 7

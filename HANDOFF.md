@@ -1,3 +1,95 @@
+# Pitchlings — reasons to come back, trust on a real phone, housekeeping (PITCHLINGS PREDEPLOYv12)
+
+Date: November 15, 2026. Branch `claude/adoring-bell-qnl0a6`, built from `4307663` (code `97e39e1`,
+v0.6.0) to **v0.7.0**. Candidate code checkpoint: **`72f444a`**. Jason asked for any improvement
+that could be made while ChatGPT was down ("if you can improve this in any way, please do now"),
+before he has played v0.6.0. This build takes on items 4–6 of the v10 proposal. Nothing was
+merged, deployed or published; both existing previews are untouched.
+
+## What changed
+
+**Reasons to come back**
+- **Stars.** Each challenge won earns a star, up to three per game; the level rises with the first
+  two wins. Stars show on the station card in the world, on each game card ("win again for the
+  next star"), on the results, and as a count beside every activity in 🧭 Places.
+- **🎶 Mixed jam** (top of Places, once two park games are won): five quick rounds drawn from the
+  games you have won, at your level in each, as many different games as possible. It pays 2 ⭐ and
+  1 🎵 per correct round (+3 ⭐ for a jam without hints), once per jam, and keeps your best. It never
+  changes a game's stars, wins or creatures.
+
+**Trust on a real phone**
+- **🎧 Tap timing** in Settings: tap along with a steady click for ten seconds; the typical delay is
+  saved and every rhythm game allows for it (including the original Tap-Back). Too few or uneven
+  taps save nothing; closing Settings or switching apps stops it.
+- **Lighter 3D world.** Ground, paths, landmarks and platforms are merged at load (263 → 191 draw
+  calls, 219k → 172k triangles at the plaza). If frames keep taking over 30 ms while walking, the
+  view steps down — sharpness first, then shadows — and never steps back up.
+- **Lost graphics context.** If the phone takes the 3D context away, drawing pauses and resumes when
+  it returns; if it does not come back within four seconds, a card offers a reload (progress is
+  already saved).
+- **Install to the home screen and play offline.** Manifest and icons; an offline worker written at
+  build time caches every file. A new version waits until every Pitchlings tab is closed. It stores
+  nothing about the player and sends nothing.
+- **Phone landscape.** Slimmer game header, and the instruction, then the start button, then the
+  game: the first control is on screen in 21 of 22 games in iPhone landscape (was 14).
+
+**Housekeeping**
+- **Browser checks are in the repository** (`e2e/`, `npm run e2e`), with a runner that starts its
+  own server and prints one ✓/✗ line per script. New checks: timing, perf (draw calls and context
+  loss), offline, jam.
+- Places list sentences ended in two full stops — fixed.
+
+## New decisions in this build (Jason to judge)
+
+- Star rule: one per challenge won, three per game at most; the original challenges count their
+  successes.
+- The jam: where it lives (Places), when it unlocks (two park games won), its length (5), its pay,
+  and that it leaves stars and creatures alone. The original four challenges and theory are not in it.
+- Tap timing: 100 beats a minute, 4 count-in clicks and 16 to tap; allowance kept between −80 and
+  400 ms.
+- Quality steps and the 30 ms threshold; the four-second wait before offering a reload.
+- The home-screen icon (two notes and a star on teal) and name "Pitchlings".
+- Offline caching strategy (page fresh when online, built files from the cache).
+
+## Not done from items 4–6
+
+- **Bandstand** (your creatures perform your song at the plaza) — not built.
+- **A real singing test** — needs a real voice and microphone; still simulated only.
+- **3D garden** — the garden is still the 2D screen.
+
+## Verification on this candidate
+
+Evidence kinds: **unit** = Node tests; **browser** = headless Chromium with software WebGL driving
+the real interface; **emulated** = Playwright iPhone 13 portrait/landscape profiles — not a
+physical phone; **simulated microphone** = scripted pitch tracker. **No physical device was used,
+and nobody listened to this build.** Every check below ran on code `72f444a` with `npm run e2e`
+(24 scripts, all ✓).
+
+| Check | Kind | Result |
+|---|---|---|
+| Unit suite, 313 tests (was 309): tap-timing rule and clamp, stars, jam picking / paying once / save field | unit | pass |
+| `npm run check`: tests, build, dist verification — 11 files, 1027 kB (302 kB gzipped; budget 350 kB) | unit / build | pass |
+| New-player journey, Skip, existing save, companion choice, read-aloud | emulated iPhone 13 portrait and landscape; browser 320×568 and 1280×800 | pass ×4 |
+| All 22 park game modes won through | browser 390×844 | 22/22 |
+| Original challenges (simulated microphone), mic denial, theory, garden, composer, lost/duplicate runs, cancel, background, restart, backups, legacy save, keyboard, touch targets | browser | 17/17 checks |
+| All 21 stations, walking journeys, Note Names answer flow, world sound channel, Starfall at three sizes | browser / emulated | pass |
+| First control on screen when a game opens | emulated portrait 22/22; 320×568 22/22; emulated landscape 21/22 (was 14) | measured |
+| **Tap timing**: a player tapping 200 ms late gets 200 ms saved; closing Settings part-way stops the clicks and keeps the old value; that late tapper then wins the Tempo challenge | browser 390×844 | pass |
+| **Lighter world**: 191 draw calls and 172k triangles at the plaza (were 263 and 219k); quality steps down on slow frames | emulated portrait | measured |
+| **Lost graphics context**: drawing stops, resumes when restored; a reload card when it does not come back | browser | pass |
+| **Offline**: manifest and icons load, worker caches every file, offline the game starts, keeps progress, walks and opens an activity | browser 390×844 | pass |
+| **Mixed jam**: unlocks with two games won, five rounds from them, +13 ⭐ once for a perfect jam, best kept, nothing if closed part-way, stars and creatures untouched | emulated portrait | pass |
+| Physical iPhone, real speaker, real microphone, real voice, home-screen install on iOS | physical | **not performed** |
+
+## Limits
+
+- **Not tried on a real phone.** That includes home-screen install, whether the offline copy updates
+  smoothly on iOS, the tap-timing feel with real Bluetooth headphones, and real frame rates.
+- In phone landscape, Dynamics' optional "Hear it played" button and some controls under the
+  picture (for example the Tuning slider) still need a scroll after starting.
+- The offline worker means an installed copy updates the next time every Pitchlings tab has been
+  closed; a hosted preview would behave the same way.
+
 # Pitchlings — a living world, fewer words, a real first five minutes (PITCHLINGS PREDEPLOYv10 proposal → v11 return)
 
 Date: November 13, 2026. Branch `claude/adoring-bell-qnl0a6`, built from `d224bdd` (code `df4f55f`,
