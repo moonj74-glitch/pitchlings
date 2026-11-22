@@ -47,11 +47,11 @@ same check on a build of `c295aa1`.
 | Crystal Stairs wrong step: hint on screen, Undo still on screen, next round starts at the top | 320×568, 390×664 | pass |
 | `npm run check`: 313 unit tests, build, dist verification — 11 files, 1032 kB (303 kB gzipped; budget 350 kB) | — | pass |
 | `npm run e2e -- starfall fold modes regression jam phone` (12 scripts, including all 22 modes won through and the 17 regression checks) | browser / emulated | 12/12 pass |
+| `npm run e2e -- timing` (tap calibration, closing mid-round, Tempo with late taps) | browser | pass |
 
 ## Limits
 
-- Not tried on a real phone, and the timing script (`e2e timing`) was not run: the PC was at 99 %
-  CPU and that script needs it quiet.
+- Not tried on a real phone.
 - Still scrolling in iPhone landscape: Weave 48 px (five rows of 44 px bells cannot fit the 226 px
   panel; 19 of its 23 controls are on screen, the lowest row needs a scroll), Tuning 8 px, Tempo dial
   5 px, Crystal Stairs 2 px. Everything else fits.
