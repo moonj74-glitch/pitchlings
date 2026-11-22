@@ -46,7 +46,10 @@ function round(stage, r) {
   if (r.practice) showNeedle.classList.add('hidden');
   const submit = button('🌷 In tune!', 'ch-btn primary');
   submit.disabled = true;
-  stage.append(garden, startBtn, slider, lowHigh, needle, el('p', 'game-note', '100 cents = one piano key. The wobble you hear is the two sounds rubbing; it slows down as they match.'), showNeedle, submit);
+  // The slider, its fine steps and In tune! stay together (beside the picture in phone landscape).
+  const controls = el('div', 'tg-controls');
+  controls.append(slider, lowHigh, submit, needle, showNeedle);
+  stage.append(garden, startBtn, controls, el('p', 'game-note', '100 cents = one piano key. The wobble you hear is the two sounds rubbing; it slows down as they match.'));
 
   const flowerFreq = () => midiToFreq(refMidi) * Math.pow(2, cents / 1200);
   const update = () => {

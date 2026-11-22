@@ -1,3 +1,60 @@
+# Pitchlings — phone layout pass on v0.7.0 (no new code number yet)
+
+Dates: November 21–22, 2026. Branch `claude/adoring-bell-qnl0a6` on top of `c295aa1`. **Committed
+locally, not pushed**; nothing merged, deployed or published. Only layout and the game panel changed
+(`styles.css`, `src/park/gameHost.js`, `src/park/games/tuning.js`); no rules, scores, saves or sounds.
+
+## What changed
+
+- **Phones in portrait:** Homecoming's eight bells sit in two rows of four on phones up to 440 px
+  wide (one row made them 40 px wide on an iPhone and ran 32 px off a 320 px screen); Tritone Rift's
+  13 stones wrap instead of running 15 px off the edge at 320 px; Mode Lantern arrows are 44 px tall
+  (were 40); Tuning's slider, fine steps and **In tune!** sit together under the flower.
+- **Hints are seen.** A round's hint ("Crack! …", "Higher than step 3", "Too wide") now scrolls into
+  view; before, only the final verdict did, and on a 320 px phone the hint could be below the screen.
+  Every new game screen opens scrolled to the top.
+- **Phone landscape: two columns** (instruction, Play and answer buttons left; the picture right),
+  as Starfall already did, for Tuning, Dynamics (both), Echo, Weave, Homecoming bells, Picardy,
+  Crystal Stairs, Mode Lanterns, Tempo (all three), Tritone Rift, Pickup, Off-beat (both), Meter
+  (both) and Polyrhythm. In the rhythm games the **tap pad now stays on screen while you play**; in
+  v0.7.0 it was partly below the screen in Tempo keep, Off-beat, Meter and Polyrhythm. The pad is
+  84 px tall there (was 130). Crystal Stairs' crystals are 30 px wide there so all eight fit (they
+  were clipped inside their box).
+
+## Decisions (Jason to judge)
+
+- Two rows of four Homecoming bells on phones in portrait and in landscape.
+- The two-column landscape layout, and the shorter tap pad in landscape.
+
+## Verification
+
+Headless Chromium (software rendering) driving the real build; **no physical phone**. "Old" is the
+same check on a build of `c295aa1`.
+
+| Check | Size | Old → now |
+|---|---|---|
+| `e2e/fold.cjs`, 22 modes: start control on screen | iPhone 13 portrait / 320×568 / iPhone 13 landscape | 22, 22, 21 → 22, 22, 22 |
+| same: every control on screen | same | 21, 20, 13 → 21, 20, 19 |
+| same: modes with a tap target under 44 px | same | 2, 3, 1 → 0, 1 (Mode Lanterns at 320 px), 0 |
+| same: total scroll needed, all 22 modes | same | 228, 543, 2477 px → 228, 425, 460 px |
+| Tap pad (or Dynamics fader) fully on screen after pressing Play: Tempo keep, Off-beat ×2, Meter ×2, Polyrhythm (2 pads), Dynamics ×2 | iPhone 13 landscape | 0/9 → 9/9 |
+| First screen, practice and challenge, 22 modes: instruction and first control on screen, nothing off the sides | 320×568, 390×844, 844×390, 568×320 | 176/176 |
+| Crystal Stairs wrong step: hint on screen, Undo still on screen, next round starts at the top | 320×568, 390×664 | pass |
+| `npm run check`: 313 unit tests, build, dist verification — 11 files, 1031 kB (302 kB gzipped; budget 350 kB) | — | pass |
+| `npm run e2e -- starfall fold modes regression jam phone` (12 scripts, including all 22 modes won through and the 17 regression checks) | browser / emulated | 12/12 pass |
+
+## Limits
+
+- Not tried on a real phone, and the timing script (`e2e timing`) was not run: the PC was at 99 %
+  CPU and that script needs it quiet.
+- Still scrolling in iPhone landscape: Weave 99 px (its 44 px cells cannot shrink), Crystal Stairs
+  85 px, Tuning 59 px, Mode Lanterns 50 px, Tempo dial 49 px, Picardy 28 px, Echo 21 px.
+- Starfall's steps (30 px wide at 320 px) and the lantern faces (35 px at 320 px) are under 44 px
+  wide: eight across cannot be wider there. Their height is 44 px or more.
+- The two-row bells and the landscape columns use CSS `:has()`; phones older than about 2023 keep
+  the old layout.
+
+
 # Pitchlings — reasons to come back, trust on a real phone, housekeeping (PITCHLINGS PREDEPLOYv12)
 
 Date: November 15, 2026. Branch `claude/adoring-bell-qnl0a6`, built from `4307663` (code `97e39e1`,

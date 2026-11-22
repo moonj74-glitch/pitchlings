@@ -806,6 +806,11 @@ body.in-settlement #toast-area { top: calc(var(--top) + 64px); }
 .bell.correct { outline: 4px solid var(--good); }
 .bell.wrong { outline: 4px solid var(--bad); }
 .bell:disabled { opacity: 0.55; }
+/* Eight bells are under 44 px wide in one row on a phone: two rows of four, still in order. */
+@media (max-width: 440px) {
+  .bell-row:has(> .bell:nth-child(6)) { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px 6px; }
+  .bell-row:has(> .bell:nth-child(6)) .bell { max-width: none; }
+}
 
 /* Starfall Landing: a staircase rising to the right, so every step fits a phone */
 .starfall { position: relative; width: 100%; max-width: 440px; }
@@ -848,7 +853,7 @@ body.in-settlement #toast-area { top: calc(var(--top) + 64px); }
 .game-how summary:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
 .game-how p { margin: 4px 0 0; }
 .game-tip { margin: -4px 0 0; font-size: 15px; text-align: center; padding: 4px 12px; border-radius: 999px; background: rgba(255,255,255,0.14); }
-.rift-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; width: 100%; max-width: 480px; }
+.rift-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(48px, 1fr)); gap: 6px; width: 100%; max-width: 480px; }
 .rift-stone { min-height: 52px; border-radius: 16px; border: 2px solid rgba(255,255,255,0.6); background: rgba(255,255,255,0.12); color: var(--text); font: inherit; cursor: pointer; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 2px; }
 .rift-stone b { font-size: 15px; }
 .rift-stone small { font-size: 9px; line-height: 1.1; opacity: .85; text-align: center; }
@@ -869,6 +874,7 @@ body.in-settlement #toast-area { top: calc(var(--top) + 64px); }
 .tg-wobble { display: none; }
 .tg-slider, .tempo-dial { width: 100%; max-width: 440px; height: 44px; accent-color: var(--accent); }
 .tg-steps { display: flex; gap: 8px; }
+.tg-controls { display: flex; flex-direction: column; align-items: center; gap: 12px; width: 100%; }
 .tg-needle { width: 100%; max-width: 440px; }
 .tg-scale { display: flex; justify-content: space-between; font-size: 12px; opacity: .85; }
 .tg-track { position: relative; height: 14px; border-radius: 7px; background: linear-gradient(90deg, #5fb8e0, #7ff0b0 45%, #7ff0b0 55%, #ffc24b); }
@@ -977,7 +983,7 @@ body.in-settlement #toast-area { top: calc(var(--top) + 64px); }
 .stair-controls .ch-btn { min-height: 48px; }
 .lanterns { display: flex; gap: 4px; justify-content: center; width: 100%; }
 .lantern { display: flex; flex-direction: column; align-items: center; gap: 3px; flex: 1 1 0; max-width: 64px; }
-.lantern .lt-step { min-width: 0; width: 100%; min-height: 40px; padding: 0; }
+.lantern .lt-step { min-width: 0; width: 100%; min-height: 44px; padding: 0; }
 .lt-glow { width: 100%; min-height: 64px; border-radius: 16px 16px 10px 10px; border: 2px solid #fff; background: radial-gradient(circle at 50% 40%, #fef3c7, #f59e0b); color: #78350f; font: inherit; cursor: pointer; display: flex; flex-direction: column; align-items: center; justify-content: center; }
 .lantern.moved .lt-glow { background: radial-gradient(circle at 50% 40%, #fff, #22d3ee); color: #0b3a52; }
 .lt-glow small { font-size: 11px; }
@@ -1144,6 +1150,59 @@ body.in-world #dock { grid-template-columns: repeat(3, 1fr); }
   .game-stage:not(.gs-starfall) > .game-tip { order: 1; }
   .game-stage .play-btn { padding: 9px 24px; font-size: 18px; min-height: 46px; }
   .game-instr { font-size: 16px; }
+  /* Tuning: a smaller picture, so the slider and In tune! stay in view. */
+  .gs-tuning .tuning { padding: 2px; gap: 16px; }
+  .gs-tuning .tg-flower { width: 60px; height: 64px; }
+  .gs-tuning .tg-bell { font-size: 28px; }
+  .gs-tuning .game-note { display: none; }
+}
+/* Tuning in phone landscape only: picture and start on the left, slider and In tune! on the right. */
+@media (orientation: landscape) and (max-height: 520px) {
+  .game-stage.gs-tuning { display: grid; grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.2fr); column-gap: 16px; align-items: center; justify-items: center; }
+  .gs-tuning > * { grid-column: 1; }
+  .gs-tuning > .tg-controls { grid-column: 2; grid-row: 1 / span 5; gap: 8px; }
+  /* Dynamics, dots and lines: the marks and Hear it played on the left, the tap pad full height on the right. */
+  .game-stage.gs-dynamics:has(> .artic-row) { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 0.8fr); column-gap: 16px; align-items: center; justify-items: center; }
+  .gs-dynamics:has(> .artic-row) > * { grid-column: 1; }
+  .gs-dynamics > .artic-row ~ .game-pad { grid-column: 2; grid-row: 1 / span 4; align-self: stretch; min-height: 0; }
+  .gs-dynamics .artic { width: 44px; height: 52px; }
+  /* Dynamics, swell: Start on the left, the lane and fader on the right. */
+  .game-stage.gs-dynamics:has(> .dyn-stage) { display: grid; grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.2fr); column-gap: 16px; align-items: center; justify-items: center; }
+  .gs-dynamics:has(> .dyn-stage) > * { grid-column: 1; }
+  .gs-dynamics > .dyn-stage { grid-column: 2; grid-row: 1 / span 3; }
+  /* Echo, Weave, Homecoming bells, Picardy, Crystal Stairs, Mode Lanterns, Tempo dial: instruction, Play and the
+     answer buttons on the left; the picture on the right. Each column fills from the top (dense). */
+  .game-stage:is(.gs-chorus, .gs-scales, .gs-modes, .gs-homecoming:has(> .bell-row, > .picardy), .gs-tempo:has(> .tempo-dial), .gs-pickup) {
+    display: grid; grid-template-columns: minmax(0, 0.85fr) minmax(0, 1.15fr); grid-auto-flow: row dense; column-gap: 16px; align-items: center; justify-items: center; }
+  .game-stage:is(.gs-chorus, .gs-scales, .gs-modes, .gs-homecoming, .gs-tempo, .gs-pickup) > * { grid-column: 1; }
+  .game-stage:is(.gs-chorus, .gs-scales, .gs-modes, .gs-homecoming, .gs-tempo, .gs-pickup) > :is(.pickup-path, .bell-row, .echo-slots, .echo-contour, .weave-grid, .picardy, .stairs, .lanterns, .tempo-runner, .tempo-dial, .tempo-readout, .tempo-bands) { grid-column: 2; }
+  .game-stage > :is(.weave-grid, .picardy, .stairs, .lanterns, .pickup-path) { grid-row: span 4; }
+  .game-stage:is(.gs-chorus, .gs-scales, .gs-modes, .gs-homecoming, .gs-tempo) > .ch-actions { gap: 6px; }
+  .game-stage:is(.gs-chorus, .gs-scales, .gs-modes, .gs-homecoming, .gs-tempo) > .ch-actions .ch-btn { padding: 10px 12px; }
+  .gs-modes > .lanterns { gap: 2px; } /* keeps each lantern 44 px wide in the right column */
+  .gs-homecoming > .bell-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px 6px; grid-row: span 4; }
+  .gs-homecoming > .bell-row .bell { max-width: none; }
+  .gs-chorus > .echo-contour ~ .ch-actions { grid-column: 2; }
+  .gs-chorus > .bell-row { grid-row: span 2; } /* beside the instruction and How it works */
+  .gs-homecoming > .picardy { grid-row: span 5; }
+  /* Rhythm games (Tempo keep, Off-beat, Meter, Polyrhythm): Play and buttons on the left; the picture and the
+     tap pad on the right, so the pad stays on screen while you play. */
+  .game-stage:is(.gs-tempo:has(> .tempo-box), .gs-offbeat, .gs-meter, .gs-polyrhythm) {
+    display: grid; grid-template-columns: minmax(0, 0.85fr) minmax(0, 1.15fr); grid-auto-flow: row dense; column-gap: 16px; align-items: center; justify-items: center; }
+  .game-stage:is(.gs-tempo, .gs-offbeat, .gs-meter, .gs-polyrhythm) > * { grid-column: 1; }
+  .game-stage:is(.gs-tempo, .gs-offbeat, .gs-meter, .gs-polyrhythm) > :is(.tempo-box, .notation, .and-lane, .meter-lights, .subdiv, .poly-rings) { grid-column: 2; grid-row: span 3; }
+  .game-stage:is(.gs-tempo, .gs-offbeat, .gs-meter, .gs-polyrhythm) > :is(.tap-pad, .poly-pads, .beat-dots) { grid-column: 2; }
+  .gs-polyrhythm > .ch-actions { grid-column: 1 / -1; } /* the three practice buttons in one row under the pads */
+  .game-stage .tap-pad { height: 84px; }
+  .game-stage.gs-scales:has(> .stairs) { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .gs-scales > .stairs { min-height: 146px; } /* the tallest crystal (an octave up) is 142px */
+  .gs-scales .crystal { width: 30px; } /* all eight fit the column */
+  .gs-scales > .stair-controls { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; width: 100%; }
+  .gs-scales > .ch-btn { grid-column: 2; }
+  /* Tritone Rift: Hear and Land on the left, the stones on the right. */
+  .game-stage.gs-starfall:has(> .rift-grid) { display: grid; grid-template-columns: minmax(0, 0.85fr) minmax(0, 1.15fr); grid-auto-flow: row dense; column-gap: 16px; align-items: center; justify-items: center; }
+  .gs-starfall:has(> .rift-grid) > * { grid-column: 1; }
+  .gs-starfall > .rift-grid { grid-column: 2; grid-row: span 4; }
 }
 /* the mixed jam, at the top of Places */
 .jam-card { display: flex; align-items: center; gap: 12px; padding: 12px 14px; margin-bottom: 12px; border-radius: 18px; background: linear-gradient(135deg, rgba(139,114,232,0.35), rgba(255,194,75,0.25)); border: 2px solid rgba(255,255,255,0.35); }

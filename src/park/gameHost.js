@@ -82,7 +82,7 @@ export function openGame({ activity, modeId, ctx, start }) {
   // buttons. Practice leads until the mode has been tried once.
   function modeScreen(focusMode) {
     stopEverything();
-    body.innerHTML = '';
+    body.innerHTML = ''; body.scrollTop = 0;
     for (const mode of activity.modes) {
       const game = GAMES[mode.game];
       const def = mode.creature ? creatureById(mode.creature) : null;
@@ -143,7 +143,7 @@ export function openGame({ activity, modeId, ctx, start }) {
       if (!practice && index >= total) { showResults(); return; }
       roundScope = createChallengeScope();
       const scope = roundScope;
-      body.innerHTML = '';
+      body.innerHTML = ''; body.scrollTop = 0;
       body.appendChild(header());
       const stage = el('div', `game-stage gs-${mode.game}`);
       const fb = el('div', 'ch-feedback');
@@ -156,7 +156,7 @@ export function openGame({ activity, modeId, ctx, start }) {
         say: (text) => ctx.speak?.(text),
         rng: ctx.rng ?? Math.random,
         settings: state.settings,
-        feedback(text, cls = '') { fb.textContent = text; fb.className = `ch-feedback ${cls}`; },
+        feedback(text, cls = '') { fb.textContent = text; fb.className = `ch-feedback ${cls}`; if (text) fb.scrollIntoView?.({ block: 'nearest', behavior: 'smooth' }); },
         // Automated acceptance tests read the round's answer here (no-op for players).
         probe(data) { try { globalThis.__pitchlingsProbe?.({ mode: mode.id, round: index, practice, ...data }); } catch { /* test hook only */ } },
         // Resolves true only when sound is really running; never score otherwise.
@@ -229,7 +229,7 @@ export function openGame({ activity, modeId, ctx, start }) {
       const award = recordRun(state, { modeId: mode.id, creatureId: mode.creature ?? null, runId, rounds: total, correct, assisted }, ctx.rng ?? Math.random);
       save();
       ctx.onRewards?.();
-      body.innerHTML = '';
+      body.innerHTML = ''; body.scrollTop = 0;
       if (!award) { modeScreen(mode.id); return; }
       if (award.success) ctx.onRunWon?.(mode.id);
       const def = award.creature ? creatureById(award.creature) : (mode.creature ? creatureById(mode.creature) : null);
@@ -328,7 +328,7 @@ export function openJam({ rounds, ctx }) {
     const level = 1 + Math.min(2, modeStats(state, mode.id).wins);
     roundScope = createChallengeScope();
     const scope = roundScope;
-    body.innerHTML = '';
+    body.innerHTML = ''; body.scrollTop = 0;
     const head = el('div', 'run-head');
     head.innerHTML = `<b>${esc(mode.activityIcon ?? '')} ${esc(mode.title)}</b><span class="ch-rounds">${rounds.map((_, i) => `<span class="dot ${results[i] ?? (i === index ? 'now' : '')}"></span>`).join('')}</span>`;
     const stage = el('div', `game-stage gs-${mode.game}`);
@@ -341,7 +341,7 @@ export function openJam({ rounds, ctx }) {
       firstTime: false, say: (text) => ctx.speak?.(text),
       rng: ctx.rng ?? Math.random,
       settings: state.settings,
-      feedback(text, cls = '') { fb.textContent = text; fb.className = `ch-feedback ${cls}`; },
+      feedback(text, cls = '') { fb.textContent = text; fb.className = `ch-feedback ${cls}`; if (text) fb.scrollIntoView?.({ block: 'nearest', behavior: 'smooth' }); },
       probe(data) { try { globalThis.__pitchlingsProbe?.({ mode: mode.id, round: index, practice: false, jam: true, ...data }); } catch { /* test hook only */ } },
       async audio(button) {
         if (engine.ctx ? engine.ctx.state === 'running' : typeof engine.start !== 'function') return scope.active;
@@ -397,7 +397,7 @@ export function openJam({ rounds, ctx }) {
     const award = recordJam(state, { runId, rounds: rounds.length, correct, assisted });
     save();
     ctx.onRewards?.();
-    body.innerHTML = '';
+    body.innerHTML = ''; body.scrollTop = 0;
     const box = el('div', `results ${correct >= Math.ceil(rounds.length * 0.6) ? 'win' : 'retry'}`);
     box.innerHTML = `<h3>${correct === rounds.length ? '🎶 A perfect jam!' : correct >= 3 ? '🎶 Nice jamming!' : '🎶 Good practice'}</h3>
       <p class="results-line">${correct}/${rounds.length} correct${assisted ? ` — ${correct - assisted} on your own, ${assisted} with hints 🧭` : ''}</p>
