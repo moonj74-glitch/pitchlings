@@ -11,6 +11,10 @@ import { makeRng } from '../core/rng.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 
 const ISLAND_R = 52;
+// The Bandstand (north-west of the plaza, facing it) and the garden plot
+// (east of the path to My Garden). Positions in metres.
+export const BANDSTAND = { x: -5.6, z: -5.6, facing: Math.PI / 4, deck: 0.57 };
+export const GARDEN_PLOT = { x: 5.3, z: 5.4, size: 6.3 };
 const zoneColor = (id) => ZONES.find((z) => z.id === id)?.color ?? '#1fa38a';
 const segDist = (px, pz, a, b) => {
   const abx = b.x - a.x, abz = b.z - a.z;
@@ -400,6 +404,30 @@ function landmarks(scene) {
   { const g = new THREE.Group(); g.add(mesh(new THREE.CylinderGeometry(1.6, 1.8, 0.6, 24), mat(0xe2e8f0), 0, 0.3, 0)); g.add(mesh(new THREE.CylinderGeometry(1.35, 1.35, 0.1, 24), mat(0x7dd3fc, { roughness: 0.15 }), 0, 0.58, 0));
     g.add(mesh(new THREE.CylinderGeometry(0.2, 0.3, 1.4, 10), mat(0xe2e8f0), 0, 1.1, 0)); g.add(mesh(new THREE.SphereGeometry(0.35, 12, 10), mat(0x7dd3fc), 0, 1.9, 0));
     add(g, 5, -5, 3); }
+  // The Bandstand on the other side of the plaza: creatures play your songs here.
+  { const g = new THREE.Group(); const trim = mat(0xfff4dc, { roughness: 0.6 }); const roofM = mat(0xe8738f);
+    g.add(mesh(new THREE.CylinderGeometry(2.5, 2.7, 0.5, 8), mat(0xf6e3b4, { roughness: 0.9 }), 0, 0.25, 0, { receive: true }));
+    g.add(mesh(new THREE.CylinderGeometry(2.3, 2.3, 0.08, 8), mat(0xc0844a, { roughness: 0.8 }), 0, 0.53, 0, { receive: true }));
+    // Posts only at the back and sides, so the camera (south) sees the band.
+    for (let i = 0; i < 8; i++) {
+      const a = (i / 8) * Math.PI * 2 + Math.PI / 8;
+      if (Math.cos(a) > 0.35) continue;
+      g.add(mesh(new THREE.CylinderGeometry(0.09, 0.09, 2.9, 8), trim, Math.sin(a) * 2.2, 2, Math.cos(a) * 2.2));
+    }
+    g.add(mesh(new THREE.CylinderGeometry(2.7, 2.7, 0.22, 8), trim, 0, 3.5, 0));
+    g.add(mesh(new THREE.ConeGeometry(2.9, 1.5, 8), roofM, 0, 4.35, 0));
+    g.add(mesh(new THREE.SphereGeometry(0.22, 12, 10), mat(0xffc24b), 0, 5.2, 0));
+    g.add(mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.9, 6), trim, 0, 5.6, 0));
+    { const flag = mesh(new THREE.BoxGeometry(0.5, 0.3, 0.03), mat(0x1fa38a), 0.26, 5.85, 0); g.add(flag); }
+    // Two steps up from the plaza side.
+    for (const [k, y] of [[0, 0.12], [1, 0.3]]) {
+      const st = mesh(new THREE.BoxGeometry(1.4, 0.18 + k * 0.18, 0.5), mat(0xf6e3b4, { roughness: 0.9 }), 0, y / 2 + 0.02, 2.75 - k * 0.32, { receive: true });
+      g.add(st);
+    }
+    g.rotation.y = BANDSTAND.facing;
+    add(g, BANDSTAND.x, BANDSTAND.z, 3.6); }
+  // The garden plot, fenced, where your garden pieces stand (see garden3d.js).
+  out.push({ x: GARDEN_PLOT.x, z: GARDEN_PLOT.z, r: GARDEN_PLOT.size * 0.75 });
   return out;
 }
 

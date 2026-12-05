@@ -7,20 +7,11 @@ import { creatureById } from '../game/data/creatures.js';
 import { chunkyCreature } from '../art/chunky.js';
 import { isBefriended, MAX_COMPOSITIONS } from './progress.js';
 import { romanTriad } from './games/logic.js';
+import { ROWS, ROW_NAMES, ROMANS, STEPS, PAGE, TONIC, MELODY_VOICES, GUESTS } from './songs.js';
 import { closeGame } from './gameHost.js';
 
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s).replace(/[&<>"]/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[ch]));
-const ROWS = [0, 2, 4, 5, 7, 9, 11, 12]; // C major, do..do
-const ROW_NAMES = ['do', 're', 'mi', 'fa', 'sol', 'la', 'ti', 'do'];
-const ROMANS = ['I', 'ii', 'iii', 'IV', 'V', 'vi'];
-const STEPS = 16;
-const PAGE = 8;
-const TONIC = 60;
-// Who can perform: befriended creatures; until then two guest performers.
-const MELODY_VOICES = { arpeggio: 'flute', legato: 'flute', pentatonic: 'bell', octave: 'bell', fermata: 'voice', staccato: 'pluck', tonic: 'piano', chromatic: 'pluck', harmony: 'flute', counterpoint: 'flute' };
-const GUESTS = ['arpeggio', 'harmony'];
-
 let active = null;
 export function closeComposer() {
   if (!active) return;

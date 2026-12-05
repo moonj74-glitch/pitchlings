@@ -124,6 +124,74 @@ export function createWorldAudio(engine, { rng = Math.random } = {}) {
       const root = 72 + Math.floor(rng() * 5);
       [0, 4, 7].forEach((s, i) => engine.playNote(root + s, { instrument: 'bell', when: 0.03 + i * 0.09, dur: 0.3, gain: 0.35 }));
     },
+    // The Bandstand: the player's own song, played on the world channel (so it
+    // falls silent the moment a panel opens). Notes are scheduled a moment
+    // ahead each frame; stop() fades the concert's own channel at once.
+    // Returns null when sound cannot play, otherwise
+    // { tick(), stop(), elapsed, done } — tick() returns the events now sounding.
+    concert(events, { length, gain = 0.9 } = {}) {
+      if (!active || !ensure()) return null;
+      const ctx = engine.ctx;
+      const out = ctx.createGain();
+      out.gain.value = gain;
+      out.connect(bus);
+      const t0 = ctx.currentTime + 0.12;
+      let next = 0;
+      let stopped = false;
+      const end = t0 + (length ?? (events.at(-1)?.t ?? 0) + 0.6);
+      const handle = {
+        tick(lookahead = 0.25) {
+          const fired = [];
+          if (stopped) return fired;
+          const now = ctx.currentTime;
+          while (next < events.length && t0 + events[next].t <= now + lookahead) {
+            const e = events[next++];
+            // Anything badly overdue (the page was busy) is skipped, never played in a heap.
+            if (t0 + e.t < now - 0.15) continue;
+            const when = Math.max(0, t0 + e.t - now);
+            engine.withDestination(out, () => {
+              if (e.kind === 'note') engine.playNote(e.midi, { instrument: e.instrument, when, dur: e.dur, gain: 0.45 });
+              else if (e.kind === 'chord') e.midis.forEach((m) => engine.playNote(m, { instrument: 'piano', when, dur: e.dur, gain: 0.18 }));
+            });
+            fired.push({ ...e, at: performance.now() + when * 1000 });
+          }
+          return fired;
+        },
+        stop() {
+          if (stopped) return;
+          stopped = true;
+          const now = ctx.currentTime;
+          out.gain.cancelScheduledValues(now);
+          out.gain.setTargetAtTime(0, now, 0.03);
+          setTimeout(() => { try { out.disconnect(); } catch { /* gone */ } }, 400);
+        },
+        get elapsed() { return ctx.currentTime - t0; },
+        get done() { return stopped || ctx.currentTime >= end; },
+        get stopped() { return stopped; },
+      };
+      return handle;
+    },
+    // Applause after a concert: soft noise bursts with no pitch.
+    applause() {
+      if (!active || !ensure()) return;
+      const ctx = engine.ctx;
+      const t = ctx.currentTime;
+      for (let i = 0; i < 26; i++) {
+        const at = t + 0.05 + rng() * 1.6;
+        const len = Math.floor(ctx.sampleRate * 0.03);
+        const buf = ctx.createBuffer(1, len, ctx.sampleRate);
+        const data = buf.getChannelData(0);
+        for (let k = 0; k < len; k++) data[k] = (rng() * 2 - 1) * (1 - k / len) ** 3;
+        const src = ctx.createBufferSource();
+        src.buffer = buf;
+        const hp = ctx.createBiquadFilter();
+        hp.type = 'highpass'; hp.frequency.value = 900 + rng() * 900;
+        const g = ctx.createGain();
+        g.gain.value = 0.1 + rng() * 0.08;
+        src.connect(hp).connect(g).connect(bus);
+        src.start(at);
+      }
+    },
     get active() { return active; },
     get busGain() { return bus?.gain.value ?? 0; },
   };

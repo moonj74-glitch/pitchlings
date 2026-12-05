@@ -76,6 +76,12 @@ microphone test** — see HANDOFF.md.
   stays on the paths. When you stop where paths meet, a button for each way appears at the edge of
   the screen it leads to; it also stops at every station until you let go. Tap a station or a spot
   near a path to walk there.
+- **🎪 The Bandstand** (beside the plaza): stop at the plaza and pick one of your saved songs
+  from 🎼 Creature Composer; your creatures climb onto the stage and play it (the tune creature,
+  the chord creature, and up to two more friends dancing), then take a bow. Walking off, opening
+  any panel or **⏹ Stop** ends it at once. Like every tune in the world it plays in a new key each time.
+- **Your garden in the world:** what you place on the 🏡 garden screen also stands on the fenced
+  plot by the path to My Garden, as small 3D pieces.
 - **Stations:** stand at one to see what it teaches, **▶ Play** (or Enter) and **🔊 Hear it**.
   Activities open as panels; closing one leaves you exactly where you were.
 - **Bottom bar:** 🧭 Places (every activity — choose one and you walk there) · 📖 Creatures ·
@@ -122,10 +128,11 @@ server.js             zero-dep static server (serves dist/ if built)
 src/
   main.js             wires the music engine to the 3D world (park view = no-WebGL fallback)
   world/paths.js      pure: the path network, constrained walking, junction choices, routes
-  world/scene.js      three.js island, paths, fences, planting, landmarks, stations, signs
+  world/scene.js      three.js island, paths, fences, planting, landmarks (incl. the Bandstand), stations, signs
+  world/garden3d.js   the garden plot in the world: 3D models of the garden pieces, merged per material
   world/creature3d.js modelled 3D creatures from each creature's look
   world/worldView.js  renderer, avatar, follow camera, input, station prompt, direction buttons
-  world/worldAudio.js world sound on its own channel (bed, footsteps, creature tunes, fanfare)
+  world/worldAudio.js world sound on its own channel (bed, footsteps, creature tunes, fanfare, Bandstand concerts)
   world/follow.js     pure: the first-time guide's route and the walking companion's trail
   world/portraits.js  pictures of the 3D creatures for cards and panels
   ui/speech.js        read-aloud (Web Speech API, on-device)
@@ -138,6 +145,7 @@ public/               home-screen manifest and icons
   park/gameHost.js    shared Practice -> Challenge -> results host for the park games
   park/games/         the 12 game engines + logic.js (pure rules) + kit.js (pads, bells, timing)
   park/composer.js    Creature Composer
+  park/songs.js       pure: the player's songs as timed notes, chords and beats; who plays at the Bandstand
   park/demos.js       creature and activity sound demonstrations
   park/settings.js    settings + backup screen
   map/places.js       legacy: illustrated-map places, kept to migrate older saved locations

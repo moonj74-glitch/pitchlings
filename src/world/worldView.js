@@ -14,7 +14,9 @@ import {
   NODES, nodeById, neighbours, atNode, pointOf, nodeAt, step, route, nearestNode, exitLabel, unitDir,
   startNode, WALK_SPEED, STATION_REACH, edgeLength,
 } from './paths.js';
-import { buildWorldScene, arrowFor, octantFor, OCTANT_NAMES } from './scene.js';
+import { buildWorldScene, arrowFor, octantFor, OCTANT_NAMES, BANDSTAND, GARDEN_PLOT } from './scene.js';
+import { buildGardenPlot } from './garden3d.js';
+import { songEvents, songLength, bandFor, songsForStage } from '../park/songs.js';
 import { mat, buildCreature } from './creature3d.js';
 import { createWorldAudio } from './worldAudio.js';
 import { createPortraits } from './portraits.js';
@@ -134,7 +136,7 @@ const lerpAngle = (a, b, k) => {
   return a + d * Math.min(1, k);
 };
 
-export function createWorldView({ root, state, engine, isBefriended, onEnter, onDemo, onPosition, onTutorial, speak, starsFor = () => null }) {
+export function createWorldView({ root, state, engine, isBefriended, onEnter, onDemo, onPosition, onTutorial, speak, starsFor = () => null, rng = Math.random }) {
   root.innerHTML = `
     <canvas class="w-canvas" aria-label="The music world. Use the arrow keys or drag to walk along the paths."></canvas>
     <div class="w-hud">
@@ -216,6 +218,8 @@ export function createWorldView({ root, state, engine, isBefriended, onEnter, on
   sun.shadow.normalBias = 0.03;
   scene.add(sun, sun.target);
   const world = buildWorldScene(scene);
+  const garden = buildGardenPlot(scene, GARDEN_PLOT);
+  garden.sync(state.placed);
   const avatar = buildAvatar();
   scene.add(avatar.group);
   const sparkles = buildSparkles();
@@ -251,6 +255,8 @@ export function createWorldView({ root, state, engine, isBefriended, onEnter, on
   const trail = createTrail(8);
   let comp = null; // the befriended creature walking with the player
   let tut = null;  // the first-time guide
+  // The Bandstand at the plaza: { songId, phase: 'idle'|'playing'|'bravo', handle, band, endAt }
+  const stage = { songId: null, phase: 'idle', handle: null, band: [], dismissed: false, song: null };
 
   // Phone landscape puts the card beside the view (the same rule as the stylesheet).
   const sideCard = typeof matchMedia === 'function' ? matchMedia('(orientation: landscape) and (max-height: 520px)') : { matches: false };
@@ -423,6 +429,156 @@ export function createWorldView({ root, state, engine, isBefriended, onEnter, on
     comp.creature.group.visible = !(comp.home && Math.hypot(comp.home.pos.x - p.x, comp.home.pos.z - p.z) < 6.5);
   }
 
+  // ---------------- the Bandstand ----------------
+  // Standing at the plaza (no guide, not walking) shows the Bandstand card:
+  // pick one of your saved songs and your creatures play it on the stage.
+  const songs = () => songsForStage(state.compositions);
+  const atPlaza = () => !moving && !autoRoute && nodeAt(pos) === 'plaza' && !tut;
+  function bandstandShown() {
+    if (!atPlaza() || nearStation) return false;
+    if (stage.phase !== 'idle') return true;
+    if (stage.dismissed) return false;
+    return songs().length > 0 || state.collection.length > 0;
+  }
+  function stageSpot(i, n) {
+    const lx = (i - (n - 1) / 2) * Math.min(0.95, 3.2 / Math.max(1, n));
+    const lz = 0.35 - Math.abs(i - (n - 1) / 2) * 0.25; // a gentle arc
+    const f = BANDSTAND.facing;
+    return { x: BANDSTAND.x + lx * Math.cos(f) + lz * Math.sin(f), z: BANDSTAND.z - lx * Math.sin(f) + lz * Math.cos(f) };
+  }
+  function clearBand() {
+    for (const b of stage.band) scene.remove(b.creature.group);
+    stage.band = [];
+  }
+  function setBand(song) {
+    clearBand();
+    const list = bandFor(song, state.collection).map((b) => ({ ...b, def: creatureById(b.id) })).filter((b) => b.def);
+    // The tune creature in the middle.
+    const order = list.length > 2 ? [list[2], list[0], list[1], ...list.slice(3)] : list;
+    stage.band = order.map((b, i) => {
+      const creature = buildCreature(b.def);
+      creature.group.scale.setScalar(0.62);
+      const at = stageSpot(i, order.length);
+      creature.group.position.set(at.x, BANDSTAND.deck, at.z);
+      creature.group.rotation.y = BANDSTAND.facing;
+      scene.add(creature.group);
+      return { ...b, creature, ...at, hopUntil: 0, hopSize: 0 };
+    });
+  }
+  function stopConcert(reason = 'stopped') {
+    stage.handle?.stop();
+    stage.handle = null;
+    stage.visuals = [];
+    if (stage.phase === 'playing') {
+      stage.phase = reason === 'finished' ? 'bravo' : 'idle';
+      stage.lastEnd = reason;
+    }
+    if (stage.phase === 'idle') clearBand();
+    lastPromptKey = null;
+  }
+  async function perform(songId) {
+    const song = songs().find((x) => x.id === songId) ?? songs()[0];
+    if (!song) return false;
+    let ok = true;
+    if (engine.ctx?.state !== 'running') { try { ok = await engine.start?.() ?? true; } catch { ok = false; } }
+    if (!ok || !atPlaza()) return false;
+    stopConcert();
+    // Like every tune in the world, the song is moved to a random key each
+    // time, so the world never hands out a fixed reference note.
+    const transpose = Math.floor(rng() * 11) - 5;
+    const events = songEvents(song, { transpose });
+    audio.update(!root.hasAttribute('inert') && visible && !document.hidden, performance.now()); // open the channel now if sound just started
+    const handle = audio.concert(events, { length: songLength(song) + 0.4 });
+    if (!handle) return false;
+    stage.songId = song.id;
+    stage.song = song;
+    stage.handle = handle;
+    stage.visuals = [];
+    stage.phase = 'playing';
+    stage.lastEnd = null;
+    stage.transpose = transpose;
+    setBand(song);
+    lastPromptKey = null;
+    return true;
+  }
+  function updateStage(dt, t, now, paused) {
+    if (nodeAt(pos) !== 'plaza') stage.dismissed = false;
+    if (stage.phase === 'idle' && !stage.band.length) return;
+    if (stage.phase === 'playing') {
+      if (paused || !visible || document.hidden || !atPlaza()) { stopConcert(paused || document.hidden ? 'covered' : 'left'); }
+      else if (stage.handle?.done) {
+        stopConcert('finished');
+        audio.applause();
+        sparkles.burst(BANDSTAND.x, 2.2, BANDSTAND.z);
+        stage.bravoAt = now;
+      } else {
+        for (const e of stage.handle.tick()) stage.visuals.push(e);
+      }
+    }
+    if (stage.phase === 'bravo' && !atPlaza()) { stage.phase = 'idle'; clearBand(); lastPromptKey = null; }
+    if (stage.phase === 'idle' && stage.band.length) clearBand();
+    const due = [];
+    stage.visuals = (stage.visuals ?? []).filter((e) => (e.at <= now ? (due.push(e), false) : true));
+    for (const e of due) {
+      for (const b of stage.band) {
+        const plays = (e.kind === 'note' && b.part.startsWith('tune')) || (e.kind === 'chord' && (b.part === 'chords' || b.part === 'tune and chords')) || (e.kind === 'beat' && b.part === 'dance');
+        if (plays) { b.hopUntil = now + (e.kind === 'chord' ? 380 : 220); b.hopSize = e.kind === 'chord' ? 0.34 : e.kind === 'beat' ? 0.16 : 0.22; }
+      }
+    }
+    for (const b of stage.band) {
+      const left = b.hopUntil - now;
+      const span = b.hopSize > 0.3 ? 380 : 220;
+      const hop = left > 0 && !calm ? Math.sin((1 - left / span) * Math.PI) * b.hopSize : 0;
+      const g = b.creature.group;
+      g.position.y = BANDSTAND.deck + hop;
+      g.rotation.y = stage.phase === 'bravo' && !calm && now - stage.bravoAt < 2400 ? g.rotation.y + dt * 8 : lerpAngle(g.rotation.y, BANDSTAND.facing, dt * 6);
+      b.creature.update(t, true);
+    }
+  }
+  function renderBandstand() {
+    const list = songs();
+    if (!list.some((x) => x.id === stage.songId)) stage.songId = list[0]?.id ?? null;
+    const song = list.find((x) => x.id === stage.songId) ?? null;
+    const names = (ids) => ids.map((b) => `${esc(b.def.name)}${b.part === 'dance' ? '' : ` (${b.part})`}`).join(', ');
+    let say = '';
+    promptEl.className = 'w-prompt band';
+    if (stage.phase === 'playing') {
+      promptEl.innerHTML = `
+        <div class="wp-row"><div class="wp-text"><div class="wp-title"><b>🎶 “${esc(stage.song.name)}”</b><small>Playing: ${names(stage.band)}</small></div></div></div>
+        <div class="wp-actions"><button type="button" class="wp-play wp-stop">⏹ Stop</button></div>`;
+      promptEl.querySelector('.wp-stop').onclick = () => stopConcert('stopped');
+    } else if (stage.phase === 'bravo') {
+      promptEl.innerHTML = `
+        <div class="wp-row"><div class="wp-text"><div class="wp-title"><b>👏 Bravo!</b></div><p>Your band played “${esc(stage.song.name)}”.</p></div></div>
+        <div class="wp-actions"><button type="button" class="wp-play wp-again">▶ Play it again</button>
+        <button type="button" class="wp-hear wp-ok">OK</button></div>`;
+      promptEl.querySelector('.wp-again').onclick = () => perform(stage.songId);
+      promptEl.querySelector('.wp-ok').onclick = () => { stage.phase = 'idle'; stage.dismissed = true; clearBand(); lastPromptKey = null; };
+      say = `Bravo! Your band played ${stage.song.name}.`;
+    } else if (song) {
+      promptEl.innerHTML = `
+        <div class="wp-row"><div class="wp-text"><div class="wp-title"><b>🎪 The Bandstand</b><small>Your creatures play your songs here.</small></div>
+          ${list.length > 1 ? `<label class="wp-song">Song <select aria-label="Which song">${list.map((x) => `<option value="${esc(x.id)}"${x.id === song.id ? ' selected' : ''}>${esc(x.name)}</option>`).join('')}</select></label>` : `<p>🎼 “${esc(song.name)}”</p>`}</div></div>
+        <div class="wp-actions"><button type="button" class="wp-play wp-perform">▶ Play my song</button>
+        <button type="button" class="wp-hear wp-ok">OK</button></div>`;
+      const sel = promptEl.querySelector('.wp-song select');
+      if (sel) sel.onchange = () => { stage.songId = sel.value; };
+      promptEl.querySelector('.wp-perform').onclick = () => perform(stage.songId);
+      promptEl.querySelector('.wp-ok').onclick = () => { stage.dismissed = true; lastPromptKey = null; };
+      say = 'The Bandstand. Your creatures play your songs here.';
+    } else {
+      promptEl.className = 'w-prompt band compact';
+      promptEl.innerHTML = `
+        <div class="wp-row"><div class="wp-text"><p class="wp-say"><b>🎪 The Bandstand.</b> Write a song in 🎼 Creature Composer and your creatures will play it here.</p></div></div>
+        <div class="wp-actions"><button type="button" class="wp-play wp-composer">🚶 Go to the Composer</button>
+        <button type="button" class="wp-hear wp-ok">OK</button></div>`;
+      promptEl.querySelector('.wp-composer').onclick = () => { stage.dismissed = true; lastPromptKey = null; walkToNode('st-composer'); };
+      promptEl.querySelector('.wp-ok').onclick = () => { stage.dismissed = true; lastPromptKey = null; };
+      say = 'The Bandstand. Write a song in Creature Composer and your creatures will play it here.';
+    }
+    return say;
+  }
+
   // ---------------- HUD ----------------
   function stationAt() {
     const p = pointNow();
@@ -443,13 +599,17 @@ export function createWorldView({ root, state, engine, isBefriended, onEnter, on
   function renderPrompt() {
     const s = nearStation;
     const guiding = tut && (tut.phase === 'greet' || tut.phase === 'lead' || tut.phase === 'won');
+    const band = !s && !tut && bandstandShown();
     const key = tut?.phase === 'won' && (!s || s === tut.station) ? `t:won:${isBefriended(tut.def.id)}`
-      : s ? `s:${s.node.id}:${tut?.phase ?? ''}:${s.def ? isAwake(s.def) : ''}:${s.def ? isBefriended(s.def.id) : ''}:${starsFor(s.activity)?.earned ?? ''}` : guiding ? `t:${tut.phase}:${tut.offRoute}` : '';
+      : s ? `s:${s.node.id}:${tut?.phase ?? ''}:${s.def ? isAwake(s.def) : ''}:${s.def ? isBefriended(s.def.id) : ''}:${starsFor(s.activity)?.earned ?? ''}` : guiding ? `t:${tut.phase}:${tut.offRoute}`
+        : band ? `b:${stage.phase}:${songs().map((x) => `${x.id}/${x.name}`).join(',')}` : '';
     if (key === lastPromptKey) return;
     lastPromptKey = key;
     if (!key) { promptEl.classList.add('hidden'); promptEl.innerHTML = ''; root.style.setProperty('--prompt-h', '0px'); root.style.setProperty('--prompt-w', '0px'); return; }
     let say = '';
-    if (s && !(tut?.phase === 'won' && s === tut.station)) {
+    if (band) {
+      say = renderBandstand();
+    } else if (s && !(tut?.phase === 'won' && s === tut.station)) {
       const friend = s.def ? isBefriended(s.def.id) : null;
       const stars = starsFor(s.activity);
       const guideLine = tut?.phase === 'arrived' && s === tut.station;
@@ -541,6 +701,7 @@ export function createWorldView({ root, state, engine, isBefriended, onEnter, on
     if (contextLost) return;
     const paused = root.hasAttribute('inert');
     audio.update(!paused, now);
+    if (paused && stage.phase === 'playing') stopConcert('covered'); // at once, before the covered-frame throttle
     if (!paused) watchSpeed(now - last0);
     last0 = now;
     if (paused) {
@@ -643,6 +804,9 @@ export function createWorldView({ root, state, engine, isBefriended, onEnter, on
     }
     updateTutorial(paused ? 0 : dt, t, p);
     updateCompanion(dt, t, p);
+    updateStage(dt, t, now, paused);
+    if (comp && stage.band.some((b) => b.id === comp.id)) comp.creature.group.visible = false;
+    garden.group.visible = Math.hypot(GARDEN_PLOT.x - p.x, GARDEN_PLOT.z - p.z) < 46;
     sparkles.update(dt);
     if (tut && !tut.hello && audio.active) { tut.hello = true; audio.hello(); }
 
@@ -650,11 +814,13 @@ export function createWorldView({ root, state, engine, isBefriended, onEnter, on
     // it leans a little toward where you are walking, and at a station it
     // moves in to frame you and the creature together.
     const portrait = innerWidth < innerHeight;
-    const zoom = nearStation ? 0.84 : 1;
+    const onStage = stage.phase !== 'idle' && stage.band.length > 0;
+    const focus = nearStation ? nearStation.pos : onStage ? BANDSTAND : null;
+    const zoom = nearStation ? 0.84 : onStage ? 0.9 : 1;
     const back = (portrait ? 12.5 : 10.5) * zoom;
     const up = (portrait ? 9.6 : 6.8) * zoom;
-    const fx = nearStation ? p.x + (nearStation.pos.x - p.x) * 0.45 : p.x;
-    const fz = nearStation ? p.z + (nearStation.pos.z - p.z) * 0.45 : p.z;
+    const fx = focus ? p.x + (focus.x - p.x) * 0.45 : p.x;
+    const fz = focus ? p.z + (focus.z - p.z) * 0.45 : p.z;
     const lead = moving && !calm ? 2.4 : 0;
     const ka = Math.min(1, dt * (moving ? 1.8 : 4.5)); // lean in gently, come to rest promptly
     ahead.x += ((stepLen ? dx / stepLen : 0) * lead - ahead.x) * ka;
@@ -722,7 +888,7 @@ export function createWorldView({ root, state, engine, isBefriended, onEnter, on
   // In the background the frame loop stops, so the world channel is shut here
   // (on the audio clock) — the breeze must not keep playing behind a locked screen.
   const goQuiet = () => audio.update(false, performance.now());
-  document.addEventListener('visibilitychange', () => { if (document.hidden) { releaseAll(); goQuiet(); } });
+  document.addEventListener('visibilitychange', () => { if (document.hidden) { releaseAll(); stopConcert('covered'); goQuiet(); } });
   window.addEventListener('pagehide', goQuiet);
   // A panel covering the world makes it inert: shut the channel at that moment,
   // not on the next drawn frame (a slow device may take a while to draw one).
@@ -799,6 +965,8 @@ export function createWorldView({ root, state, engine, isBefriended, onEnter, on
     }
     if (celebrated) audio.fanfare();
     syncCompanion();
+    garden.sync(state.placed);
+    stage.dismissed = false;
     lastPromptKey = null;
     lastWaysKey = '-';
   }
@@ -808,7 +976,7 @@ export function createWorldView({ root, state, engine, isBefriended, onEnter, on
 
   return {
     show() { root.classList.remove('hidden'); visible = true; last = performance.now(); lastSize = ''; if (!raf) raf = requestAnimationFrame(frame); },
-    hide() { root.classList.add('hidden'); visible = false; keys.clear(); audio.update(false, performance.now()); },
+    hide() { root.classList.add('hidden'); visible = false; keys.clear(); stopConcert('covered'); audio.update(false, performance.now()); },
     refresh,
     quiet: goQuiet,
     walkTo(activityOrNode) {
@@ -837,6 +1005,9 @@ export function createWorldView({ root, state, engine, isBefriended, onEnter, on
       return { stations: [...world.stations.values()].filter((s) => s.group.visible && s.sign.visible).length, signposts: world.signposts.filter((s) => s.sprite.visible).length };
     },
     get sound() { return { active: audio.active, bus: audio.busGain }; },
+    // The Bandstand and the garden plot, for automated checks.
+    get bandstand() { return { shown: !promptEl.classList.contains('hidden') && promptEl.classList.contains('band'), phase: stage.phase, song: stage.song?.id ?? null, band: stage.band.map((b) => ({ id: b.id, part: b.part, y: b.creature.group.position.y })), transpose: stage.transpose ?? null, lastEnd: stage.lastEnd ?? null }; },
+    get garden() { return { pieces: garden.count, meshes: garden.meshes, visible: garden.group.visible }; },
     get quality() { return { level: quality, ...QUALITY[quality], pinned, lost: contextLost }; },
     renderer,
   };

@@ -22,7 +22,9 @@ garden, write songs, and collect stars.
 ## 2. Where it is
 
 - **Repository:** https://github.com/moonj74-glitch/pitchlings
-- **Working branch:** `claude/adoring-bell-qnl0a6`. All current work is here.
+- **Newest branch (December 5, 2026):** `claude/pitchlings-dec5` — v0.8.0, the Bandstand and the
+  garden in the world (see the top of `HANDOFF.md`). It is built on the branch below.
+- **Working branch until December 4:** `claude/adoring-bell-qnl0a6`.
   - Head is `e7434a9` (records); the code checkpoint is **`72f444a` = v0.7.0**.
 - **`main`:** `43e3a7c`, an old version. Nothing from this branch has been merged. Do not merge
   without Jason's explicit go-ahead.
@@ -124,10 +126,11 @@ Versions so far, each with a section in `HANDOFF.md`:
    as guide, the companion rules, the star rule, the jam's pay, the quality thresholds, the icon,
    and the offline caching.
 
-**Not built yet (from the v10 proposal):**
-- The bandstand (creatures perform your song at the plaza).
-- A real singing test (singing has only a simulated microphone).
-- A 3D garden (the garden is still a 2D screen).
+**From the v10 proposal:**
+- The bandstand (creatures perform your song at the plaza): **built in v0.8.0**.
+- A 3D garden: **built in v0.8.0** as the garden plot in the world (placing still happens on the
+  2D garden screen).
+- A real singing test (singing has only a simulated microphone): **not built**.
 
 **Known limits:**
 - In phone landscape, a few controls below a game's picture still need a scroll (for example the

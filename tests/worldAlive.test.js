@@ -321,3 +321,30 @@ test('the saved tap timing is clamped to what a device could really have', () =>
     assert.equal(migrate(JSON.parse(JSON.stringify(s))).settings.inputLatencyMs, kept);
   }
 });
+
+// ---------------- the Bandstand ----------------
+test('a concert plays on the world channel, a little at a time, and stops at once', async () => {
+  const { songEvents, songLength } = await import('../src/park/songs.js');
+  const engine = engineWithMock();
+  const audio = createWorldAudio(engine, { rng: () => 0.5 });
+  const song = { melody: [0, 2, 4, 5, 7, 9, 11, 12, 0, null, null, null, null, null, null, null], chords: ['I', 'IV', 'V', 'I'], bpm: 120, voices: ['pentatonic', 'tonic'] };
+  audio.update(false, 0);
+  assert.equal(audio.concert(songEvents(song)), null, 'no concert while a panel covers the world');
+  audio.update(true, 1000);
+  const c = audio.concert(songEvents(song), { length: songLength(song) });
+  assert.ok(c);
+  const fired = c.tick();
+  assert.ok(fired.length > 0 && fired.length < 6, `only the first moments are scheduled (${fired.length})`);
+  assert.ok([...engine.voices.keys()].every((v) => reaches(v, engine.master) && !v.to.includes(engine.master)), 'through the world channel');
+  engine.ctx.currentTime += 1;
+  const more = c.tick();
+  assert.ok(more.length > 0 && more.every((e) => e.t > fired.at(-1).t - 1e-9));
+  // A long gap (the page was busy): what is overdue is skipped, not played in a heap.
+  engine.ctx.currentTime += 2;
+  const late = c.tick();
+  assert.ok(late.every((e) => e.t > 2.5), 'overdue sounds skipped');
+  c.stop();
+  assert.equal(c.done, true);
+  engine.ctx.currentTime += 1;
+  assert.deepEqual(c.tick(), [], 'nothing after stop');
+});

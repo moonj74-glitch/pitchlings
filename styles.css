@@ -1218,3 +1218,8 @@ body.in-world #dock { grid-template-columns: repeat(3, 1fr); }
 .jam-card small { font-size: 13px; opacity: .9; }
 .jam-card .ch-btn { min-height: 48px; }
 .jam-card.locked { opacity: .8; }
+
+/* ---------- The Bandstand card (world, at the plaza) ---------- */
+.w-prompt.band .wp-song { display: flex; align-items: center; gap: 8px; margin-top: 6px; font-weight: 800; }
+.w-prompt.band .wp-song select { flex: 1; min-height: 44px; min-width: 0; border-radius: 12px; border: 2px solid var(--park-line); background: #fff; font: inherit; color: var(--park-ink); padding: 0 8px; }
+.w-prompt.band .wp-stop { background: #e8738f; }

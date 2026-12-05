@@ -1,3 +1,75 @@
+# Pitchlings v0.8.0 — the Bandstand and your garden in the world (PITCHLINGS BUILDv13)
+
+Date: December 5, 2026. Branch **`claude/pitchlings-dec5`**, made from `claude/adoring-bell-qnl0a6`
+(`21f55ec`, the phone layout pass on v0.7.0). Built by a Claude Code cloud session on Jason's standing
+ask of December 4: "Anything we had planned to program, I want it written… Just get everything as far
+as it can go." Nothing merged, deployed or published; both existing previews are untouched.
+
+This finishes two of the three items left from the v10 proposal. The third, a real singing test,
+needs a real voice and microphone, so it stays open.
+
+## What changed
+
+- **🎪 The Bandstand.** A little round stage with a pink roof now stands on the north-west side of
+  Tonic Plaza, facing it (the fountain is on the other side). Stop at the plaza and a card offers your
+  saved songs from 🎼 Creature Composer, newest first; tap **▶ Play my song** and your creatures climb
+  on and play it: the song's tune creature in the middle, its chord creature beside it, and up to two
+  more friends (newest first) dancing on the beat. Each one hops on the notes it plays; the camera
+  frames the stage. At the end they spin, there is soft applause and a star burst, and the card says
+  **👏 Bravo!** with **▶ Play it again**.
+  - It stops at once if you walk off, open any panel, switch apps, or tap **⏹ Stop**.
+  - It plays on the world's own sound channel, so it is silent under every activity, like all world sound.
+  - With friends but no songs yet, a one-line card says to write one and offers **🚶 Go to the Composer**.
+  - **OK** puts the card away until you leave the plaza or finish an activity.
+  - The card never shows while Penta is guiding a new player.
+- **🏡 Your garden in the world.** Everything placed on the garden screen now also stands, as small
+  3D pieces, on a fenced plot beside the path to My Garden (east of it, between the plaza and the
+  cottage). All twelve garden pieces have a 3D model. The plot updates whenever you close the garden
+  screen. Pieces are merged into one mesh per material, so a full 7 × 7 garden adds a few dozen draw
+  calls at most, not hundreds. The garden screen is still where you buy, place, move and remove.
+- **For GPT and other agents:** `AGENTS.md`, `CLAUDE.md` (paired with the ChatGPT conversation
+  "Pitchlings - Work" in the "Video Games" project) and `GPT-CLAUDE-LOG.md`.
+- **Code:** the song constants moved from `composer.js` into a new pure module `src/park/songs.js`
+  (the Composer behaves exactly as before). New `src/world/garden3d.js`. New browser check
+  `e2e/bandstand.cjs`, added to `npm run e2e`.
+
+## New decisions (Jason to judge)
+
+- Where the Bandstand stands and that it is reached by stopping at the plaza (no new path, so no
+  station or route changed).
+- **The concert is moved to a random key each time** (up to five half steps up or down), the same
+  rule as every other tune in the world, so the world never gives away a fixed reference note. The
+  song keeps its shape; it just starts on a different note. If Jason would rather hear it in the key
+  he wrote it in, that is a one-line change.
+- Who plays: the tune and chord creatures from the song, plus up to two more friends who dance.
+  Guest performers (before any friends) still play.
+- **No reward** for a concert: it is for fun and has no stars or creatures attached.
+- The 3D pieces' look, the plot's place and its gate facing the path.
+
+## Verification
+
+| Check | Kind | Result |
+|---|---|---|
+| `npm run check`: 322 unit tests (was 313), build, dist verification — 11 files, 1047 kB (308 kB gzipped; budget 350 kB) | unit / build | pass |
+| New unit tests: songs become timed notes, chords and beats; transposing moves every pitch equally; broken song data never throws; who is in the band; song order; every garden piece has a model; garden cells map onto the plot and the plot and Bandstand stay clear of the paths; the plot rebuilds only on change and a full 49-piece garden stays under 60 meshes | unit | pass |
+| Concert audio (mock sound card): nothing plays while a panel covers the world; notes go through the world channel; only the next moment is scheduled each frame; overdue notes are skipped, not played in a heap; Stop ends it | unit (mock) | pass |
+| `e2e/bandstand.cjs` (card, song choice, band, hops, bravo, panel stops it, Stop, walking off, garden plot, no-songs card in landscape) | browser | **not run** — this cloud session could not download Chromium. Run `npm run build && npm run e2e -- bandstand` on Jason's PC or a session that has Playwright's Chromium. |
+| The other 24 browser checks on this build | browser | **not run** here for the same reason |
+| Real phone, real speaker | physical | **not performed** |
+
+## Limits
+
+- Not seen or heard by anyone: no screenshots of the stage or the plot exist yet (the browser check
+  takes them into `e2e/out/`).
+- The browser checks must be run before this build is trusted; the newplayer, stations, journey and
+  perf scripts are the ones most likely to notice the new card at the plaza or the new meshes.
+- The real singing test is still not built.
+
+## Checkpoint
+
+Branch `claude/pitchlings-dec5`. Code checkpoint: the commit that adds this section.
+
+
 # Pitchlings — phone layout pass on v0.7.0 (no new code number yet)
 
 Dates: November 21–22, 2026. Branch `claude/adoring-bell-qnl0a6` on top of `c295aa1`: first pass
