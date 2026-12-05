@@ -57,7 +57,9 @@ const slow = { ...song, id: 'song-slow', name: 'Slow Song', bpm: 60, savedAt: 2 
   // Perform the saved song: its creatures on the bandstand, sound on the world channel.
   await p.locator('.bs-song', { hasText: 'Slow Song' }).locator('button').click();
   await p.waitForFunction(() => __pitchlings.world.performance, null, { timeout: 5000 }).catch(() => {});
-  await p.waitForTimeout(1500);
+  // The first frame with the performers can be slow under software WebGL on a busy PC.
+  await p.waitForSelector('.w-prompt .wp-stop', { timeout: 30000 }).catch(() => {});
+  await p.waitForTimeout(800);
   s = await W();
   log('performing', s);
   expect('the panel closes and the song plays on the bandstand', !s.overlay && s.perf && s.perf.song === 'song-slow', s);

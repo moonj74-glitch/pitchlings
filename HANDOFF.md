@@ -50,7 +50,13 @@ iPhone 13 emulation, software WebGL). **No physical phone.**
 | `npm run check` (tests, build, `verify:dist`) | unit/build | pass, 307 kB gzipped (budget 350) |
 | `e2e/bandstand.cjs` (new): 3D garden shows 3 then 4 decorations; panel lists 3 songs; performers and world-channel sound; Stop, walking away and a panel each stop the song; a song ends by itself; nothing paid; reload keeps everything; no page errors | browser | pass |
 | `e2e/stations.cjs` (every station, now with the Bandstand) | browser | pass |
-| `e2e` regression, newplayer, perf, sound | browser | see the summary below this table |
+| `e2e` newplayer (portrait, landscape, small phone, desktop), regression (17 checks), perf (incl. graphics-context loss), sound | browser | pass |
+| `e2e` keyboard (walk down to My Garden, Enter opens it, focus and Escape in panels) | browser | pass |
+
+The new Bandstand stop changed two browser scripts. Holding ↓ from the plaza now stops at the
+Bandstand, so the keyboard walks in `regression.cjs` and `keyboard.cjs` press ↓ again until they
+reach My Garden. `bandstand.cjs` waits for the Stop card rather than a fixed time, because the
+first frame with the performers is slow under software rendering on this busy PC.
 
 Pictures: `e2e/out/bandstand-performing.png`, `garden-3d.png`, `bandstand-panel.png`,
 `bandstand-card.png`.

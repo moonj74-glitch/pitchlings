@@ -43,9 +43,10 @@ const tapAt = (p, sel, times, hold = 40) => p.evaluate(({ sel, times, hold }) =>
   await start(p4);
   await p4.focus('body');
   await p4.keyboard.down('ArrowDown');
-  for (let i = 0; i < 400; i++) { await p4.waitForTimeout(250); const w = await p4.evaluate(() => ({ s: __pitchlings.world.station, m: __pitchlings.world.moving })); if (w.s === 'garden' && !w.m) break; if (!w.m && w.s) { await p4.keyboard.up('ArrowDown'); await p4.keyboard.down('ArrowDown'); } } // the Bandstand stops the walk on the way
+  for (let i = 0; i < 400; i++) { await p4.waitForTimeout(250); const w = await p4.evaluate(() => ({ s: __pitchlings.world.station, m: __pitchlings.world.moving })); if (w.s === 'garden' && !w.m) break; if (!w.m && w.s) { await p4.keyboard.up('ArrowDown'); await p4.keyboard.down('ArrowDown'); await p4.waitForFunction(() => __pitchlings.world.moving, null, { timeout: 10000 }).catch(() => {}); } } // the Bandstand stops the walk on the way
   await p4.keyboard.up('ArrowDown');
   const kStation = await p4.evaluate(() => __pitchlings.world.station);
+  console.log('walked-down-to', JSON.stringify(await p4.evaluate(() => ({ s: __pitchlings.world.station, n: __pitchlings.world.node, m: __pitchlings.world.moving }))));
   await p4.keyboard.press('Enter');
   await p4.waitForTimeout(500);
   const kGarden = await p4.isVisible('#settlement-view');
