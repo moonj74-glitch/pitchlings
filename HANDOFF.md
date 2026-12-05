@@ -1,3 +1,69 @@
+# Pitchlings — GAME DAY v1: the Bandstand and the 3D garden (on v0.7.0)
+
+Dates: November 24 – December 4, 2026. Same branch, `claude/adoring-bell-qnl0a6`, on top of
+`21f55ec`. Pushed to the branch with Jason's go-ahead. Nothing merged, deployed or published; no PR.
+This finishes two of the three unbuilt features in the v10 proposal. The third, a real singing
+test, needs a physical phone and a real voice, so it can't be done here.
+
+## What changed for the player
+
+- **The Bandstand** 🎪 stands just south of Tonic Plaza, on the path to My Garden. Tap **Play**
+  to pick a song. The list starts with the bandstand's own short tune, "Plaza Welcome", followed by
+  every song you saved in the Creature Composer. Tap **Perform** and the panel closes. The song's
+  creatures appear on the bandstand and hop on their notes while the song plays around them. To
+  stop it, tap **Stop**, walk away, or open any panel; it also stops when the song ends. Until you
+  have musical friends, two guests (Arpeggio and Harmony) play the bandstand's tune. With no saved
+  song, the panel offers a "Walk to the Creature Composer" button.
+- **The 3D garden.** Whatever you place on the My Garden screen now also stands on a plot beside
+  the garden path, using the original 3D decoration models from the first island build. You still
+  buy, place and move things on the garden screen. The plot follows changes as soon as you leave
+  that screen.
+- **Composer timing fix (a bug).** A saved song used to play its tune twice as fast as its chords,
+  so chords 3 and 4 came after the tune and were cut off. Now each step is one beat and each bar
+  of four steps has one chord. Saved songs therefore play at half their old speed, at the tempo
+  the slider shows. The composer and the bandstand now share this timing (`src/park/song.js`).
+- The composer's save message now says where songs go: "Your friends can play it at the 🎪
+  Bandstand by Tonic Plaza."
+- On the map: My Garden moved a little further south (past the bandstand), its platform is on the
+  east side next to the plot, the cottage moved to make room, and at My Garden the camera leans
+  toward the plot.
+
+## New decisions (Jason to judge)
+
+- Where the Bandstand is, and that walking from the plaza to the garden now stops there.
+- "Plaza Welcome", a new original 16-note tune, as the bandstand's own song.
+- Each performance is in a **random key**, like every tune in the world.
+- **No reward** for performing. It's a place to listen, not a test.
+- The performers are the song's chosen voices (the composer's voice choices), or two befriended
+  musical creatures for the bandstand's tune.
+- The 3D garden only shows things; editing stays on the 2D screen.
+- The composer timing fix changes how fast existing saved songs sound.
+
+## Verification
+
+Evidence kinds: **unit** (Node tests), **browser** (headless Chromium driving the real build,
+iPhone 13 emulation, software WebGL). **No physical phone.**
+
+| Check | Kind | Result |
+|---|---|---|
+| `npm test` (320 tests, 7 new in `tests/bandstand.test.js`): song timing, key change, odd saved songs skipped, song list, route plaza → Bandstand → garden, plot clear of every path, garden merged into ≤ 12 draw calls | unit | pass |
+| `npm run check` (tests, build, `verify:dist`) | unit/build | pass, 307 kB gzipped (budget 350) |
+| `e2e/bandstand.cjs` (new): 3D garden shows 3 then 4 decorations; panel lists 3 songs; performers and world-channel sound; Stop, walking away and a panel each stop the song; a song ends by itself; nothing paid; reload keeps everything; no page errors | browser | pass |
+| `e2e/stations.cjs` (every station, now with the Bandstand) | browser | pass |
+| `e2e` regression, newplayer, perf, sound | browser | see the summary below this table |
+
+Pictures: `e2e/out/bandstand-performing.png`, `garden-3d.png`, `bandstand-panel.png`,
+`bandstand-card.png`.
+
+## Not done / limits
+
+- No physical-phone pass, and no real singing test.
+- The holds are unchanged: the "read what you hear" rhythm lesson, and pitched staff and
+  key-signature work, both wait for Jason.
+- No hosting or preview link.
+
+---
+
 # Pitchlings — phone layout pass on v0.7.0 (no new code number yet)
 
 Dates: November 21–22, 2026. Branch `claude/adoring-bell-qnl0a6` on top of `c295aa1`: first pass

@@ -8,18 +8,13 @@ import { chunkyCreature } from '../art/chunky.js';
 import { isBefriended, MAX_COMPOSITIONS } from './progress.js';
 import { romanTriad } from './games/logic.js';
 import { closeGame } from './gameHost.js';
+import { STEPS, BAR, TONIC, ROWS, ROW_NAMES, MELODY_VOICES, GUESTS, songNotes, songLength } from './song.js';
 
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s).replace(/[&<>"]/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[ch]));
-const ROWS = [0, 2, 4, 5, 7, 9, 11, 12]; // C major, do..do
-const ROW_NAMES = ['do', 're', 'mi', 'fa', 'sol', 'la', 'ti', 'do'];
 const ROMANS = ['I', 'ii', 'iii', 'IV', 'V', 'vi'];
-const STEPS = 16;
-const PAGE = 8;
-const TONIC = 60;
-// Who can perform: befriended creatures; until then two guest performers.
-const MELODY_VOICES = { arpeggio: 'flute', legato: 'flute', pentatonic: 'bell', octave: 'bell', fermata: 'voice', staccato: 'pluck', tonic: 'piano', chromatic: 'pluck', harmony: 'flute', counterpoint: 'flute' };
-const GUESTS = ['arpeggio', 'harmony'];
+const PAGE = 2 * BAR; // two bars on screen at a time
+// Who can perform: befriended creatures; until then two guest performers (song.js).
 
 let active = null;
 export function closeComposer() {
@@ -205,10 +200,11 @@ export function openComposer({ activity, ctx }) {
     stop();
     playing = createChallengeScope();
     scope.onCleanup(() => playing?.cancel());
-    const beat = 60 / song.bpm / 2; // steps are eighth notes: 2 per beat, 4 beats per bar
-    const voice = MELODY_VOICES[song.voices[0]] ?? 'flute';
+    // One step per beat, one chord per four-step bar (song.js): the chords line up with the bars on screen.
+    const notes = songNotes(song);
+    for (const n of notes) engine.playNote(n.midi, { instrument: n.instrument, when: n.when, dur: n.dur, gain: n.gain });
+    const beat = songLength(song, { start: 0 }) / STEPS;
     song.melody.forEach((row, i) => {
-      if (row != null) engine.playNote(TONIC + ROWS[row], { instrument: voice, when: 0.1 + i * beat, dur: beat * 0.95, gain: 0.45 });
       playing.later(() => {
         page = i < PAGE ? 0 : 1;
         if ((i === 0 || i === PAGE)) render();
@@ -217,10 +213,7 @@ export function openComposer({ activity, ctx }) {
         body.querySelectorAll('.cmp-performer').forEach((f) => f.classList.add('demoing'));
       }, (0.1 + i * beat) * 1000);
     });
-    song.chords.forEach((roman, bar) => {
-      romanTriad(TONIC - 12, roman).forEach((m) => engine.playNote(m, { instrument: 'piano', when: 0.1 + bar * 8 * beat, dur: 8 * beat * 0.95, gain: 0.18 }));
-    });
-    playing.later(() => { stop(); render(); }, (0.2 + STEPS * beat) * 1000);
+    playing.later(() => { stop(); render(); }, (songLength(song) + 0.1) * 1000);
     render();
   }
 
@@ -237,7 +230,7 @@ export function openComposer({ activity, ctx }) {
     }
     song.id = clean.id;
     save();
-    ctx.toast?.(`🎼 “${clean.name}” saved.`, 'good');
+    ctx.toast?.(`🎼 “${clean.name}” saved. Your friends can play it at the 🎪 Bandstand by Tonic Plaza.`, 'good');
     render();
   }
 

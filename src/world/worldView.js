@@ -15,9 +15,11 @@ import {
   startNode, WALK_SPEED, STATION_REACH, edgeLength,
 } from './paths.js';
 import { buildWorldScene, arrowFor, octantFor, OCTANT_NAMES } from './scene.js';
-import { mat, buildCreature } from './creature3d.js';
+import { mat, buildCreature, disposeCreature } from './creature3d.js';
 import { createWorldAudio } from './worldAudio.js';
 import { createPortraits } from './portraits.js';
+import { createWorldGarden } from './garden3d.js';
+import { songNotes, songLength, playableSong } from '../park/song.js';
 import { routePoints, pointAt, guideTarget, createTrail, companionFor, lengthOf, GUIDE_LEAD, TUTORIAL, firstSentence } from './follow.js';
 import { activityById, zoneById } from '../park/catalog.js';
 import { creatureById } from '../game/data/creatures.js';
@@ -216,6 +218,9 @@ export function createWorldView({ root, state, engine, isBefriended, onEnter, on
   sun.shadow.normalBias = 0.03;
   scene.add(sun, sun.target);
   const world = buildWorldScene(scene);
+  const garden = createWorldGarden(scene);
+  garden.sync(state.placed);
+  const stage = [...world.stations.values()].find((s) => s.activity.engine === 'bandstand') ?? null;
   const avatar = buildAvatar();
   scene.add(avatar.group);
   const sparkles = buildSparkles();
@@ -423,6 +428,62 @@ export function createWorldView({ root, state, engine, isBefriended, onEnter, on
     comp.creature.group.visible = !(comp.home && Math.hypot(comp.home.pos.x - p.x, comp.home.pos.z - p.z) < 6.5);
   }
 
+  // ---------------- the bandstand ----------------
+  // A chosen song is performed by its creatures on the bandstand, through the
+  // world channel (so a panel, the background or Sound off silences it), in a
+  // different key each time like every tune in the world. Walking away, opening
+  // a panel or tapping Stop ends it at once.
+  let show = null;
+  function perform(song) {
+    if (!stage || !playableSong(song) || nodeAt(pos) !== stage.node.id) return false;
+    stopShow();
+    engine.start?.();
+    const lead = 0.6; // the world channel fades back in after the panel closes
+    const transpose = Math.floor(Math.random() * 11) - 5;
+    const notes = songNotes(song, { transpose, start: lead });
+    if (!audio.perform(notes)) return false;
+    const ids = [...new Set(song.voices ?? [])].map((id) => creatureById(id)).filter(Boolean).slice(0, 2);
+    const band = new THREE.Group();
+    band.position.y = 0.44;
+    band.rotation.y = stage.homeYaw;
+    const performers = ids.map((def, i) => {
+      const c = buildCreature(def);
+      c.group.scale.setScalar(0.85);
+      c.group.position.x = ids.length > 1 ? (i ? 0.62 : -0.62) : 0;
+      band.add(c.group);
+      const part = i === 0 ? 'tune' : 'chords';
+      return { def, c, onsets: notes.filter((n) => n.part === (ids.length > 1 ? part : 'tune')).map((n) => n.when) };
+    });
+    stage.group.add(band);
+    show = { song, band, performers, t0: performance.now(), length: (songLength(song, { start: lead }) + 0.4) * 1000 };
+    sparkles.burst(stage.pos.x, 2.2, stage.pos.z);
+    lastPromptKey = null;
+    return true;
+  }
+  function stopShow({ finished = false } = {}) {
+    if (!show) return;
+    const s = show;
+    show = null;
+    if (!finished) engine.stopAll?.();
+    stage.group.remove(s.band);
+    disposeCreature(s.band);
+    if (finished) sparkles.burst(stage.pos.x, 2.4, stage.pos.z);
+    lastPromptKey = null;
+  }
+  function updateShow(now, t, paused) {
+    if (!show) return;
+    if (paused || moving || nodeAt(pos) !== stage.node.id) { stopShow(); return; }
+    const at = (now - show.t0) / 1000;
+    if (at * 1000 >= show.length) { stopShow({ finished: true }); return; }
+    for (const p of show.performers) {
+      p.c.update(t, true);
+      // A hop on every note it plays.
+      let since = Infinity;
+      for (const w of p.onsets) { if (w > at) break; since = at - w; }
+      p.c.group.position.y = since < 0.22 && !calm ? Math.sin((since / 0.22) * Math.PI) * 0.3 : 0;
+    }
+  }
+
   // ---------------- HUD ----------------
   function stationAt() {
     const p = pointNow();
@@ -443,13 +504,21 @@ export function createWorldView({ root, state, engine, isBefriended, onEnter, on
   function renderPrompt() {
     const s = nearStation;
     const guiding = tut && (tut.phase === 'greet' || tut.phase === 'lead' || tut.phase === 'won');
-    const key = tut?.phase === 'won' && (!s || s === tut.station) ? `t:won:${isBefriended(tut.def.id)}`
+    const key = show && s === stage ? `show:${show.song.id}` : tut?.phase === 'won' && (!s || s === tut.station) ? `t:won:${isBefriended(tut.def.id)}`
       : s ? `s:${s.node.id}:${tut?.phase ?? ''}:${s.def ? isAwake(s.def) : ''}:${s.def ? isBefriended(s.def.id) : ''}:${starsFor(s.activity)?.earned ?? ''}` : guiding ? `t:${tut.phase}:${tut.offRoute}` : '';
     if (key === lastPromptKey) return;
     lastPromptKey = key;
     if (!key) { promptEl.classList.add('hidden'); promptEl.innerHTML = ''; root.style.setProperty('--prompt-h', '0px'); root.style.setProperty('--prompt-w', '0px'); return; }
     let say = '';
-    if (s && !(tut?.phase === 'won' && s === tut.station)) {
+    if (show && s === stage) {
+      const who = show.performers.map((x) => esc(x.def.name)).join(' &amp; ');
+      promptEl.className = 'w-prompt';
+      promptEl.innerHTML = `
+        <div class="wp-row"><div class="wp-text"><div class="wp-title"><b>🎶 “${esc(show.song.name)}”</b><small>${who} on the bandstand</small></div>
+          <p>Walk away or tap Stop to end the song.</p></div></div>
+        <div class="wp-actions"><button type="button" class="wp-play wp-stop">⏹ Stop</button></div>`;
+      promptEl.querySelector('.wp-stop').onclick = () => stopShow();
+    } else if (s && !(tut?.phase === 'won' && s === tut.station)) {
       const friend = s.def ? isBefriended(s.def.id) : null;
       const stars = starsFor(s.activity);
       const guideLine = tut?.phase === 'arrived' && s === tut.station;
@@ -641,6 +710,7 @@ export function createWorldView({ root, state, engine, isBefriended, onEnter, on
       sp.sprite.visible = sp.post.visible = sp.o > 0.02;
       sp.sprite.material.opacity = sp.o;
     }
+    updateShow(now, t, paused);
     updateTutorial(paused ? 0 : dt, t, p);
     updateCompanion(dt, t, p);
     sparkles.update(dt);
@@ -653,8 +723,8 @@ export function createWorldView({ root, state, engine, isBefriended, onEnter, on
     const zoom = nearStation ? 0.84 : 1;
     const back = (portrait ? 12.5 : 10.5) * zoom;
     const up = (portrait ? 9.6 : 6.8) * zoom;
-    const fx = nearStation ? p.x + (nearStation.pos.x - p.x) * 0.45 : p.x;
-    const fz = nearStation ? p.z + (nearStation.pos.z - p.z) * 0.45 : p.z;
+    const fx = nearStation ? p.x + (nearStation.focus.x - p.x) * 0.45 : p.x;
+    const fz = nearStation ? p.z + (nearStation.focus.z - p.z) * 0.45 : p.z;
     const lead = moving && !calm ? 2.4 : 0;
     const ka = Math.min(1, dt * (moving ? 1.8 : 4.5)); // lean in gently, come to rest promptly
     ahead.x += ((stepLen ? dx / stepLen : 0) * lead - ahead.x) * ka;
@@ -721,7 +791,7 @@ export function createWorldView({ root, state, engine, isBefriended, onEnter, on
   window.addEventListener('blur', releaseAll);
   // In the background the frame loop stops, so the world channel is shut here
   // (on the audio clock) — the breeze must not keep playing behind a locked screen.
-  const goQuiet = () => audio.update(false, performance.now());
+  const goQuiet = () => { stopShow(); audio.update(false, performance.now()); };
   document.addEventListener('visibilitychange', () => { if (document.hidden) { releaseAll(); goQuiet(); } });
   window.addEventListener('pagehide', goQuiet);
   // A panel covering the world makes it inert: shut the channel at that moment,
@@ -799,6 +869,7 @@ export function createWorldView({ root, state, engine, isBefriended, onEnter, on
     }
     if (celebrated) audio.fanfare();
     syncCompanion();
+    garden.sync(state.placed);
     lastPromptKey = null;
     lastWaysKey = '-';
   }
@@ -811,6 +882,10 @@ export function createWorldView({ root, state, engine, isBefriended, onEnter, on
     hide() { root.classList.add('hidden'); visible = false; keys.clear(); audio.update(false, performance.now()); },
     refresh,
     quiet: goQuiet,
+    perform,
+    stopPerformance: () => stopShow(),
+    get performance() { return show ? { song: show.song.id, performers: show.performers.map((x) => x.def.id), playing: true } : null; },
+    get garden() { return { shown: garden.count }; },
     walkTo(activityOrNode) {
       const n = nodeById(activityOrNode) ?? NODES.find((x) => x.activity === activityOrNode);
       return n ? walkToNode(n.id) : false;

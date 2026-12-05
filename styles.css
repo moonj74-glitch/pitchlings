@@ -1028,6 +1028,16 @@ body.in-settlement #toast-area { top: calc(var(--top) + 64px); }
 .cmp-item { display: flex; align-items: center; gap: 8px; padding: 6px 8px; border-radius: 14px; background: rgba(255,255,255,0.08); margin-bottom: 6px; }
 .cmp-item span { flex: 1; display: flex; flex-direction: column; min-width: 0; }
 .cmp-item small { font-size: 11px; opacity: 0.8; }
+/* the plaza Bandstand: pick a song */
+.bs-list { display: flex; flex-direction: column; gap: 8px; width: 100%; }
+.bs-song { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 16px; background: rgba(255,255,255,0.08); border: 2px solid rgba(255,255,255,0.18); }
+.bs-song.starter { background: rgba(240,183,60,0.16); }
+.bs-song.now { border-color: var(--accent); }
+.bs-name { flex: 1; display: flex; flex-direction: column; min-width: 0; font-size: 16px; }
+.bs-name small { font-size: 13px; opacity: 0.85; }
+.bs-song .ch-btn { min-height: 44px; flex-shrink: 0; }
+.bs-empty { text-align: center; }
+.bs-empty p { margin: 4px 0 8px; }
 .meter-note { font-size: 12px; opacity: 0.85; text-align: center; margin-top: 6px; line-height: 1.35; }
 
 /* Note Names answer flow: choices select; the sticky bar shows the answer and checks it. */

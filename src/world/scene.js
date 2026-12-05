@@ -3,7 +3,7 @@
 // activity station (platform + creature + sign) on every station node.
 // Presentation only: layout comes from paths.js, rules from src/game + src/park.
 import * as THREE from 'three';
-import { NODES, EDGES, nodeById, neighbours, exitLabel, unitDir, PATH_WIDTH } from './paths.js';
+import { NODES, EDGES, nodeById, neighbours, exitLabel, unitDir, PATH_WIDTH, GARDEN_PLOT } from './paths.js';
 import { ZONES, activityById } from '../park/catalog.js';
 import { creatureById } from '../game/data/creatures.js';
 import { buildCreature, mat } from './creature3d.js';
@@ -391,11 +391,12 @@ function landmarks(scene) {
     g.add(mesh(new THREE.ConeGeometry(1.4, 1.8, 4), roofM, 0, 3.9, 0));
     g.add(mesh(new THREE.BoxGeometry(1.2, 1.8, 0.2), mat(0x9f1239), 0, 0.9, 1.55));
     add(g, 31, 6, 5); }
-  // Home Settlement: a cottage by the garden.
+  // Home Settlement: a cottage at the far corner of the garden plot (off to the
+  // side of the path, so it never stands between the camera and the walker).
   { const g = new THREE.Group(); g.add(mesh(new THREE.BoxGeometry(3.4, 2.4, 2.8), mat(0xfff7e6), 0, 1.2, 0));
     const roof = mesh(new THREE.ConeGeometry(2.8, 1.8, 4), mat(0xf97316), 0, 3.3, 0); roof.rotation.y = Math.PI / 4; g.add(roof);
     g.add(mesh(new THREE.BoxGeometry(0.8, 1.4, 0.1), mat(0xb45309), 0, 0.7, 1.42));
-    add(g, 6, 12, 4); }
+    add(g, 11.5, 19.5, 4); }
   // A small fountain beside the plaza.
   { const g = new THREE.Group(); g.add(mesh(new THREE.CylinderGeometry(1.6, 1.8, 0.6, 24), mat(0xe2e8f0), 0, 0.3, 0)); g.add(mesh(new THREE.CylinderGeometry(1.35, 1.35, 0.1, 24), mat(0x7dd3fc, { roughness: 0.15 }), 0, 0.58, 0));
     g.add(mesh(new THREE.CylinderGeometry(0.2, 0.3, 1.4, 10), mat(0xe2e8f0), 0, 1.1, 0)); g.add(mesh(new THREE.SphereGeometry(0.35, 12, 10), mat(0x7dd3fc), 0, 1.9, 0));
@@ -404,10 +405,10 @@ function landmarks(scene) {
 }
 
 // ---------------- stations ----------------
-function stationSide(n) {
+export function stationSide(n) {
   const nb = neighbours(n.id).map((id) => nodeById(id));
   const d = unitDir(nb[0].id, n.id);
-  for (const side of [1, -1]) {
+  for (const side of n.side ? [n.side, -n.side] : [1, -1]) {
     const p = { x: n.x - d.z * side * 3.2, z: n.z + d.x * side * 3.2 };
     if (distanceToPaths(p.x, p.z) > 2.4 && Math.hypot(p.x, p.z) < ISLAND_R - 2) return p;
   }
@@ -431,7 +432,10 @@ function stations(scene) {
     const host = a.modes.find((m) => m.creature);
     const def = host ? creatureById(host.creature) : null;
     let creature = null;
-    if (def) {
+    if (a.engine === 'bandstand') {
+      creature = bandstand(color);
+      g.add(creature.group);
+    } else if (def) {
       creature = buildCreature(def);
       creature.group.position.y = 0.44;
       creature.group.rotation.y = Math.atan2(n.x - p.x, n.z - p.z);
@@ -449,7 +453,7 @@ function stations(scene) {
       creature = { group: obj, update: (t) => { obj.rotation.y = t * 0.6; } };
     }
     const sign = labelSprite([`${a.icon} ${a.title}`, def ? def.name : ZONES.find((z) => z.id === a.zone)?.name ?? ''], { color, width: 3.4 });
-    sign.position.set(0, 2.95, 0);
+    sign.position.set(0, a.engine === 'bandstand' ? 4.3 : 2.95, 0);
     g.add(sign);
     const zzz = zzzSprite();
     zzz.position.set(0.8, (creature.group.userData.top ?? 1.3) + 0.9, 0);
@@ -459,9 +463,38 @@ function stations(scene) {
     ring.visible = false;
     g.add(ring);
     scene.add(g);
-    out.set(n.id, { node: n, activity: a, def, group: g, creature, sign, zzz, ring, pos: p, homeYaw: Math.atan2(n.x - p.x, n.z - p.z) });
+    // The garden station's camera leans toward the plot, so your decorations are in view.
+    const half = (GARDEN_PLOT.cells * GARDEN_PLOT.cell) / 2;
+    const focus = a.engine === 'garden' ? { x: GARDEN_PLOT.x0 + half, z: GARDEN_PLOT.z0 + half } : p;
+    out.set(n.id, { node: n, activity: a, def, group: g, creature, sign, zzz, ring, pos: p, focus, homeYaw: Math.atan2(n.x - p.x, n.z - p.z) });
   }
   return out;
+}
+
+// The bandstand: a round roof on six posts over the platform, with bunting.
+// The performers are added by the world view when a song plays.
+function bandstand(color) {
+  const obj = new THREE.Group();
+  obj.position.y = 0.44;
+  const post = mat(0xffffff, { roughness: 0.6 });
+  for (let i = 0; i < 6; i++) {
+    const a = (i / 6) * Math.PI * 2 + Math.PI / 6;
+    obj.add(mesh(new THREE.CylinderGeometry(0.07, 0.08, 2.5, 8), post, Math.cos(a) * 1.4, 1.25, Math.sin(a) * 1.4));
+  }
+  // An open canopy (a band of roof, no lid): the camera looks down, and the performers must show.
+  obj.add(mesh(new THREE.CylinderGeometry(1.75, 2.05, 0.55, 6, 1, true), mat(color, { side: THREE.DoubleSide }), 0, 2.72, 0));
+  const rim = mesh(new THREE.TorusGeometry(1.62, 0.07, 6, 6), mat(0xfff1d1), 0, 2.48, 0);
+  rim.rotation.x = Math.PI / 2;
+  obj.add(rim);
+  const flags = [0xe8738f, 0x3fb57a, 0x2fb5d6, 0x8b72e8, 0xff8a5c, 0xffd166];
+  for (let i = 0; i < 6; i++) {
+    const a = (i / 6) * Math.PI * 2;
+    const f = mesh(new THREE.ConeGeometry(0.16, 0.3, 3), mat(flags[i]), Math.cos(a) * 1.72, 2.32, Math.sin(a) * 1.72, { cast: false });
+    f.rotation.x = Math.PI;
+    obj.add(f);
+  }
+  obj.userData.top = 1.3;
+  return { group: obj, update: () => {} };
 }
 
 // Signposts at junctions: one board per exit, pointing along it.
@@ -513,7 +546,9 @@ export function buildWorldScene(scene) {
   // Station platforms never move either (the creatures on them do).
   for (const s of st.values()) for (const m of s.group.children.slice(0, 3)) { scene.attach(m); fixed.push(m); }
   mergeStatic(scene, fixed);
-  const avoid = [...lm, ...[...st.values()].map((s) => ({ x: s.pos.x, z: s.pos.z, r: 3.2 }))];
+  const half = (GARDEN_PLOT.cells * GARDEN_PLOT.cell) / 2;
+  const plot = { x: GARDEN_PLOT.x0 + half, z: GARDEN_PLOT.z0 + half, r: half * Math.SQRT2 + 0.6 };
+  const avoid = [...lm, plot, ...[...st.values()].map((s) => ({ x: s.pos.x, z: s.pos.z, r: 3.2 }))];
   const taken = regionScenery(scene, avoid);
   planting(scene, taken);
   return { stations: st, signposts: signposts(scene) };

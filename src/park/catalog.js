@@ -8,6 +8,7 @@
 //   'game'      — a park game mode (src/park/games/*), run by the shared game kit
 //   'compose'   — Composition Kingdom's creature composer
 //   'garden'    — the Home Settlement garden
+//   'bandstand' — the plaza bandstand, where your creatures perform your songs
 //
 // Internal identifiers that existed before the park (creature ids, theory kinds,
 // 'settlement') are kept; old saved locations are mapped by zoneForLocation().
@@ -127,6 +128,9 @@ export const ACTIVITIES = [
     ] },
 
   // ---------------- Home Settlement ----------------
+  { id: 'bandstand', zone: 'settlement', title: 'Bandstand', icon: '🎪', engine: 'bandstand',
+    teaches: 'Your creature friends perform the songs you write in the Creature Composer.',
+    modes: [m('bandstand', 'Perform')] },
   { id: 'garden', zone: 'settlement', title: 'My Garden', icon: '🌻', engine: 'garden',
     teaches: 'Decorate your garden with what you earn. Theory work unlocks musical decorations.',
     modes: [m('garden', 'Decorate')] },

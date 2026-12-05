@@ -17,6 +17,7 @@ import { isBefriended as befriended, checkTheoryCreatures, activityStars, jamMod
 import { playCreatureDemo as demo, playActivityDemo } from './park/demos.js';
 import { openGame, closeGame, activeGame, openJam } from './park/gameHost.js';
 import { openComposer, closeComposer } from './park/composer.js';
+import { openBandstand, closeBandstand } from './park/bandstand.js';
 import { renderSettings } from './park/settings.js';
 import { createSpeech } from './ui/speech.js';
 import { chunkyCreature } from './art/chunky.js';
@@ -165,6 +166,10 @@ function launch(activityId, modeId, opts = {}) {
     case 'game': openGame({ activity: a, modeId, ctx: gameCtx, start: opts.start }); break;
     case 'compose': openComposer({ activity: a, ctx: gameCtx }); break;
     case 'garden': openSettlement(); break;
+    case 'bandstand':
+      openBandstand({ activity: a, ctx: gameCtx, onWalkTo: world ? (id) => walkTo(id) : null,
+        onPerform: world ? (song) => world.perform(song) : null });
+      break;
     default: break;
   }
 }
@@ -208,7 +213,7 @@ function closeSettlement(toPark = false) {
   if (!document.body.classList.contains('in-settlement')) return;
   settlement.close();
   document.body.classList.remove('in-settlement');
-  if (world) { world.show(); setDock(null); return; }
+  if (world) { world.show(); world.refresh(); setDock(null); return; }
   park.show();
   if (toPark) park.showHome(); else park.showZone('settlement');
   setDock(toPark ? 'park' : null);
@@ -432,6 +437,7 @@ function suspendSession() {
   if (activeGame()) ui.toast('Game paused. Any unfinished round was not scored.');
   closeGame();
   closeComposer();
+  closeBandstand();
   ui.stopMic();
   engine.stopAll();
   closeTheory();

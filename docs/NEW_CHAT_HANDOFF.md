@@ -124,10 +124,13 @@ Versions so far, each with a section in `HANDOFF.md`:
    as guide, the companion rules, the star rule, the jam's pay, the quality thresholds, the icon,
    and the offline caching.
 
+**Built in GAME DAY v1 (on the branch, not merged; see `HANDOFF.md`):**
+- The Bandstand, just south of Tonic Plaza: your creature friends perform your saved songs.
+- The 3D garden: what you place on the My Garden screen also stands on a plot beside the path.
+
 **Not built yet (from the v10 proposal):**
-- The bandstand (creatures perform your song at the plaza).
-- A real singing test (singing has only a simulated microphone).
-- A 3D garden (the garden is still a 2D screen).
+- A real singing test (singing has only a simulated microphone). It needs a physical phone and a
+  real voice.
 
 **Known limits:**
 - In phone landscape, a few controls below a game's picture still need a scroll (for example the

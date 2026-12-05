@@ -1,6 +1,7 @@
 // Short sound demonstrations: every creature's concept, and every activity's
 // "Hear it" button. Uses only the synth engine; safe to call when muted.
 import { CHORDS } from '../core/notes.js';
+import { songNotes, STARTER_SONG } from './song.js';
 
 const scaleFrom = (root, steps) => steps.reduce((acc, s) => [...acc, acc[acc.length - 1] + s], [root]);
 
@@ -119,6 +120,7 @@ export function playActivityDemo(engine, activityId, creatureDef) {
     case 'composer': engine.playSequence([60, 64, 67, 64, 65, 69, 67, 60], { instrument: 'flute', noteDur: 0.3, gain: 0.45 }); break;
     case 'circle': engine.playSequence([60, 67, 62, 69, 64, 71], { instrument: 'bell', noteDur: 0.35, gain: 0.45 }); break;
     case 'garden': engine.playSequence([72, 76, 79, 84], { instrument: 'bell', noteDur: 0.25, gain: 0.4 }); break;
+    case 'bandstand': for (const n of songNotes(STARTER_SONG).filter((x) => x.step < 8)) engine.playNote(n.midi, { instrument: n.instrument, when: n.when, dur: n.dur, gain: n.gain }); break;
     case 'dynamics':
       if (creatureDef) playCreatureDemo(engine, creatureDef);
       [64, 64, 64, 64].forEach((m, i) => engine.playNote(m, { instrument: 'piano', when: 3.4 + i * 0.3, dur: 0.1, gain: 0.5 }));

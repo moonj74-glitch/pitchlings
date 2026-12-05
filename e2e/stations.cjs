@@ -20,7 +20,7 @@ const log = (k, v) => console.log(k, JSON.stringify(v));
   const acts = await p.evaluate(() => [...document.querySelectorAll('#activities-body .al-item')].length);
   void acts;
   const list = ['note-names', 'starfall', 'tuning-garden', 'chorus', 'sing-back', 'sing-memory', 'tap-back', 'tempo', 'meter', 'offbeat', 'pickup', 'polyrhythm',
-    'workshop', 'homecoming', 'hall', 'circle', 'crystal-stairs', 'mode-lanterns', 'composer', 'dynamics', 'garden'];
+    'workshop', 'homecoming', 'hall', 'circle', 'crystal-stairs', 'mode-lanterns', 'composer', 'dynamics', 'bandstand', 'garden'];
   const expect = (id) => (['note-names', 'sing-back', 'sing-memory', 'tap-back'].includes(id) ? '#challenge-overlay'
     : ['workshop', 'hall', 'circle'].includes(id) ? '#theory-overlay' : id === 'garden' ? '#settlement-view' : '#game-overlay');
   const rows = [];

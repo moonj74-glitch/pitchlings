@@ -25,6 +25,7 @@ Playwright and its Chromium must already be installed (they are in Claude Code c
 | `perf` | draw calls and triangles per frame at four places; the 3D view survives losing its graphics context, and offers a reload if it does not come back |
 | `offline` | manifest and icons load, the offline worker caches every file, and with no connection the game starts, walks and opens an activity |
 | `jam` | the mixed jam unlocks after two games are won, draws its rounds from them, pays once, pays nothing if closed part-way, and leaves stars and creatures alone |
+| `bandstand` | the plaza Bandstand lists its own tune and your saved songs; Perform puts the song's creatures on the bandstand and plays it on the world channel; Stop, walking away, a panel and the song's end each stop it; nothing is paid. The 3D garden shows what is placed and follows the garden screen; a reload keeps both |
 | `regions` | pictures of each region (not a test) |
 
 Simulated microphone and a speech recorder stand in for real hardware. None of this replaces

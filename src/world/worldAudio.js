@@ -109,6 +109,12 @@ export function createWorldAudio(engine, { rng = Math.random } = {}) {
       engine.withDestination(bus, () => playCreatureDemo(engine, def, { stop: false, transpose, gain: Math.max(0.15, Math.min(0.7, loudness)) }));
       return true;
     },
+    // The bandstand: a whole song, on the world channel (silenced with it).
+    perform(notes) {
+      if (!ensure()) return false;
+      engine.withDestination(bus, () => { for (const n of notes) engine.playNote(n.midi, { instrument: n.instrument, when: n.when, dur: n.dur, gain: n.gain }); });
+      return true;
+    },
     // A new friend: a bright rising flourish (random key).
     fanfare() {
       if (!ensure()) return;

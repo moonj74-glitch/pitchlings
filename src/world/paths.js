@@ -13,7 +13,8 @@ const N = (id, x, z, extra = {}) => ({ id, x, z, kind: 'bend', ...extra });
 
 export const NODES = [
   N('plaza', 0, 0, { kind: 'junction', zone: 'settlement', label: 'Tonic Plaza' }),
-  N('garden', 0, 9, { kind: 'station', zone: 'settlement', activity: 'garden' }),
+  N('st-bandstand', 0, 5, { kind: 'station', zone: 'settlement', activity: 'bandstand' }),
+  N('garden', 0, 12, { kind: 'station', zone: 'settlement', activity: 'garden', side: -1 }), // platform beside the plot
   N('west-fork', -11, 0, { kind: 'junction', zone: 'pitch-grove', label: 'West Fork' }),
   N('east-fork', 11, 0, { kind: 'junction', zone: 'rhythm-valley', label: 'East Fork' }),
   N('north-gate', 0, -10, { zone: 'harmony-highlands', label: 'Harmony Gate' }),
@@ -47,7 +48,7 @@ export const NODES = [
 ];
 
 export const EDGES = [
-  ['plaza', 'garden'], ['plaza', 'west-fork'], ['plaza', 'east-fork'], ['plaza', 'north-gate'],
+  ['plaza', 'st-bandstand'], ['st-bandstand', 'garden'], ['plaza', 'west-fork'], ['plaza', 'east-fork'], ['plaza', 'north-gate'],
   ['north-gate', 'highlands'],
   ['west-fork', 'grove'], ['west-fork', 'st-crystal-stairs'], ['st-crystal-stairs', 'st-mode-lanterns'],
   ['grove', 'st-note-names'], ['st-note-names', 'st-starfall'], ['st-starfall', 'st-tuning-garden'],
@@ -59,6 +60,8 @@ export const EDGES = [
   ['highlands', 'st-homecoming'], ['st-homecoming', 'st-circle'],
 ];
 
+// The 3D garden plot (7 × 7 cells) east of the path from the bandstand to the garden station.
+export const GARDEN_PLOT = { x0: 5.2, z0: 7, cell: 1.25, cells: 7 };
 export const PATH_WIDTH = 2.4;
 export const WALK_SPEED = 7;       // m/s
 export const STATION_REACH = 1.3;  // stand this close to a station's node to use it

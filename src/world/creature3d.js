@@ -11,6 +11,9 @@ const geo = {
   cyl: new THREE.CylinderGeometry(1, 1, 1, 16),
   half: new THREE.SphereGeometry(1, 22, 11, 0, Math.PI * 2, 0, Math.PI / 2),
 };
+// Free a creature that is thrown away (its shared shapes and materials stay).
+const shared = new Set(Object.values(geo));
+export const disposeCreature = (group) => group.traverse((o) => { if (o.geometry && !shared.has(o.geometry)) o.geometry.dispose(); });
 const mats = new Map();
 export function mat(color, opts = {}) {
   const key = `${color}|${JSON.stringify(opts)}`;

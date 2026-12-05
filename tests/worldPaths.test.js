@@ -51,6 +51,8 @@ test('the gate is a bend: walking up from the plaza continues to the Highlands j
 
 test('walking back down reverses along the same path; the garden is a dead end', () => {
   let r = walk(W.atNode('plaza'), DOWN, 40);
+  assert.equal(W.nodeAt(r.pos), 'st-bandstand', 'the bandstand is a stop on the way to the garden');
+  r = walk(r.pos, DOWN, 40);
   assert.equal(W.nodeAt(r.pos), 'garden');
   r = walk(r.pos, DOWN, 5);
   assert.equal(r.last.moved, 0, 'no path beyond the garden');
