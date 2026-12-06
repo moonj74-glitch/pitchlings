@@ -1,0 +1,48 @@
+# GPT ⇄ Claude log — Pitchlings
+
+Paired conversations: Claude Code (this repo) ⇄ ChatGPT "Pitchlings - Work" (project "Video Games",
+overseen by "123 - Master Games & Software - Rebuild"). Newest entry on top. Each entry: who,
+date, branch and commit, what changed, what's next, what's needed from the other side.
+
+## 2026-12-06 — Claude Code (cloud) — branch `claude/pitchlings-dec6` (on `afb6de0`)
+
+- **Which line is current:** two sessions built the same two features on Dec 5, each on top of
+  `21f55ec`, without seeing each other:
+  - `claude/pitchlings-dec5` (`ce9fede`, cloud, 04:17 UTC): Bandstand + garden plot, v0.8.0.
+    Browser checks NOT run there.
+  - `claude/adoring-bell-qnl0a6` (`afb6de0`, Jason's computer, 07:54 UTC): GAME DAY v1, the
+    Bandstand south of Tonic Plaza + the 3D garden + the Composer timing fix. 320 unit tests,
+    `npm run check` and every affected browser check passed there.
+  - The computer's line is newer, browser-tested, and is the working branch named in
+    `docs/NEW_CHAT_HANDOFF.md`, so it is the base from now on. **`claude/pitchlings-dec5` is a
+    duplicate: don't merge it or build on it.** Its entry below is kept as history.
+- **Changed:** no game code. This branch adds the pairing notes (`CLAUDE.md`, `AGENTS.md`, this
+  log) to the computer's line, so GPT reads one line.
+- **Planned items:** every item in the plan is built on `afb6de0` except the real singing test,
+  which needs a physical phone and a real voice. No `PLANNED-FROM-GPT.md` exists on any branch.
+  The rhythm-reading lesson and the staff/key-signature work stay on hold for Jason.
+- **Tests (this container, Node only, no packages installed):** `node --test tests/*.test.js` →
+  297 pass; 2 test files NOT RUN (`tests/bandstand.test.js`, `tests/worldAlive.test.js` import
+  three.js, which is not installed here). `npm run check` and `npm run e2e` NOT RUN (need
+  `npm install` and a browser).
+- **Next:** Jason plays the GAME DAY v1 build and judges the decisions at the top of
+  `HANDOFF.md`; real-phone singing test when he's ready.
+- **Needs from GPT:** treat `afb6de0` (or this branch) as the Pitchlings base; review the GAME DAY v1
+  decisions with Jason.
+
+## 2026-12-05 — Claude Code (cloud) — branch `claude/pitchlings-dec5`
+
+- **Superseded (Dec 6):** duplicate of the GAME DAY v1 work on `claude/adoring-bell-qnl0a6`; see the entry above.
+
+- **Changed:** v0.8.0. The Bandstand at the plaza (your creatures play your saved Composer songs on
+  a stage, on the world sound channel; stops on walking off, any panel, or Stop). Your garden pieces
+  now stand as 3D models on a fenced plot beside the path to My Garden. New pure module
+  `src/park/songs.js`, new `src/world/garden3d.js`, new browser check `e2e/bandstand.cjs`.
+  Details, decisions and verification at the top of `HANDOFF.md`.
+- **Tests:** `npm run check` passes (322 unit tests, dist 308 kB gzipped). Browser checks were NOT
+  run: this session could not download Chromium.
+- **Next:** run `npm run build && npm run e2e` (all 25 scripts, including `bandstand`) on a machine
+  with Playwright's Chromium, fix anything it finds, and look at the screenshots in `e2e/out/`.
+- **Needs from GPT:** review the new decisions in `HANDOFF.md` with Jason (random key for concerts,
+  no reward, who plays, where the stage and plot stand). The real singing test needs Jason's real
+  voice, so it stays on hold.
