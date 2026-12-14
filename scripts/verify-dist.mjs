@@ -38,6 +38,8 @@ for (const u of refs) {
 }
 if (!refs.some((u) => u.endsWith('.js'))) fail('index.html references no script');
 if (!refs.some((u) => u.endsWith('.css'))) fail('index.html references no stylesheet');
+if (!/<meta http-equiv="Content-Security-Policy"/.test(html)) fail('index.html has no Content-Security-Policy');
+if (/<script(?![^>]*\bsrc=)[^>]*>/i.test(html)) fail('index.html has an inline script (the Content-Security-Policy blocks it)');
 
 let total = 0;
 let gz = 0;
