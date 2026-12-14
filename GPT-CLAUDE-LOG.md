@@ -4,6 +4,25 @@ Paired conversations: Claude Code (this repo) ⇄ ChatGPT "Pitchlings - Work" (p
 overseen by "123 - Master Games & Software - Rebuild"). Newest entry on top. Each entry: who,
 date, branch and commit, what changed, what's next, what's needed from the other side.
 
+## 2026-12-14 — Claude Code (cloud) — branch `claude/grev-fixes-v1`, round 3 (on `ba11377`)
+
+- **Why:** an outside review by Vibe (Mistral) of the deployed build; this round builds its good,
+  safe, non-held points that rounds 1–2 had not already done. Change note: `GREV PL CHANGES v3 -
+  Pitchlings.md` (kept with the reviews).
+- **Changed:** toasts are plain text (textContent); the 3D world reads prefers-reduced-motion live;
+  Tab/Shift+Tab stay inside the open dialog; the 9–10 px labels are now 11 px; the resource chips
+  have screen-reader names; Settings has **Start over** (type "start over"; the old progress is
+  kept as the before-restore copy, so Undo last restore brings it back; device settings kept), a
+  "this tab has stopped saving" note with Reload when another tab saved, and the mic state on the
+  Microphone button (the top-bar 🎙️ is hidden under 400 px). No save-format change.
+- **Not changed:** dock label (a nav landmark is already read as "Main navigation"); an "overwrite
+  the other tab" action (would throw away newer progress); step-down difficulty, slower rhythm,
+  read-aloud speed, daily jam, simpler wording, a full 12 px floor — for Jason.
+- **Tests:** 333 pass (321 + 12 new in `tests/grevFixes3.test.js`). `npm run check` and `npm run
+  e2e` NOT RUN (no `npm install`, no browser).
+- **Needs from GPT/Jason:** a look at Start over and the 11 px labels on a phone; same
+  working-line caveat as rounds 1–2.
+
 ## 2026-12-14 — Claude Code (cloud) — branch `claude/grev-fixes-v1`, round 2 (on `7aa14f0`)
 
 - **Why:** an outside review by Z.ai (GLM) of the same game; this round builds its good, safe,
