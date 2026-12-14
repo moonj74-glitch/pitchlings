@@ -6,6 +6,7 @@
 // compares the candidate period against its half/double.
 
 import { analyzeFreq } from '../core/notes.js';
+import { setAudioSession } from './engine.js';
 
 export const DEFAULTS = {
   threshold: 0.12,      // YIN absolute threshold (lower = stricter)
@@ -212,6 +213,7 @@ export class MicPitchTracker {
     this._watchdog = null;
     this._trackListeners = [];
     this._moduleUrl = null;
+    this._session = false; // set while this tracker holds the play-and-record session
   }
 
   // A retained object is not necessarily a live microphone after a phone locks,
@@ -268,6 +270,8 @@ export class MicPitchTracker {
         globalThis.window?.AudioContext || globalThis.window?.webkitAudioContext;
       if (!AC) throw new Error('This browser does not support microphone audio processing.');
 
+      // iPhone: recording needs the play-and-record session (stop() restores playback).
+      this._session = setAudioSession('play-and-record');
       // Start/resume on the original tap, before waiting for a permission dialog.
       ctx = new AC();
       this.ctx = ctx;
@@ -392,6 +396,7 @@ export class MicPitchTracker {
     try { this.sink?.disconnect(); } catch { /* ignore */ }
     releaseStream(this.stream);
     closeContext(this.ctx);
+    if (this._session) { this._session = false; setAudioSession('playback'); }
     if (this._moduleUrl) URL.revokeObjectURL(this._moduleUrl);
     this._moduleUrl = null;
     this.node = null; this.source = null; this.sink = null;
