@@ -213,6 +213,8 @@ html, body {
 }
 .ch-btn.primary { background: var(--accent); color: var(--ink); border-color: #fff; }
 .ch-btn:disabled { opacity: 0.45; }
+/* Pinch zoom is allowed (no user-scalable=no); keep double-tap zoom off on controls. */
+button, .ch-btn, .file-btn { touch-action: manipulation; }
 
 /* ---------- Collection ---------- */
 #collection-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 10px; }
@@ -608,6 +610,9 @@ html, body {
 .file-btn input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
 .set-restore .bad { color: var(--bad); font-weight: 800; }
 .set-restore .good { color: var(--good); font-weight: 800; }
+.set-safe { padding: 8px 12px; margin: 4px 0 8px; border-radius: 14px; border: 2px solid rgba(255,255,255,0.3); font-size: 14px; line-height: 1.45; }
+.set-safe p { margin: 4px 0; }
+.set-safe.due { border-color: var(--accent); background: rgba(255,194,75,0.14); }
 
 /* ---------- chunky creatures ---------- */
 .chunky { overflow: visible; }
@@ -987,6 +992,12 @@ body.in-settlement #toast-area { top: calc(var(--top) + 64px); }
 .lt-glow { width: 100%; min-height: 64px; border-radius: 16px 16px 10px 10px; border: 2px solid #fff; background: radial-gradient(circle at 50% 40%, #fef3c7, #f59e0b); color: #78350f; font: inherit; cursor: pointer; display: flex; flex-direction: column; align-items: center; justify-content: center; }
 .lantern.moved .lt-glow { background: radial-gradient(circle at 50% 40%, #fff, #22d3ee); color: #0b3a52; }
 .lt-glow small { font-size: 11px; }
+/* Seven lanterns in one row are under 44 px wide on the smallest phones: two rows (4 + 3), still in order. */
+@media (max-width: 360px) {
+  .lanterns { flex-wrap: wrap; row-gap: 8px; }
+  .lantern { flex: 0 0 calc(25% - 3px); max-width: none; }
+  .lt-glow { min-height: 56px; }
+}
 .mode-now { font-size: 15px; text-align: center; }
 
 /* Dynamics Stage */
@@ -1083,11 +1094,12 @@ body.in-settlement #toast-area { top: calc(var(--top) + 64px); }
 .w-prompt .wp-say { font-size: 16px; color: var(--park-ink); }
 .wp-actions { display: flex; gap: 8px; margin-top: 8px; }
 .wp-play { flex: 1; min-height: 52px; border: 0; border-radius: 16px; font: inherit; font-size: 19px; font-weight: 900; color: #fff; cursor: pointer;
-  background: linear-gradient(160deg, #36c9a9, var(--teal-deep)); box-shadow: 0 4px 0 #0b5c4d; }
+  background: linear-gradient(160deg, #1b9a80, var(--teal-deep)); box-shadow: 0 4px 0 #0b5c4d; } /* white text ≥3:1 at the light end (large text) */
 .w-prompt.guide .wp-play { background: linear-gradient(160deg, #ffd27a, #ffab2e); color: #4a2a00; box-shadow: 0 4px 0 #c46d14; }
 .wp-hear { min-height: 52px; padding: 0 12px; border-radius: 16px; border: 2px solid var(--park-line); background: #fff; font: inherit; font-weight: 800; cursor: pointer; color: var(--park-ink); }
 .w-prompt.compact .wp-art { width: 48px; height: 48px; } .w-prompt.compact .wp-art img { width: 46px; height: 46px; }
 .w-prompt.compact .wp-play { min-height: 46px; font-size: 16px; } .w-prompt.compact .wp-hear { min-height: 46px; }
+.w-prompt.compact:not(.guide) .wp-play { background: linear-gradient(160deg, #13856e, var(--teal-deep)); } /* 16px white text needs ≥4.5:1 */
 img.c3d { display: block; object-fit: contain; -webkit-user-drag: none; user-select: none; }
 img.c3d.asleep { filter: saturate(0.75); }
 
@@ -1222,9 +1234,10 @@ body.in-world #dock { grid-template-columns: repeat(3, 1fr); }
   .gs-starfall > .rift-grid { grid-column: 2; grid-row: span 4; }
 }
 /* the mixed jam, at the top of Places */
-.jam-card { display: flex; align-items: center; gap: 12px; padding: 12px 14px; margin-bottom: 12px; border-radius: 18px; background: linear-gradient(135deg, rgba(139,114,232,0.35), rgba(255,194,75,0.25)); border: 2px solid rgba(255,255,255,0.35); }
-.jam-card .jam-text { flex: 1; display: flex; flex-direction: column; gap: 2px; }
-.jam-card b { font-size: 17px; }
-.jam-card small { font-size: 13px; opacity: .9; }
-.jam-card .ch-btn { min-height: 48px; }
+.jam-card, .safe-card { display: flex; align-items: center; gap: 12px; padding: 12px 14px; margin-bottom: 12px; border-radius: 18px; background: linear-gradient(135deg, rgba(139,114,232,0.35), rgba(255,194,75,0.25)); border: 2px solid rgba(255,255,255,0.35); }
+.jam-card .jam-text, .safe-card .jam-text { flex: 1; display: flex; flex-direction: column; gap: 2px; }
+.jam-card b, .safe-card b { font-size: 17px; }
+.jam-card small, .safe-card small { font-size: 13px; opacity: .9; }
+.jam-card .ch-btn, .safe-card .ch-btn { min-height: 48px; }
+.safe-card { background: rgba(255,194,75,0.18); border-color: var(--accent); }
 .jam-card.locked { opacity: .8; }

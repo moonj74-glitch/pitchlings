@@ -80,11 +80,13 @@ test('short landscape phones: panels use nearly full height and the dock becomes
   assert.ok(/\.park-grid\s*\{[^}]*repeat\(6, 1fr\)/.test(css), 'all six park entrances fit one landscape row');
 });
 
-test('index.html: iOS viewport locked with safe-area support, no pinch zoom', () => {
+test('index.html: safe-area viewport that still allows pinch zoom (WCAG 1.4.4, GREV PL-12)', () => {
   const vp = html.match(/name="viewport" content="([^"]+)"/)[1];
   assert.match(vp, /viewport-fit=cover/);
-  assert.match(vp, /maximum-scale=1/);
-  assert.match(vp, /user-scalable=no/);
+  assert.doesNotMatch(vp, /maximum-scale/);
+  assert.doesNotMatch(vp, /user-scalable=no/);
+  // Double-tap zoom stays off on controls instead.
+  assert.match(css, /button, \.ch-btn, \.file-btn \{ touch-action: manipulation; \}/);
 });
 
 test('circle of fifths wheel is large enough on a phone', () => {
