@@ -4,6 +4,24 @@ Paired conversations: Claude Code (this repo) ⇄ ChatGPT "Pitchlings - Work" (p
 overseen by "123 - Master Games & Software - Rebuild"). Newest entry on top. Each entry: who,
 date, branch and commit, what changed, what's next, what's needed from the other side.
 
+## 2026-12-14 — Claude Code (cloud) — branch `claude/grev-fixes-v1`, round 2 (on `7aa14f0`)
+
+- **Why:** an outside review by Z.ai (GLM) of the same game; this round builds its good, safe,
+  non-held points. Change note: `GREV PL CHANGES v2 - Pitchlings.md` (kept with the reviews).
+- **Changed:** a second open tab now stops this one saving and offers Reload (storage event, no
+  save-format change); the "saving unavailable" warning waits until Play and re-arms in Settings;
+  walkTo opens the activity when there is no 3D world; closeAllSheets closes the mic dialog; the
+  mic dialog has a header ✖; noscript message on the title screen; manifest theme colour matches
+  the page; a Content-Security-Policy is added to the built page only (scripts/csp.mjs), and
+  verify-dist checks for it.
+- **Not changed (already fine in source):** HUD buttons are already 44–48 px; the audio-resume tap
+  is already gated on started + not running (capture kept on purpose); challenge rounds already
+  guard against double taps.
+- **Tests:** 321 pass (311 + 10 new in `tests/grevFixes2.test.js`). `npm run check` and `npm run
+  e2e` NOT RUN (no `npm install`, no browser). The CSP must be checked in a browser before deploy.
+- **Needs from GPT/Jason:** run `npm run check` + e2e (the CSP and the two-tab dialog especially);
+  same working-line caveat as round 1.
+
 ## 2026-12-14 — Claude Code (cloud) — branch `claude/grev-fixes-v1` (on `pl-dec6` `77a47d5`)
 
 - **Why:** Claude's full game review (GREV PL) found safe fixes; this branch builds the ones that
