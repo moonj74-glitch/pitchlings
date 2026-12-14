@@ -1,13 +1,19 @@
 // Settings sheet: sound, singing setup, note-ID mode, how cents work, and
 // backup export / import. DOM only; rules are in backup.js and storage.js.
-import { makeBackup, backupFileName, parseBackup, restoreBackup, summarize } from './backup.js';
+import { makeBackup, backupFileName, parseBackup, restoreBackup, summarize, readBeforeRestore, undoRestore } from './backup.js';
+import { backupDue, homeScreenTipNeeded, lastBackupText } from './saveSafety.js';
 import { tapPad, heardAt } from './games/kit.js';
 import { calibrateLatency } from './games/logic.js';
 
 const esc = (s) => String(s).replace(/[&<>"]/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[ch]));
 
+const browserStore = () => { try { return globalThis.localStorage ?? null; } catch { return null; } };
+
 export function renderSettings(body, ctx) {
   const { state } = ctx;
+  const due = backupDue(state);
+  const homeTip = homeScreenTipNeeded();
+  const undo = readBeforeRestore(browserStore());
   body.innerHTML = `
     <section class="set-group">
       <h3>Sound and singing</h3>
@@ -37,6 +43,10 @@ export function renderSettings(body, ctx) {
     </section>
     <section class="set-group">
       <h3>Backup</h3>
+      <div class="set-safe${due ? ' due' : ''}" id="set-safe">
+        <p><b>💾 Keep your progress safe.</b> Last backup: <b>${esc(lastBackupText(state))}</b>.${due ? ' Time to make a new backup.' : ''}</p>
+        ${homeTip ? '<p>📱 On iPhone or iPad, Safari can clear a website’s saved progress after about a week without a visit. <b>Add Pitchlings to your Home Screen</b> (tap Share, then Add to Home Screen) to keep it.</p>' : ''}
+      </div>
       <p class="set-note">Your progress lives in this browser: ${esc(summarize(state))}.
         Save a backup file to keep it safe or to move it to another device or address.</p>
       <div class="set-row">
@@ -50,6 +60,8 @@ export function renderSettings(body, ctx) {
       <label class="set-note" for="set-paste">…or paste backup text:</label>
       <textarea id="set-paste" rows="3" spellcheck="false" placeholder='{"app":"pitchlings", …}'></textarea>
       <div class="set-row"><button type="button" class="ch-btn" id="set-import">Check pasted backup</button></div>
+      ${undo.ok ? `<div class="set-row"><button type="button" class="ch-btn" id="set-undo">↩️ Undo last restore</button></div>
+      <p class="set-note">Puts back the progress from before your last restore: ${esc(undo.summary)}.</p>` : ''}
       <div id="set-restore" class="set-restore" aria-live="polite"></div>
     </section>`;
   body.querySelector('#set-sound').onclick = () => ctx.toggleSound();
@@ -73,14 +85,15 @@ export function renderSettings(body, ctx) {
       a.click();
       a.remove();
       setTimeout(() => URL.revokeObjectURL(url), 4000);
-      ctx.toast('Backup file created. Keep it somewhere safe.', 'good');
+      markBackedUp(body, ctx);
+      ctx.toast('Your backup is ready — save it when asked.', 'good');
     } catch {
       ctx.toast('This browser could not save a file. Use Copy backup text instead.', 'bad');
     }
   };
   body.querySelector('#set-copy').onclick = async () => {
     const text = makeBackup(state);
-    try { await navigator.clipboard.writeText(text); ctx.toast('Backup text copied.', 'good'); } catch {
+    try { await navigator.clipboard.writeText(text); markBackedUp(body, ctx); ctx.toast('Backup text copied. Paste it somewhere safe.', 'good'); } catch {
       const ta = body.querySelector('#set-paste');
       ta.value = text;
       ta.select();
@@ -100,8 +113,7 @@ export function renderSettings(body, ctx) {
       <button type="button" class="ch-btn" id="set-cancel">Cancel</button></div>`;
     out.querySelector('#set-cancel').onclick = () => { out.innerHTML = ''; };
     out.querySelector('#set-confirm').onclick = () => {
-      let store = null;
-      try { store = globalThis.localStorage; } catch { store = null; }
+      const store = browserStore();
       ctx.freezeSaves?.(true);
       if (!store || !restoreBackup(store, res.state)) {
         ctx.freezeSaves?.(false);
@@ -109,6 +121,24 @@ export function renderSettings(body, ctx) {
         return;
       }
       out.innerHTML = '<p class="good">✅ Restored. Reloading…</p>';
+      setTimeout(() => location.reload(), 400);
+    };
+  };
+  const undoBtn = body.querySelector('#set-undo');
+  if (undoBtn) undoBtn.onclick = () => {
+    out.innerHTML = `<p>Undo the last restore? This browser goes back to: ${esc(undo.summary)} (the progress you have now is kept as a copy).</p>
+      <div class="set-row"><button type="button" class="ch-btn primary" id="set-undo-yes">Undo the restore</button>
+      <button type="button" class="ch-btn" id="set-cancel">Cancel</button></div>`;
+    out.querySelector('#set-cancel').onclick = () => { out.innerHTML = ''; };
+    out.querySelector('#set-undo-yes').onclick = () => {
+      const store = browserStore();
+      ctx.freezeSaves?.(true);
+      if (!store || !undoRestore(store)) {
+        ctx.freezeSaves?.(false);
+        out.innerHTML = '<p class="bad">❌ This browser would not save it. Your current progress is unchanged.</p>';
+        return;
+      }
+      out.innerHTML = '<p class="good">✅ Done. Reloading…</p>';
       setTimeout(() => location.reload(), 400);
     };
   };
@@ -120,6 +150,19 @@ export function renderSettings(body, ctx) {
     try { offer(await file.text()); } catch { out.innerHTML = '<p class="bad">❌ The file could not be read. Your current progress is unchanged.</p>'; }
     e.target.value = '';
   };
+}
+
+// A backup was handed to the player (file offered or text copied): remember
+// when, so the reminder in Settings and Places can wait a week.
+function markBackedUp(body, ctx) {
+  ctx.state.settings.lastBackupAt = Date.now();
+  ctx.persist?.() ?? ctx.save?.();
+  const safe = body.querySelector('#set-safe');
+  if (safe) {
+    safe.classList.remove('due');
+    const first = safe.querySelector('p');
+    if (first) first.innerHTML = '<b>💾 Keep your progress safe.</b> Last backup: <b>today</b>.';
+  }
 }
 
 function latencyText(ms) {

@@ -54,3 +54,26 @@ export function restoreBackup(store, newState) {
     return false;
   }
 }
+
+// The copy kept by the last restore, if it still reads as a save. Returns
+// { ok: true, state, summary } or { ok: false } — never throws.
+export function readBeforeRestore(store) {
+  try {
+    const raw = store?.getItem(BEFORE_RESTORE_KEY);
+    if (!raw) return { ok: false };
+    const data = JSON.parse(raw);
+    if (!isRecord(data) || !Array.isArray(data.collection) || !isRecord(data.resources)) return { ok: false };
+    const state = migrate(data);
+    return { ok: true, state, summary: summarize(state) };
+  } catch {
+    return { ok: false };
+  }
+}
+
+// Undo the last restore: put the kept copy back. The progress it replaces is
+// kept in its place (so an undo can itself be undone). True only if written.
+export function undoRestore(store) {
+  const prev = readBeforeRestore(store);
+  if (!prev.ok) return false;
+  return restoreBackup(store, prev.state);
+}

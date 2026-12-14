@@ -19,6 +19,7 @@ export function defaultState() {
       // 'guided' = practice with narrowing hints; 'unaided' = assessment, no hints ever.
       noteIdMode: 'guided',
       readAloud: false, // speak instructions and feedback (Web Speech, on this device)
+      lastBackupAt: 0,  // when a backup file or text was last made (ms; 0 = never). Added in GREV v1.
     },
     resources: { shards: 0, notes: 0 },
     collection: [], // [{ uid, speciesId, rarity, caughtAt, source, performance }]
@@ -61,19 +62,46 @@ export function freshChallengeStats() {
   return { attempts: 0, successes: 0, rounds: 0, correct: 0, assisted: 0, totalResponseMs: 0, bestStreak: 0, streak: 0 };
 }
 
-export function loadState(backend) {
+// A save that cannot be read is copied here before anything can overwrite it,
+// so it can still be recovered by hand.
+export const DAMAGED_PREFIX = `${SAVE_KEY}.damaged-`;
+
+// Load with a status: 'ok', 'new' (nothing saved), 'unavailable' (storage
+// blocked) or 'damaged' (saved text that does not read as a save). For a
+// damaged save, keptAs names the copy; kept is false if no copy could be made,
+// in which case the caller must not overwrite the original.
+export function loadSave(backend, now = Date.now()) {
+  let store;
+  let raw;
   try {
     // Accessing the localStorage property itself can throw (for example when
     // storage is disabled). Keep that access inside the same safety boundary.
-    const store = backend ?? globalThis.localStorage;
-    if (!store) return defaultState();
-    const raw = store.getItem(SAVE_KEY);
-    if (!raw) return defaultState();
-    const parsed = JSON.parse(raw);
-    return migrate(parsed);
+    store = backend ?? globalThis.localStorage;
+    if (!store) return { state: defaultState(), status: 'unavailable' };
+    raw = store.getItem(SAVE_KEY);
   } catch {
-    return defaultState();
+    return { state: defaultState(), status: 'unavailable' };
   }
+  if (!raw) return { state: defaultState(), status: 'new' };
+  try {
+    const parsed = JSON.parse(raw);
+    if (isRecord(parsed)) return { state: migrate(parsed), status: 'ok' };
+  } catch {
+    // fall through: keep a copy of the unreadable text
+  }
+  const keptAs = `${DAMAGED_PREFIX}${now}`;
+  let kept = false;
+  try {
+    store.setItem(keptAs, raw);
+    kept = store.getItem(keptAs) === raw;
+  } catch {
+    kept = false;
+  }
+  return { state: defaultState(), status: 'damaged', kept, keptAs: kept ? keptAs : null };
+}
+
+export function loadState(backend) {
+  return loadSave(backend).state;
 }
 
 export function saveState(state, backend) {
@@ -162,6 +190,7 @@ export function migrate(parsed) {
     companion: isId(w.companion) ? w.companion : null, // the friend chosen to walk with the player
   };
   merged.settings.readAloud = settings.readAloud === true;
+  merged.settings.lastBackupAt = nonNegative(settings.lastBackupAt);
   merged.version = SAVE_VERSION;
   return merged;
 }

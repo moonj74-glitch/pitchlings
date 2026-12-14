@@ -33,8 +33,12 @@ function offlineWorker() {
   };
 }
 
+const pkg = JSON.parse(readFileSync('package.json', 'utf8'));
+
 export default defineConfig({
   base: './',
+  // The game's version, read from package.json (main.js shows it on the test handle).
+  define: { __APP_VERSION__: JSON.stringify(pkg.version) },
   plugins: [offlineWorker()],
   build: {
     target: 'es2020',
