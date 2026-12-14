@@ -138,7 +138,7 @@ const lerpAngle = (a, b, k) => {
 
 export function createWorldView({ root, state, engine, isBefriended, onEnter, onDemo, onPosition, onTutorial, speak, starsFor = () => null }) {
   root.innerHTML = `
-    <canvas class="w-canvas" aria-label="The music world. Use the arrow keys or drag to walk along the paths."></canvas>
+    <canvas class="w-canvas" role="img" aria-label="The music world. Use the arrow keys or drag to walk along the paths."></canvas>
     <div class="w-hud">
       <div class="w-where" role="status" aria-live="polite"></div>
       <div class="w-ways" role="group" aria-label="Paths from here"></div>
@@ -879,7 +879,8 @@ export function createWorldView({ root, state, engine, isBefriended, onEnter, on
 
   return {
     show() { root.classList.remove('hidden'); visible = true; last = performance.now(); lastSize = ''; if (!raf) raf = requestAnimationFrame(frame); },
-    hide() { root.classList.add('hidden'); visible = false; keys.clear(); audio.update(false, performance.now()); },
+    // Stop the frame loop while hidden (the 2D garden): no 60 Hz wake-ups. show() restarts it.
+    hide() { root.classList.add('hidden'); visible = false; keys.clear(); audio.update(false, performance.now()); cancelAnimationFrame(raf); raf = 0; },
     refresh,
     quiet: goQuiet,
     perform,
