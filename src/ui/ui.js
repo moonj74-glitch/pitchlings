@@ -33,6 +33,9 @@ export class UI {
     $('#btn-sound').onclick = () => ctx.toggleSound();
     $('#btn-mic').onclick = () => this.showMicDialog();
     $('#mic-overlay').addEventListener('click', (e) => { if (e.target.id === 'mic-overlay') this.closeMicDialog(); });
+    // ✖ in the dialog's header: the same close as Done, and the one Escape presses (overlays.js).
+    const micX = $('#mic-dialog-close');
+    if (micX) micX.onclick = () => this.closeMicDialog();
     $('#modal-close').onclick = () => this.setOverlayVisible('modal-overlay', false);
     $('#modal-overlay').addEventListener('click', (e) => { if (e.target.id === 'modal-overlay') this.setOverlayVisible('modal-overlay', false); });
   }

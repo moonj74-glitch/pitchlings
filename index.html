@@ -57,6 +57,7 @@
         <p class="tagline">A music park full of creature friends</p>
         <button id="btn-start" class="big-btn" disabled>Loading…</button>
         <p id="start-status" role="status"></p>
+        <noscript><p class="hint"><b>Pitchlings needs JavaScript and sound (Web Audio) to play.</b><br/>Please turn on JavaScript, or open this page in Safari, Chrome or Firefox.</p></noscript>
         <p class="hint">Sound starts after you tap Play 🎧<br/>Best with headphones or speakers<br/>No sound on iPhone? Check the side switch.</p>
         <p class="hint hint-small">🎙️ Singing games use your microphone only on this device — never recorded or sent.<br/>💾 Progress saves on this device. Backups are in ⚙️ Settings.</p>
       </div>
@@ -132,7 +133,10 @@
     <!-- ============ MIC DIALOG ============ -->
     <div id="mic-overlay" class="overlay hidden">
       <div class="panel" role="dialog" aria-modal="true" aria-labelledby="mic-title">
-        <div class="panel-header"><h2 id="mic-title">🎙️ Microphone</h2></div>
+        <div class="panel-header">
+          <h2 id="mic-title">🎙️ Microphone</h2>
+          <button class="close-btn" id="mic-dialog-close" aria-label="Close">✖</button>
+        </div>
         <div id="mic-body"></div>
       </div>
     </div>
