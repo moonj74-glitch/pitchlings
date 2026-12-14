@@ -1,6 +1,6 @@
 // Settings sheet: sound, singing setup, note-ID mode, how cents work, and
 // backup export / import. DOM only; rules are in backup.js and storage.js.
-import { makeBackup, backupFileName, parseBackup, restoreBackup, summarize, readBeforeRestore, undoRestore } from './backup.js';
+import { makeBackup, backupFileName, parseBackup, restoreBackup, summarize, readBeforeRestore, undoRestore, startOver, startOverConfirmed } from './backup.js';
 import { backupDue, homeScreenTipNeeded, lastBackupText } from './saveSafety.js';
 import { tapPad, heardAt } from './games/kit.js';
 import { calibrateLatency } from './games/logic.js';
@@ -14,11 +14,14 @@ export function renderSettings(body, ctx) {
   const due = backupDue(state);
   const homeTip = homeScreenTipNeeded();
   const undo = readBeforeRestore(browserStore());
+  // Microphone state for small phones, where the top bar has no 🎙️ button (GREV v3, Vibe C7).
+  const mic = ctx.micStatus?.();
+  const micState = mic === 'on' ? ' — on ✅' : mic === 'denied' ? ' — blocked ❌' : '';
   body.innerHTML = `
     <section class="set-group">
       <h3>Sound and singing</h3>
       <div class="set-row"><button type="button" class="ch-btn" id="set-sound">${state.settings.muted ? '🔇 Sound is off — turn on' : '🔊 Sound is on — turn off'}</button></div>
-      <div class="set-row"><button type="button" class="ch-btn" id="set-mic">🎙️ Microphone and comfortable singing range</button></div>
+      <div class="set-row"><button type="button" class="ch-btn" id="set-mic">🎙️ Microphone and comfortable singing range${micState}</button></div>
       <p class="set-note"><b>Cents</b> measure how close a sung or tuned note is. 100 cents is one piano key (a half step).
         The singing meter counts you in tune within 50 cents. Sharp means a little too high, flat a little too low.
         Your microphone is used only on this device; nothing is recorded or sent anywhere.</p>
@@ -43,6 +46,10 @@ export function renderSettings(body, ctx) {
     </section>
     <section class="set-group">
       <h3>Backup</h3>
+      ${ctx.otherTabSaved?.() ? `<div class="set-safe due" id="set-other-tab">
+        <p><b>⚠️ This tab has stopped saving.</b> Pitchlings saved from another tab or window, so this one stopped to keep from mixing up your progress. Reload to carry on with the latest progress.</p>
+        <div class="set-row"><button type="button" class="ch-btn primary" id="set-reload">🔄 Reload</button></div>
+      </div>` : ''}
       <div class="set-safe${due ? ' due' : ''}" id="set-safe">
         <p><b>💾 Keep your progress safe.</b> Last backup: <b>${esc(lastBackupText(state))}</b>.${due ? ' Time to make a new backup.' : ''}</p>
         ${homeTip ? '<p>📱 On iPhone or iPad, Safari can clear a website’s saved progress after about a week without a visit. <b>Add Pitchlings to your Home Screen</b> (tap Share, then Add to Home Screen) to keep it.</p>' : ''}
@@ -63,7 +70,39 @@ export function renderSettings(body, ctx) {
       ${undo.ok ? `<div class="set-row"><button type="button" class="ch-btn" id="set-undo">↩️ Undo last restore</button></div>
       <p class="set-note">Puts back the progress from before your last restore: ${esc(undo.summary)}.</p>` : ''}
       <div id="set-restore" class="set-restore" aria-live="polite"></div>
+    </section>
+    <section class="set-group set-start-over">
+      <h3>Start over</h3>
+      <p class="set-note">Begin a brand-new game on this device: friends, ⭐, 🎵, garden, songs and the singing range start again from zero.
+        Sound, tap timing, read-aloud and Note Names mode stay as they are.
+        Your progress now is kept as a copy, and <b>↩️ Undo last restore</b> brings it back until you next restore a backup or start over. Save a backup file first to be extra safe.</p>
+      <label class="set-note" for="set-over-text">To start over, type <b>start over</b> in the box:</label>
+      <div class="set-row">
+        <input type="text" id="set-over-text" autocomplete="off" autocapitalize="none" spellcheck="false">
+        <button type="button" class="ch-btn" id="set-over" disabled>Start over</button>
+      </div>
+      <div id="set-over-out" class="set-restore" aria-live="polite"></div>
     </section>`;
+  const reload = body.querySelector('#set-reload');
+  if (reload) reload.onclick = () => location.reload();
+  const overText = body.querySelector('#set-over-text');
+  const overBtn = body.querySelector('#set-over');
+  const overOut = body.querySelector('#set-over-out');
+  overBtn.disabled = true; // until the words are typed
+  overText.oninput = () => { overBtn.disabled = !startOverConfirmed(overText.value); };
+  overBtn.onclick = () => {
+    if (!startOverConfirmed(overText.value)) return;
+    ctx.persist?.(); // the copy kept aside is the latest progress
+    const store = browserStore();
+    ctx.freezeSaves?.(true);
+    if (!store || !startOver(store, state)) {
+      ctx.freezeSaves?.(false);
+      overOut.innerHTML = '<p class="bad">❌ This browser would not save. Your current progress is unchanged.</p>';
+      return;
+    }
+    overOut.innerHTML = '<p class="good">✅ A new game is ready. Reloading…</p>';
+    setTimeout(() => location.reload(), 400);
+  };
   body.querySelector('#set-sound').onclick = () => ctx.toggleSound();
   body.querySelector('#set-lat').onclick = () => tapCalibration(body, ctx);
   const latReset = body.querySelector('#set-lat-reset');

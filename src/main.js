@@ -379,6 +379,9 @@ const settingsCtx = {
   openMic: () => { ui.setOverlayVisible('settings-overlay', false); ui.showMicDialog(); },
   // A restored backup must not be overwritten by this page's own save on unload.
   freezeSaves: (frozen = true) => { savesFrozen = frozen; clearTimeout(saveTimer); },
+  // Shown in Settings (GREV v3, Vibe C1, C7).
+  otherTabSaved: () => otherTabSaved,
+  micStatus: () => ui?.micStatus,
 };
 
 // Overlays behave as modal dialogs: focus moves in, the park behind is inert,

@@ -1,7 +1,7 @@
 // Backup export / import. Pure: builds and validates backup text. The settings
 // screen does the file handling. An invalid or empty import never replaces the
 // current save; a restore first keeps a copy of the save it replaces.
-import { migrate, SAVE_KEY } from '../core/storage.js';
+import { migrate, SAVE_KEY, defaultState } from '../core/storage.js';
 
 export const BACKUP_APP = 'pitchlings';
 export const BACKUP_FORMAT = 1;
@@ -76,4 +76,29 @@ export function undoRestore(store) {
   const prev = readBeforeRestore(store);
   if (!prev.ok) return false;
   return restoreBackup(store, prev.state);
+}
+
+// ---------- Start over (GREV v3, Vibe C4) ----------
+// The words the player types to confirm, so a stray tap can never wipe a game.
+export const START_OVER_WORDS = 'start over';
+export function startOverConfirmed(text) {
+  return typeof text === 'string' && text.trim().toLowerCase().replace(/\s+/g, ' ') === START_OVER_WORDS;
+}
+
+// A brand-new game that keeps this device's own choices (sound, tap timing,
+// read-aloud, Note Names mode). Friends, resources, garden, songs, stats, the
+// singing range and the guide all start fresh. Same save format as always.
+export function freshStartState(current, fresh = defaultState()) {
+  const old = isRecord(current?.settings) ? current.settings : {};
+  for (const k of ['muted', 'readAloud']) if (typeof old[k] === 'boolean') fresh.settings[k] = old[k];
+  if (Number.isFinite(old.inputLatencyMs)) fresh.settings.inputLatencyMs = old.inputLatencyMs;
+  if (old.noteIdMode === 'guided' || old.noteIdMode === 'unaided') fresh.settings.noteIdMode = old.noteIdMode;
+  return fresh;
+}
+
+// Write the fresh game the same way a restore does: the progress it replaces
+// is kept as the before-restore copy, so "Undo last restore" brings it back.
+// True only if the new save was really written; on failure nothing changes.
+export function startOver(store, current) {
+  return restoreBackup(store, freshStartState(current));
 }
