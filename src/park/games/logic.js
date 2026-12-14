@@ -331,6 +331,26 @@ export const MODE_HINT = {
   lydian: 'Lydian is major with a raised 4th.',
   phrygian: 'Phrygian is natural minor with a lowered 2nd.',
 };
+// Some tasks start from the other scale, where the mode's usual one-line
+// description is wrong (major → Dorian needs two moves). Hints keyed by task.
+export const TASK_HINT = {
+  'ionian>dorian': 'From major: lower the 3rd and the 7th.',
+};
+export const modeHint = (from, to) => TASK_HINT[`${from}>${to}`] ?? MODE_HINT[to] ?? '';
+// How many lanterns differ between two modes (the moves a task needs).
+export function modeMoves(from, to) {
+  const a = MODES.find((m) => m.id === from);
+  const b = MODES.find((m) => m.id === to);
+  if (!a || !b) return 0;
+  const x = modeOffsets(a.steps), y = modeOffsets(b.steps);
+  return x.reduce((n, o, i) => n + (o !== y[i] ? 1 : 0), 0);
+}
+const COUNT_WORDS = ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven'];
+export function modeWinText(from, to) {
+  const n = modeMoves(from, to);
+  return n === 1 ? 'Hear how that one note changes the whole colour.'
+    : `Hear how those ${COUNT_WORDS[n] ?? n} notes change the whole colour.`;
+}
 
 // ---------------- dynamics and articulation ----------------
 export const SWELLS = [

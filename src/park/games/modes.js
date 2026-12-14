@@ -3,7 +3,7 @@
 // lantern a half step and hear the scale change colour. Turn it into the mode
 // asked for; the game names whatever mode you actually built.
 import { el, button, esc, instruct } from './kit.js';
-import { MODES, modeOffsets, identifyMode, modeTask, MODE_HINT } from './logic.js';
+import { MODES, modeOffsets, identifyMode, modeTask, modeHint, modeWinText } from './logic.js';
 import { noteName } from '../../core/theory.js';
 
 // Spell lantern i from the root's letter, so D Aeolian shows B♭, not A♯.
@@ -29,9 +29,10 @@ function round(stage, r) {
   let tries = 0;
   let assisted = false;
   const maxTries = r.practice ? 4 : 2;
+  const hint = modeHint(from.id, to.id);
 
   instruct(stage, `Turn <b>${esc(from.name)}</b> into <b>${esc(to.name)}</b>. Tap ▲ ▼ to move a lantern.`,
-    `${r.practice || r.level <= 1 ? `${esc(MODE_HINT[to.id] ?? '')} ` : ''}Each tap moves a lantern one half step. Play your scale to hear it.`);
+    `${r.practice || r.level <= 1 ? `${esc(hint)} ` : ''}Each tap moves a lantern one half step. Play your scale to hear it.`);
   const row = el('div', 'lanterns');
   const play = button('▶ Play my scale', 'play-btn');
   const now = el('div', 'mode-now');
@@ -75,10 +76,10 @@ function round(stage, r) {
       { label: `🔊 ${from.name}`, play: () => playScale(base) },
       { label: `🔊 ${to.name}`, play: () => playScale(modeOffsets(to.steps)) },
     ];
-    if (m?.id === to.id) { r.done({ ok: true, assisted, title: `${to.name}!`, detail: `${esc(MODE_HINT[to.id] ?? '')} Hear how that one note changes the whole colour.`, listen }); return; }
-    if (tries >= maxTries) { r.done({ ok: false, title: m ? `You built ${m.name}` : 'Not a mode yet', detail: esc(MODE_HINT[to.id] ?? ''), listen }); return; }
+    if (m?.id === to.id) { r.done({ ok: true, assisted, title: `${to.name}!`, detail: `${esc(hint)} ${modeWinText(from.id, to.id)}`, listen }); return; }
+    if (tries >= maxTries) { r.done({ ok: false, title: m ? `You built ${m.name}` : 'Not a mode yet', detail: esc(hint), listen }); return; }
     assisted = true;
-    r.feedback(`🧭 ${m ? `That is ${m.name}. ` : ''}${MODE_HINT[to.id] ?? ''}`, 'hint');
+    r.feedback(`🧭 ${m ? `That is ${m.name}. ` : ''}${hint}`, 'hint');
   };
 }
 
