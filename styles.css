@@ -450,12 +450,12 @@ button, .ch-btn, .file-btn { touch-action: manipulation; }
 .cof-key { position: absolute; transform: translate(-50%, -50%); font: inherit; cursor: pointer; color: var(--text);
   border-radius: 999px; border: 2px solid rgba(255,255,255,0.3); display: flex; flex-direction: column; align-items: center; justify-content: center; line-height: 1.05; }
 .cof-key.outer { width: 15%; height: 15%; min-width: 46px; min-height: 46px; font-size: 16px; font-weight: bold; background: var(--panel); }
-.cof-key.outer small { font-size: 10px; opacity: 0.75; font-weight: normal; }
+.cof-key.outer small { font-size: 11px; opacity: 0.75; font-weight: normal; }
 .cof-key.inner { width: 11%; height: 11%; min-width: 44px; min-height: 44px; font-size: 12px; background: rgba(30, 20, 66, 0.75); }
 .cof-key.sel { background: var(--accent); color: var(--ink); border-color: #fff; box-shadow: 0 0 12px rgba(255, 209, 102, 0.7); }
 .cof-key.role-V, .cof-key.role-IV { border-color: var(--accent); }
 .cof-key.inner.role-vi, .cof-key.inner.role-ii, .cof-key.inner.role-iii { border-color: #7ef0ff; }
-.cof-key[data-role]::after { content: attr(data-role); position: absolute; bottom: -14px; font-size: 10px; font-family: Georgia, serif; color: var(--accent); }
+.cof-key[data-role]::after { content: attr(data-role); position: absolute; bottom: -14px; font-size: 11px; font-family: Georgia, serif; color: var(--accent); }
 .cof-key.inner[data-role]::after { color: #7ef0ff; bottom: -13px; }
 .cof-centre { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); text-align: center; pointer-events: none; }
 .cof-centre b { display: block; font-size: 26px; }
@@ -861,7 +861,7 @@ body.in-settlement #toast-area { top: calc(var(--top) + 64px); }
 .rift-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(48px, 1fr)); gap: 6px; width: 100%; max-width: 480px; }
 .rift-stone { min-height: 52px; border-radius: 16px; border: 2px solid rgba(255,255,255,0.6); background: rgba(255,255,255,0.12); color: var(--text); font: inherit; cursor: pointer; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 2px; }
 .rift-stone b { font-size: 15px; }
-.rift-stone small { font-size: 9px; line-height: 1.1; opacity: .85; text-align: center; }
+.rift-stone small { font-size: 11px; line-height: 1.1; opacity: .85; text-align: center; }
 .rift-stone.picked { background: var(--accent); color: #1f3b36; }
 .rift-stone.correct { background: var(--good); color: #1f3b36; }
 .rift-stone.wrong { background: var(--bad); color: #1f3b36; }
@@ -902,7 +902,7 @@ body.in-settlement #toast-area { top: calc(var(--top) + 64px); }
 .weave-top { display: grid; grid-template-columns: 40px repeat(4, 1fr); gap: 4px; }
 .weave-top::before { content: ""; }
 .weave-up { text-align: center; font-weight: 900; background: rgba(255,194,75,0.25); border-radius: 10px; padding: 4px 0; }
-.weave-up small { display: block; font-size: 10px; font-weight: 700; opacity: .8; }
+.weave-up small { display: block; font-size: 11px; font-weight: 700; opacity: .8; }
 .weave-row { display: grid; grid-template-columns: 40px repeat(4, 1fr); gap: 4px; }
 .weave-label { font-size: 12px; font-weight: 800; align-self: center; text-align: right; padding-right: 4px; }
 .weave-cell { min-height: 44px; border-radius: 10px; border: 2px solid rgba(255,255,255,0.3); background: rgba(255,255,255,0.08); cursor: pointer; }
@@ -983,7 +983,7 @@ body.in-settlement #toast-area { top: calc(var(--top) + 64px); }
 .stairs { display: flex; align-items: flex-end; gap: 4px; justify-content: center; min-height: 170px; width: 100%; flex-wrap: nowrap; overflow-x: auto; }
 .crystal { flex: 0 0 auto; width: 40px; height: calc(46px + var(--up) * 8px); border-radius: 12px 12px 6px 6px; display: flex; flex-direction: column; justify-content: flex-start; align-items: center; padding-top: 4px;
   background: linear-gradient(180deg, #a5f3fc, #22d3ee); color: #0b3a52; border: 2px solid #fff; animation: pop 0.25s ease-out; }
-.crystal b { font-size: 14px; } .crystal small { font-size: 10px; font-weight: 800; }
+.crystal b { font-size: 14px; } .crystal small { font-size: 11px; font-weight: 800; }
 .crystal.cracked { background: linear-gradient(180deg, #fecaca, #ff9d8a); }
 .stair-controls .ch-btn { min-height: 48px; }
 .lanterns { display: flex; gap: 4px; justify-content: center; width: 100%; }
@@ -1241,3 +1241,9 @@ body.in-world #dock { grid-template-columns: repeat(3, 1fr); }
 .jam-card .ch-btn, .safe-card .ch-btn { min-height: 48px; }
 .safe-card { background: rgba(255,194,75,0.18); border-color: var(--accent); }
 .jam-card.locked { opacity: .8; }
+
+/* GREV v3 (Vibe C3): the 9-10 px labels above were raised to 11 px, the smallest text in the game now. */
+/* GREV v3 (Vibe C12): words for screen readers only (the resource chips say what the number counts). */
+.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+/* GREV v3 (Vibe C4): Start over, under Backup in Settings. */
+.set-start-over input { font: inherit; font-size: 16px; padding: 8px 10px; border-radius: 10px; min-height: 44px; width: min(100%, 260px); }

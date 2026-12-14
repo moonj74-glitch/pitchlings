@@ -68,7 +68,10 @@ export class UI {
 
   toast(msg, cls = '') {
     const area = $('#toast-area');
-    const t = el('div', `toast ${cls}`, msg);
+    // Plain text only: no toast uses markup, and a name or number in one can
+    // never become HTML (GREV v3, Vibe C5).
+    const t = el('div', `toast ${cls}`);
+    t.textContent = String(msg);
     area.appendChild(t);
     setTimeout(() => { t.style.opacity = '0'; t.style.transition = 'opacity .4s'; }, 2600);
     setTimeout(() => t.remove(), 3100);
