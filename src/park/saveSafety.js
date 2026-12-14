@@ -56,3 +56,13 @@ export function lastBackupText(state) {
   const last = Number(state?.settings?.lastBackupAt) || 0;
   return last ? new Date(last).toLocaleDateString() : 'never';
 }
+
+// Another tab or window of the game wrote (or cleared) the save. Browsers send
+// the 'storage' event only to the *other* pages of the site, never to the page
+// that wrote, so this is how a second open copy of the game is noticed. A
+// null key means all of the site's storage was cleared. Added in GREV v2.
+export function otherTabChangedSave(event, key = 'pitchlings.save.v1') {
+  if (!event || (event.key !== key && event.key !== null)) return false;
+  if (event.key === null) return true;
+  return event.newValue !== event.oldValue;
+}
