@@ -4,6 +4,24 @@ Paired conversations: Claude Code (this repo) ⇄ ChatGPT "Pitchlings - Work" (p
 overseen by "123 - Master Games & Software - Rebuild"). Newest entry on top. Each entry: who,
 date, branch and commit, what changed, what's next, what's needed from the other side.
 
+## 2026-12-14 — Claude Code (cloud) — branch `claude/grev-fixes-v1` (on `pl-dec6` `77a47d5`)
+
+- **Why:** Claude's full game review (GREV PL) found safe fixes; this branch builds the ones that
+  are not held. Change note for Jason: `GREV PL CHANGES v1 - Pitchlings.md` (kept with the reviews).
+- **Changed:** PL-02 save safety (persistent storage request, backup reminder card, iPhone Home
+  Screen tip, additive `settings.lastBackupAt`), PL-03 damaged-save copy, PL-07 iPhone audio
+  session, PL-08/10/11 content fixes, PL-12 pinch zoom, PL-13 undo restore, PL-14 world loop stops
+  when hidden, PL-15 debug handle gated, PL-16 Play contrast, PL-17 canvas role, PL-20 two-row
+  lanterns at <=360 px.
+- **Held, not touched:** PL-01 (composer deploy), PL-04, PL-05, PL-06 (teaching decisions).
+  Starfall's two-row layout (rest of PL-20) left for a visual check.
+- **Base caveat:** this clone has only `77a47d5`; the GAME DAY v1 line (`afb6de0`) is not in it,
+  so these commits may need to be replayed onto the working line.
+- **Tests:** `node --test` on every test file except `bandstand`/`worldAlive` (need three.js):
+  311 pass. `npm run check` and `npm run e2e` NOT RUN (no `npm install`, no browser).
+- **Needs from GPT/Jason:** decide whether to replay onto the working line; device check of the
+  iPhone sound fix, the backup card and the lantern layout.
+
 ## 2026-12-06 — Claude Code (cloud) — branch `claude/pitchlings-dec6` (on `afb6de0`)
 
 - **Which line is current:** two sessions built the same two features on Dec 5, each on top of
