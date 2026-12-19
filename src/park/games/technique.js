@@ -1,0 +1,250 @@
+// Vocal Technique — directive M: player-visible technique practice modes built
+// on the existing pitch core and ranges.js (range-appropriate targets via
+// core/practice.js, which clamps the player's saved vocalRange to the note
+// table and the detector's measured span).
+//
+// DRAFT — awaiting Jason's confirmation: all player-facing wording in these
+// modes carries the repo's DRAFT marker convention — code comments here and in
+// core/practice.js, and a visible DRAFT tag on every voice-range display
+// (voiceTypeLabels). The DRAFT VOICE_RANGES values and names are not altered.
+//
+// sustain variant ("Hold it steady"): hold one note in tune until the bar
+//   fills — scoreSustain, same hold rules as the Sing It Back challenge.
+// slide variant ("Slide between notes"): glide from one note to another,
+//   in tune at both ends — scoreSlide.
+// breath variant ("One breath timing"): keep one note going on a single
+//   breath, gapless and steady — scoreBreath.
+//
+// Microphone input arrives via r.ensureMic — the same verified pitch detector
+// (YIN + PitchSmoother) the Sing It Back challenge uses. HONESTY NOTE: the
+// live mic path is NOT covered by in-game browser tests (the e2e suite is not
+// run for this build); every scoring rule is unit-tested in
+// tests/practice.test.js, and microphone/device failure is never scored
+// (retry instead, as in runSing).
+import { el, button, esc, instruct } from './kit.js';
+import { midiToName } from '../../core/notes.js';
+import {
+  singRange, pickInRange, slidePair, voiceTypeLabels,
+  scoreSustain, scoreSlide, scoreBreath,
+  holdMsForLevel, slideStepsForLevel, breathMsForLevel,
+} from '../../core/practice.js';
+
+function noRange(stage, r) {
+  instruct(stage, '<b>Set your singing range first</b>',
+    'These modes measure your voice, so they need a comfortable singing range. Open the microphone settings to calibrate one — never strain.');
+  const settings = button('🎙️ Microphone settings', 'ch-btn primary');
+  settings.onclick = () => r.openMicDialog?.();
+  stage.appendChild(settings);
+  r.feedback('No singing range is set. This round was not scored.');
+}
+
+// Shared microphone runner for the three technique variants. `cfg`:
+//   reference  — MIDI notes played as the model (hear button + listen-back)
+//   score      — frames => result object from core/practice.js
+//   deadlineMs — hard stop for the listening window
+//   earlyWin   — optional result => true to finish early on success
+//   onTick     — optional result => void, live feedback while singing
+//   probe      — data for the automated-test probe hook
+//   titles     — { ok, bad } verdict titles; details built from the result
+function micRound(stage, r, cfg) {
+  const { engine } = r;
+  const hearBtn = button('▶ Hear the note', 'play-btn');
+  const singBtn = button('🎙️ Sing now', 'ch-btn primary');
+  singBtn.disabled = true;
+  const settingsBtn = button('🎙️ Microphone settings', 'ch-btn hidden');
+  settingsBtn.onclick = () => r.openMicDialog?.();
+  const label = el('div', 'game-note', '—');
+  const bar = el('div', 'hold-bar');
+  const fill = el('div', 'hold-fill');
+  bar.appendChild(fill);
+  bar.style.display = 'none';
+  stage.append(hearBtn, singBtn, settingsBtn, label, bar);
+  r.probe(cfg.probe);
+
+  let frames = [];
+  let finished = false;
+  let tracker = null;
+  const onPitch = (p) => {
+    if (finished || !r.scope.active) return;
+    if (p && Number.isFinite(p.midi) && Number.isFinite(p.rawFreq) && p.rawFreq > 0) {
+      frames.push({ t: performance.now(), midi: p.midi, cents: p.cents, rawFreq: p.rawFreq });
+      label.textContent = `${p.nameBoth} ${Math.round(p.cents)}¢`;
+    } else {
+      label.textContent = '♪ sing…';
+    }
+  };
+  const detach = () => { if (tracker && tracker.onPitch === onPitch) tracker.onPitch = () => {}; };
+
+  const retry = (message) => {
+    if (!r.scope.active) return;
+    finished = true;
+    detach();
+    bar.style.display = 'none';
+    r.feedback(`${message} This round was not scored.`);
+    singBtn.disabled = false;
+    singBtn.textContent = '🎙️ Try the microphone again';
+    hearBtn.disabled = false;
+    settingsBtn.classList.remove('hidden');
+  };
+
+  const finish = () => {
+    if (finished || !r.scope.active) return;
+    const res = cfg.score(frames);
+    if (res.enough === false || (res.frames ?? 0) < 3) {
+      retry('No clear sung note was measured. Check the microphone and try again.');
+      return;
+    }
+    finished = true;
+    detach();
+    bar.style.display = 'none';
+    r.done({
+      ok: res.ok,
+      title: res.ok ? cfg.titles.ok : cfg.titles.bad,
+      detail: res.ok ? cfg.detailOk(res) : cfg.detailBad(res),
+      listen: [{
+        label: '🔊 Hear the model',
+        play: () => {
+          engine.stopAll();
+          cfg.reference.forEach((m, i) => engine.playNote(m, { instrument: 'flute', when: 0.05 + i * 0.9, dur: 1.2, gain: 0.5 }));
+        },
+      }],
+    });
+  };
+
+  hearBtn.onclick = async () => {
+    if (!(await r.audio(hearBtn))) return;
+    engine.stopAll();
+    cfg.reference.forEach((m, i) => engine.playNote(m, { instrument: 'flute', when: 0.05 + i * 0.9, dur: 1.2, gain: 0.5 }));
+    hearBtn.textContent = '🔁 Hear it again';
+    singBtn.disabled = false;
+  };
+
+  singBtn.onclick = async () => {
+    if (!r.scope.active || singBtn.disabled) return;
+    singBtn.disabled = true;
+    hearBtn.disabled = true;
+    settingsBtn.classList.add('hidden');
+    r.feedback('Connecting the microphone…');
+    try { tracker = await r.ensureMic?.(); } catch { tracker = null; }
+    if (!r.scope.active) return;
+    if (!tracker) { retry('Microphone unavailable. Retry, or open the microphone settings.'); return; }
+    frames = [];
+    finished = false;
+    label.textContent = '♪ sing…';
+    bar.style.display = '';
+    fill.style.width = '0%';
+    tracker.onPitch = onPitch;
+    r.scope.onCleanup(detach);
+    r.scope.later(finish, cfg.deadlineMs);
+    const poll = () => {
+      if (finished || !r.scope.active) return;
+      const res = cfg.score(frames);
+      cfg.onTick?.(res, fill, label);
+      if (cfg.earlyWin?.(res)) { finish(); return; }
+      r.scope.later(poll, 400);
+    };
+    r.scope.later(poll, 400);
+  };
+}
+
+function sustainRound(stage, r, range) {
+  const target = pickInRange(range, r.rng);
+  const holdMs = holdMsForLevel(r.level);
+  const name = midiToName(target, 'both');
+  instruct(stage, `<b>Hold ${esc(name)} steady</b> until the bar fills.`,
+    `Hear the note, then sing it and keep it in tune. The bar fills while you hold it steady and drains when you drift. `
+    + `The microphone measures your pitch locally — nothing is recorded.`);
+  // Range display built from the DRAFT VOICE_RANGES — visible DRAFT marker.
+  stage.appendChild(el('p', 'game-note',
+    `Target ${esc(name)} — in your range: ${esc(voiceTypeLabels(target).join(', '))}`));
+  micRound(stage, r, {
+    reference: [target],
+    probe: { answer: target, holdMs },
+    score: (frames) => scoreSustain(frames, target, { holdMs }),
+    deadlineMs: 12000,
+    earlyWin: (res) => res.ok,
+    onTick: (res, fill) => { fill.style.width = `${Math.min(100, (res.heldMs / holdMs) * 100)}%`; },
+    titles: { ok: `Held ${name} steady!`, bad: 'The note wobbled' },
+    detailOk: (res) => `You held ${esc(name)} in tune for ${(res.heldMs / 1000).toFixed(1)} seconds.`,
+    detailBad: (res) => `You held ${esc(name)} in tune for ${(res.heldMs / 1000).toFixed(1)} of ${(holdMs / 1000).toFixed(1)} seconds. Keep the pitch steady and try again.`,
+  });
+}
+
+function slideRound(stage, r, range) {
+  const steps = slideStepsForLevel(r.level);
+  const pair = slidePair(range, steps, r.rng);
+  if (!pair) {
+    instruct(stage, '<b>Slide between two notes</b>',
+      'Your saved singing range is too narrow for a slide. Widen it in the microphone settings, then try again.');
+    const settings = button('🎙️ Microphone settings', 'ch-btn primary');
+    settings.onclick = () => r.openMicDialog?.();
+    stage.appendChild(settings);
+    r.feedback('The slide does not fit your saved range. This round was not scored.');
+    return;
+  }
+  const up = pair.to > pair.from;
+  const fromName = midiToName(pair.from, 'both');
+  const toName = midiToName(pair.to, 'both');
+  instruct(stage, `<b>Slide from ${esc(fromName)} ${up ? 'up' : 'down'} to ${esc(toName)}</b>`,
+    `Hear both notes, then sing the first and glide smoothly to the second — no gap in the middle. `
+    + `The microphone measures your pitch locally — nothing is recorded.`);
+  stage.appendChild(el('p', 'game-note',
+    `Slide ${esc(fromName)} → ${esc(toName)} — in your range: ${esc(voiceTypeLabels(pair.to).join(', '))}`));
+  micRound(stage, r, {
+    reference: [pair.from, pair.to],
+    probe: { answer: pair.to, from: pair.from, to: pair.to },
+    score: (frames) => scoreSlide(frames, pair.from, pair.to),
+    deadlineMs: 10000,
+    earlyWin: (res) => res.ok && res.frames >= 5,
+    onTick: (res, fill) => {
+      const span = Math.abs(pair.to - pair.from) || 1;
+      const moved = res.endMidi != null && res.startMidi != null ? Math.abs(res.endMidi - res.startMidi) : 0;
+      fill.style.width = `${Math.min(100, (moved / span) * 100)}%`;
+    },
+    titles: { ok: `Smooth slide to ${toName}!`, bad: 'The slide did not land' },
+    detailOk: () => `You slid from ${esc(fromName)} to ${esc(toName)} and landed in tune.`,
+    detailBad: (res) => `Start on ${esc(fromName)} and glide to ${esc(toName)} — you began on ${res.startMidi != null ? esc(midiToName(res.startMidi, 'both')) : 'another note'} and ended on ${res.endMidi != null ? esc(midiToName(res.endMidi, 'both')) : 'another note'}.`,
+  });
+}
+
+function breathRound(stage, r, range) {
+  const target = pickInRange(range, r.rng);
+  const minMs = breathMsForLevel(r.level);
+  const name = midiToName(target, 'both');
+  instruct(stage, `<b>Keep ${esc(name)} going</b> on one breath.`,
+    `Hear the note, then sing it on a single steady breath — no breaks, no wobble — until the bar fills. `
+    + `The microphone measures your pitch locally — nothing is recorded.`);
+  stage.appendChild(el('p', 'game-note',
+    `Target ${esc(name)} — in your range: ${esc(voiceTypeLabels(target).join(', '))}`));
+  micRound(stage, r, {
+    reference: [target],
+    probe: { answer: target, minMs },
+    score: (frames) => scoreBreath(frames, target, { minMs }),
+    deadlineMs: minMs + 6000,
+    earlyWin: (res) => res.ok,
+    onTick: (res, fill) => { fill.style.width = `${Math.min(100, (res.heldMs / minMs) * 100)}%`; },
+    titles: { ok: `One breath, ${name} held!`, bad: 'The breath broke' },
+    detailOk: (res) => `You kept ${esc(name)} going for ${(res.heldMs / 1000).toFixed(1)} seconds on one steady breath.`,
+    detailBad: (res) => res.steady === false
+      ? `The pitch wandered or the breath broke. Keep ${esc(name)} steady and continuous.`
+      : `You kept ${esc(name)} for ${(res.heldMs / 1000).toFixed(1)} of ${(minMs / 1000).toFixed(1)} seconds. Take a calm breath and try again.`,
+  });
+}
+
+function round(stage, r) {
+  const range = singRange(r.settings);
+  if (!range) { noRange(stage, r); return; }
+  if (r.variant === 'slide') slideRound(stage, r, range);
+  else if (r.variant === 'breath') breathRound(stage, r, range);
+  else sustainRound(stage, r, range);
+}
+
+export default {
+  rounds: 3,
+  how: (variant) => (variant === 'slide'
+    ? 'Slide your voice smoothly between two notes.'
+    : variant === 'breath'
+      ? 'Keep one note going on a single breath.'
+      : 'Hold one note steady until the bar fills.'),
+  round,
+};

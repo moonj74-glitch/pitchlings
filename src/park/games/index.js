@@ -12,5 +12,7 @@ import homecoming from './homecoming.js';
 import scales from './scales.js';
 import modes from './modes.js';
 import dynamics from './dynamics.js';
+import ladder from './ladder.js';
+import technique from './technique.js';
 
-export const GAMES = { starfall, tuning, chorus, tempo, meter, offbeat, pickup, polyrhythm, homecoming, scales, modes, dynamics };
+export const GAMES = { starfall, tuning, chorus, tempo, meter, offbeat, pickup, polyrhythm, homecoming, scales, modes, dynamics, ladder, technique };

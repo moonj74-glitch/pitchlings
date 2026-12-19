@@ -317,6 +317,10 @@ const gameCtx = {
   engine, state, save,
   toast: (m, c) => ui.toast(m, c),
   stopMic,
+  // Park games with singing modes (directive M) use the same verified mic path
+  // as the Sing It Back challenge; the host stops the mic between rounds.
+  ensureMic,
+  openMicDialog: () => ui.showMicDialog(),
   playCreatureDemo,
   isBefriended,
   creatureArt,

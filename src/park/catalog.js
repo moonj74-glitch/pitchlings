@@ -58,6 +58,22 @@ export const ACTIVITIES = [
   { id: 'sing-memory', zone: 'pitch-grove', title: 'Memory Stone', icon: '🪨', engine: 'challenge', mic: true,
     teaches: 'See a note name and sing it from memory, with no reference played.',
     modes: [m('fermata', 'Sing from memory', { creature: 'fermata' })] },
+  // Directive M (interval ladder + vocal technique). DRAFT — awaiting Jason's
+  // confirmation: player-facing wording in these modes carries the repo's DRAFT
+  // marker convention (see src/core/practice.js); VOICE_RANGES stays DRAFT.
+  { id: 'interval-ladder', zone: 'pitch-grove', title: 'Interval Ladder', icon: '📶', engine: 'game', mic: true,
+    teaches: 'Climb from unison upward. Hear an interval, name it, then sing its upper note.',
+    modes: [
+      m('ladder-listen', 'Name the interval', { game: 'ladder', variant: 'listen' }),
+      m('ladder-sing', 'Sing the upper note', { game: 'ladder', variant: 'sing' }),
+    ] },
+  { id: 'vocal-technique', zone: 'pitch-grove', title: 'Vocal Technique', icon: '🗣️', engine: 'game', mic: true,
+    teaches: 'Practice sustained pitch, slides and breath timing with your voice.',
+    modes: [
+      m('tech-sustain', 'Hold it steady', { game: 'technique', variant: 'sustain' }),
+      m('tech-slide', 'Slide between notes', { game: 'technique', variant: 'slide' }),
+      m('tech-breath', 'One breath timing', { game: 'technique', variant: 'breath' }),
+    ] },
 
   // ---------------- Rhythm Valley ----------------
   { id: 'tap-back', zone: 'rhythm-valley', title: 'Rhythm Tap-Back', icon: '🪘', engine: 'challenge',

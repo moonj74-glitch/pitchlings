@@ -46,13 +46,15 @@ binds to loopback by default; it is not automatically exposed to other devices.
 ## Test
 
 ```bash
-npm test             # node --test: 330 tests — park catalogue, awards, backup, game rules, theory, DSP, lifecycle, UI
+npm test             # node --test: 345 tests — park catalogue, awards, backup, game rules, theory, DSP, lifecycle, UI
 npm run check        # tests + production build + static-output check (scripts/verify-dist.mjs)
 ```
 
 `tests/park.test.js` checks the catalogue (every creature hosted, six groupings, all activities),
 location migration, once-only awards and backup validation; `tests/parkGames.test.js` checks every
-game's rules. `tests/settlement.test.js` checks
+game's rules. `tests/practice.test.js` checks the directive-M practice logic (interval ladder,
+sung-note judging, sustain/slide/breath scorers — DRAFT pending Jason's confirmation).
+`tests/settlement.test.js` checks
 the garden rules and the migration of old world-coordinate buildings. `tests/theory.test.js` checks
 spelled chords, key signatures for all 15 keys, the circle of fifths and Roman numerals.
 Unit tests also cover pitch math, YIN pitch detection on synthesized signals, rhythm scoring,
@@ -136,7 +138,7 @@ public/               home-screen manifest and icons
   park/progress.js    pure: once-only awards, practice stats, theory-goal creatures, songs
   park/backup.js      pure: backup export/import validation and safe restore
   park/gameHost.js    shared Practice -> Challenge -> results host for the park games
-  park/games/         the 12 game engines + logic.js (pure rules) + kit.js (pads, bells, timing)
+  park/games/         the 14 game engines + logic.js (pure rules) + kit.js (pads, bells, timing)
   park/composer.js    Creature Composer
   park/demos.js       creature and activity sound demonstrations
   park/settings.js    settings + backup screen
@@ -147,6 +149,8 @@ public/               home-screen manifest and icons
   core/
     notes.js          pure music math (midi/freq/names/cents/scales/chords)
     ranges.js         pure vocal-range reference (NOTE_TABLE, VOICE_RANGES — DRAFT pending confirmation, describePitch)
+    practice.js       pure directive-M practice logic (interval ladder, sung-note/sustain/slide/breath
+                      scorers, range-appropriate targets — DRAFT pending confirmation)
     theory.js         pure SPELLED theory: notes, intervals, chords, keys, circle, numerals
     rng.js            seedable RNG (mulberry32)
     storage.js        save/load/migrate (localStorage, injectable backend)

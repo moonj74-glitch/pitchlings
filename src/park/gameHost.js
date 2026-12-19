@@ -154,6 +154,10 @@ export function openGame({ activity, modeId, ctx, start }) {
         engine, state, level, practice, variant: mode.variant, index, total, shared, scope,
         firstTime: firstEver && index === 0,
         say: (text) => ctx.speak?.(text),
+        // Singing modes (directive M) request the mic through the same verified
+        // path as the Sing It Back challenge; stopEverything() releases it.
+        ensureMic: () => ctx.ensureMic?.(),
+        openMicDialog: () => ctx.openMicDialog?.(),
         rng: ctx.rng ?? Math.random,
         settings: state.settings,
         feedback(text, cls = '') { fb.textContent = text; fb.className = `ch-feedback ${cls}`; if (text) fb.scrollIntoView?.({ block: 'nearest', behavior: 'smooth' }); },
@@ -339,6 +343,8 @@ export function openJam({ rounds, ctx }) {
     const r = {
       engine, state, level, practice: false, variant: mode.variant, index, total: rounds.length, shared, scope,
       firstTime: false, say: (text) => ctx.speak?.(text),
+      ensureMic: () => ctx.ensureMic?.(),
+      openMicDialog: () => ctx.openMicDialog?.(),
       rng: ctx.rng ?? Math.random,
       settings: state.settings,
       feedback(text, cls = '') { fb.textContent = text; fb.className = `ch-feedback ${cls}`; if (text) fb.scrollIntoView?.({ block: 'nearest', behavior: 'smooth' }); },

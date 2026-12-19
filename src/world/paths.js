@@ -26,6 +26,10 @@ export const NODES = [
   N('st-chorus', -25, -8, { kind: 'station', zone: 'pitch-grove', activity: 'chorus' }),
   N('st-sing-back', -31, -9, { kind: 'station', zone: 'pitch-grove', activity: 'sing-back' }),
   N('st-sing-memory', -37, -12, { kind: 'station', zone: 'pitch-grove', activity: 'sing-memory' }),
+  // Directive M stations, east and south of the Grove junction (keeps every
+  // exit in its own screen direction and each walk under 50 m from the plaza).
+  N('st-interval-ladder', -13, -8, { kind: 'station', zone: 'pitch-grove', activity: 'interval-ladder' }),
+  N('st-vocal-technique', -13, -16, { kind: 'station', zone: 'pitch-grove', activity: 'vocal-technique' }),
   // Rhythm Valley mirrors it on the east.
   N('valley', 19, -8, { kind: 'junction', zone: 'rhythm-valley', label: 'Rhythm Valley' }),
   N('st-tap-back', 19, -14, { kind: 'station', zone: 'rhythm-valley', activity: 'tap-back' }),
@@ -53,6 +57,7 @@ export const EDGES = [
   ['west-fork', 'grove'], ['west-fork', 'st-crystal-stairs'], ['st-crystal-stairs', 'st-mode-lanterns'],
   ['grove', 'st-note-names'], ['st-note-names', 'st-starfall'], ['st-starfall', 'st-tuning-garden'],
   ['grove', 'st-chorus'], ['st-chorus', 'st-sing-back'], ['st-sing-back', 'st-sing-memory'],
+  ['grove', 'st-interval-ladder'], ['st-interval-ladder', 'st-vocal-technique'],
   ['east-fork', 'valley'], ['east-fork', 'st-composer'], ['st-composer', 'st-dynamics'],
   ['valley', 'st-tap-back'], ['st-tap-back', 'st-tempo'], ['st-tempo', 'st-meter'],
   ['valley', 'st-offbeat'], ['st-offbeat', 'st-pickup'], ['st-pickup', 'st-polyrhythm'],
