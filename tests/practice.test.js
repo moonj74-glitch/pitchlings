@@ -164,6 +164,14 @@ test('scoreSlide requires in-tune endpoints moving in the right direction', () =
   // Down a perfect 5th: G4 -> C4.
   const down = [frame(0, 67), frame(100, 64), frame(200, 62), frame(300, 60)];
   assert.equal(scoreSlide(down, 67, 60).ok, true);
+  // Correct endpoint pitches after prolonged unvoiced/stalled gaps are not a glide.
+  const gapped = [frame(0, 60), frame(120, 60), frame(4900, 67)];
+  assert.equal(scoreSlide(gapped, 60, 67).ok, false);
+  const gapWithMiddle = [frame(0, 60), frame(100, 63), frame(800, 67)];
+  assert.equal(scoreSlide(gapWithMiddle, 60, 67).ok, false);
+  // Repeated endpoints and an instant jump provide no in-between evidence.
+  assert.equal(scoreSlide([frame(0, 60), frame(100, 60), frame(200, 67)], 60, 67).ok, false);
+  assert.equal(scoreSlide([frame(0, 67), frame(100, 66), frame(200, 64)], 67, 64).ok, true);
   // Right endpoints but wrong direction of travel.
   const wrongWay = [frame(0, 60), frame(100, 59), frame(200, 57), frame(300, 55)];
   const ww = scoreSlide(wrongWay, 60, 67);

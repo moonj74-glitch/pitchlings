@@ -134,8 +134,10 @@ export function scoreSustain(frames, targetMidi, { tolCents = 50, holdMs = 900, 
 
 // Slide between two notes: the first voiced frame must sit on fromMidi and the
 // last on toMidi (both within tolCents), with net movement in the right
-// direction. Level-appropriate pairs come from slidePair below.
-export function scoreSlide(frames, fromMidi, toMidi, { tolCents = 50, minFrames = 3 } = {}) {
+// direction. The ordinary practice round also needs a continuous voiced path
+// with an intermediate pitch. Explicit two-frame checks retain their endpoint
+// test mode. Level-appropriate pairs come from slidePair below.
+export function scoreSlide(frames, fromMidi, toMidi, { tolCents = 50, minFrames = 3, maxGapMs = 250 } = {}) {
   const voiced = voicedFrames(frames).slice().sort((a, b) => a.t - b.t);
   if (voiced.length < minFrames) return { ok: false, enough: false, frames: voiced.length };
   const first = voiced[0];
@@ -144,8 +146,15 @@ export function scoreSlide(frames, fromMidi, toMidi, { tolCents = 50, minFrames 
   const endOk = last.midi === toMidi && Math.abs(last.cents) <= tolCents;
   const dir = Math.sign(toMidi - fromMidi);
   const moved = dir !== 0 && last.midi !== first.midi && Math.sign(last.midi - first.midi) === dir;
+  const continuous = voiced.every((f, i) => i === 0 || (f.t > voiced[i - 1].t && f.t - voiced[i - 1].t <= maxGapMs));
+  const span = Math.abs(toMidi - fromMidi);
+  const margin = Math.min(1, span / 3);
+  const hasIntermediate = minFrames <= 2 || voiced.slice(1, -1).some((f) => {
+    const progress = dir * (f.midi + f.cents / 100 - fromMidi);
+    return progress >= margin && progress <= span - margin;
+  });
   return {
-    ok: startOk && endOk && moved,
+    ok: startOk && endOk && moved && continuous && hasIntermediate,
     enough: true,
     frames: voiced.length,
     startMidi: first.midi,
