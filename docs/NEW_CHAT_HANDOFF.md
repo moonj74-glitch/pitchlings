@@ -40,7 +40,7 @@ git clone https://github.com/moonj74-glitch/pitchlings.git
 cd pitchlings
 git checkout claude/adoring-bell-qnl0a6
 npm install
-npm test            # 313 unit tests, ~2 s
+npm test            # 330 unit tests, ~2 s
 npm run build       # writes dist/
 npm run serve       # http://localhost:8080 (serves dist/ when built)
 npm run check       # tests + build + dist verification (size budget, relative paths, no secrets)

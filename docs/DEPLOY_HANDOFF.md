@@ -45,15 +45,15 @@ git clone https://github.com/moonj74-glitch/pitchlings
 cd pitchlings
 git checkout claude/adoring-bell-qnl0a6
 npm ci              # reproducible install from package-lock.json (only dev tool: Vite)
-npm run check       # 274 tests + production build + static-output check
+npm run check       # 330 tests + production build + static-output check
 ```
 
 Expected end of `npm run check`:
 
 ```
-# pass 274
+# pass 330
 # fail 0
-verify-dist: OK — 4 files, ~344 kB, relative paths, no external loads, no source maps, no secret-like strings.
+verify-dist: OK — 11 files, 1045 kB (307 kB gzipped), relative paths, no external loads, no source maps, no secret-like strings.
 ```
 
 ## 3. What gets published

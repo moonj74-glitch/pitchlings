@@ -46,7 +46,7 @@ binds to loopback by default; it is not automatically exposed to other devices.
 ## Test
 
 ```bash
-npm test             # node --test: 274 tests — park catalogue, awards, backup, game rules, theory, DSP, lifecycle, UI
+npm test             # node --test: 330 tests — park catalogue, awards, backup, game rules, theory, DSP, lifecycle, UI
 npm run check        # tests + production build + static-output check (scripts/verify-dist.mjs)
 ```
 
@@ -146,6 +146,7 @@ public/               home-screen manifest and icons
   shell/              DOM presentation: parkView (park, zones, activity list), settlementView, overlays
   core/
     notes.js          pure music math (midi/freq/names/cents/scales/chords)
+    ranges.js         pure vocal-range reference (NOTE_TABLE, VOICE_RANGES — DRAFT pending confirmation, describePitch)
     theory.js         pure SPELLED theory: notes, intervals, chords, keys, circle, numerals
     rng.js            seedable RNG (mulberry32)
     storage.js        save/load/migrate (localStorage, injectable backend)
