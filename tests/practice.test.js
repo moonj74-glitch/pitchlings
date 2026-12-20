@@ -142,6 +142,15 @@ test('scoreSustain mirrors the Sing It Back hold rules', () => {
   const g = scoreSustain(gapped, 60, { holdMs: 900 });
   assert.equal(g.ok, false);
   assert.ok(g.heldMs < 900, `held ${g.heldMs} after the gap`);
+  // The first voiced frame after a long gap starts a new run at zero time.
+  const afterGap = (n) => scoreSustain([frame(0, 60), ...frames(n, 50, 1000, 60)], 60, { holdMs: 900 });
+  assert.equal(afterGap(17).ok, false);
+  assert.equal(afterGap(17).heldMs, 800);
+  assert.equal(afterGap(17).voicedMs, 800);
+  assert.equal(afterGap(18).ok, false);
+  assert.equal(afterGap(18).heldMs, 850);
+  assert.equal(afterGap(19).ok, true);
+  assert.equal(afterGap(19).heldMs, 900);
   // Out-of-tune frames decay the hold 1.5x.
   const wobbly = [];
   for (let i = 0; i < 20; i++) wobbly.push(frame(i * 50, i % 2 ? 60 : 61));

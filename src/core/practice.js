@@ -122,8 +122,9 @@ export function scoreSustain(frames, targetMidi, { tolCents = 50, holdMs = 900, 
   let voicedMs = 0;
   for (const f of voiced) {
     const gap = prevT == null ? 0 : f.t - prevT;
-    if (gap > maxGapMs) held = 0;
-    const dt = Math.max(0, Math.min(100, gap));
+    const reset = gap > maxGapMs;
+    if (reset) held = 0;
+    const dt = reset ? 0 : Math.max(0, Math.min(100, gap));
     prevT = f.t;
     voicedMs += dt;
     if (f.midi === targetMidi && Math.abs(f.cents) <= tolCents) held += dt;
