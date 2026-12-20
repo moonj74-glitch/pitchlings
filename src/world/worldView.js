@@ -279,6 +279,14 @@ export function createWorldView({ root, state, engine, isBefriended, onEnter, on
     return { x, z };
   }
 
+  // Input can be released and pressed again before the next animation frame.
+  // Clear the station latch on that release, while preserving it if another
+  // key or the joystick is still pushing.
+  function releaseStationIfIdle() {
+    const dir = inputDir();
+    if (Math.hypot(dir.x, dir.z) <= 0.2) holdForRelease = false;
+  }
+
   // ---------------- assisted walking ----------------
   function walkToNode(id) {
     const here = nodeAt(pos);
@@ -785,7 +793,13 @@ export function createWorldView({ root, state, engine, isBefriended, onEnter, on
     if (k) { e.preventDefault(); keys.add(k); return; }
     if (e.key === 'Enter' && nearStation && e.target === document.body) { e.preventDefault(); enter(nearStation); }
   });
-  window.addEventListener('keyup', (e) => { const k = KEYMAP[e.key]; if (k) keys.delete(k); });
+  window.addEventListener('keyup', (e) => {
+    const k = KEYMAP[e.key];
+    if (k) {
+      keys.delete(k);
+      releaseStationIfIdle();
+    }
+  });
   // Interrupted input (app switch, call, lock screen, focus loss): never keep walking.
   const releaseAll = () => { keys.clear(); stick = null; holdForRelease = false; stickEl.classList.add('hidden'); };
   window.addEventListener('blur', releaseAll);
@@ -828,6 +842,7 @@ export function createWorldView({ root, state, engine, isBefriended, onEnter, on
     if (!stick || e.pointerId !== stick.id) return;
     const wasTap = !stick.moved && performance.now() - stick.t0 < 450;
     stick = null;
+    releaseStationIfIdle();
     stickEl.classList.add('hidden');
     if (wasTap) tapAt(e.clientX, e.clientY);
   };
