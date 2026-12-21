@@ -3,6 +3,7 @@
 // singing), theory creatures, garden, composer, restart, duplicate and cancel
 // checks. Usage: node accept.cjs [width height] [only-mode,...]
 const { chromium } = require('playwright');
+const { performance } = require('node:perf_hooks');
 const fs = require('fs');
 const OUT = require('path').join(__dirname, 'out', 'modes') + '/';
 fs.mkdirSync(OUT, { recursive: true });
@@ -26,16 +27,33 @@ const probe = async (p, key, timeout = 8000) => {
   return p.evaluate(() => { const d = { ...window.__probe }; delete d.at; return d; });
 };
 const clearProbe = (p) => p.evaluate(() => { window.__probe = null; });
-const tapAt = (p, sel, times, hold = 40) => p.evaluate(({ sel, times, hold }) => {
-  const pad = document.querySelector(sel);
-  for (const t of times) {
-    setTimeout(() => {
-      pad.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, pointerId: 1 }));
-      setTimeout(() => pad.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, pointerId: 1 })), hold);
-    }, Math.max(0, t - performance.now()));
-  }
+// Taps go through the browser's real input pipeline (CDP touch events), scheduled from
+// this script against a clock-synced page time - the same approach e2e/tap-time.cjs uses.
+// Page-side setTimeout scheduling was unreliable: during a render stall the timer fires
+// late, the synthetic event's timeStamp is late, and the game scores a correct tap wrong.
+const clock = async (p) => {
+  let best = { trip: Infinity };
+  for (let i = 0; i < 8; i++) { const a = performance.now(); const t = await p.evaluate(() => performance.now()); const b = performance.now(); if (b - a < best.trip) best = { trip: b - a, diff: (a + b) / 2 - t }; }
+  return best.diff;
+};
+const until = (ms) => new Promise((r) => setTimeout(r, Math.max(0, ms - performance.now())));
+const middle = async (p, sel) => { const b = await p.locator(sel).first().boundingBox(); return { x: b.x + b.width / 2, y: b.y + b.height / 2 }; };
+const tapAt = async (p, sel, times, hold = 40) => {
+  const point = await middle(p, sel);
+  const diff = await clock(p);
+  const down = new Map();
+  let id = 0;
+  await Promise.all(times.map(async (t) => {
+    const me = ++id;
+    await until(t + diff);
+    down.set(me, { ...point, id: me });
+    await p.cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [...down.values()] });
+    await until(t + diff + hold);
+    down.delete(me);
+    await p.cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [...down.values()] });
+  }));
   return times.length;
-}, { sel, times, hold });
+};
 const clickText = (p, text) => p.locator('#game-body button', { hasText: text }).first().click();
 const playBtn = (p) => p.click('#game-body .play-btn');
 
@@ -234,6 +252,7 @@ async function runMode(p, activity, mode) {
   const ctx = await b.newContext({ viewport: { width: W, height: H }, hasTouch: W < 900 });
   await ctx.addInitScript(() => { window.__pitchlingsProbe = (d) => { window.__probe = d; }; });
   const p = await ctx.newPage();
+  p.cdp = await ctx.newCDPSession(p);
   const errors = [];
   p.on('pageerror', (e) => errors.push(e.message));
   p.on('console', (m) => { if (m.type() === 'error') errors.push('console: ' + m.text()); });
