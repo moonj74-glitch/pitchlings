@@ -118,7 +118,9 @@ const RUN = {
     const point = await middle(p, '#game-body .game-pad');
     let t = await p.evaluate(() => performance.now()) + 900;
     const taps = answer.map((m) => { const hold = m === 'stacc' ? 80 : 520; const x = { at: t, how: 'touch', point, hold }; t += hold + 420; return x; });
-    await freeze(p, taps.filter((x) => x.hold > 100).slice(0, 2).map((x) => x.at));
+    // The answer key is random; an all-staccato key has no long hold, so freeze the first taps instead.
+    const longs = taps.filter((x) => x.hold > 100);
+    await freeze(p, (longs.length ? longs : taps).slice(0, 2).map((x) => x.at));
     const late = await play(p, taps);
     const v = await verdict(p);
     expect('tap or hold: each note is as long as it was held', v.good && late > 150, { answer, late, ...v });

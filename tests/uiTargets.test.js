@@ -102,6 +102,7 @@ test('zoom is allowed on menus and reading screens, never on gameplay surfaces',
   assert.equal(rule('.challenge-panel > div:not(.panel-header), .game-panel > div:not(.panel-header)'), 'pan-y');
   assert.equal(rule('.piano'), 'pan-x');
   assert.equal(rule('.game-pad'), 'none');
+  assert.equal(rule('.tap-pad'), 'pan-y');
   assert.equal(rule('.w-canvas'), 'none');
   assert.match(rule('#world-view'), /^none$/);
 });
