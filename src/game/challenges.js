@@ -4,6 +4,7 @@
 import { BOTH_NAMES, SHARP_NAMES, FLAT_NAMES, midiToName, midiToFreq, analyzeFreq, centsBetween, clampMidi } from '../core/notes.js';
 import { comfortRange, centsAnyOctave, ANY_OCTAVE_NOTE } from '../core/comfort.js';
 import { tapTime } from '../core/tapTime.js';
+import { focusFresh } from '../core/heldKey.js';
 import { INSTRUMENTS } from '../audio/engine.js';
 import { difficultyLevel, recordRound, recordAttempt, getStats, accuracy, avgResponseMs } from './stats.js';
 import { rollRarity, awardForPerformance, addCreature, checkAchievements, ACHIEVEMENTS, RARITY_MULTIPLIER } from './rewards.js';
@@ -511,7 +512,7 @@ export function startChallenge(creature, ctx) {
       });
       playBtn.disabled = true;
       playBtn.textContent = '♪ Round finished';
-      next.focus?.();
+      focusFresh(next);
       panel.scrollIntoView?.({ block: 'nearest', behavior: 'smooth' });
     }
 

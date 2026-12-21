@@ -9,8 +9,8 @@ Branch `claude/prg-r5-pitchlings-tap-time`, from the frozen Round 5 candidate `a
 - **Not changed:** what counts as a pass, the lessons, the saved-game format and any saved tap allowance. Checking tap timing
   again is a choice; Settings says so under a saved allowance.
 - **Not tested here:** a real iPhone or iPad. That needs a person: play Keep the beat and the two-hand drums.
-- **Older, not changed:** holding Space or Enter past the last tap of a round presses the button that appears, so the result
-  is skipped. `a7a386d` does it too.
+- **Held keys (follow-up, branch `claude/prg-r5-pitchlings-held-key`):** holding Space or Enter past the last tap used to press
+  the button that appears, so the result was skipped. That button now waits for a new key press (`src/core/heldKey.js`).
 
 ---
 

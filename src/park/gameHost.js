@@ -9,6 +9,7 @@
 //   scored (games call r.audio() and offer a retry instead).
 // - A challenge run is recorded once, when the player opens the results.
 import { createChallengeScope } from '../game/challenges.js';
+import { focusFresh } from '../core/heldKey.js';
 import { creatureById } from '../game/data/creatures.js';
 import { chunkyCreature, propSvg } from '../art/chunky.js';
 import { recordRun, recordPractice, modeStats, newRunId, isBefriended, modeStars, starText, MAX_STARS, recordJam } from './progress.js';
@@ -213,7 +214,7 @@ export function openGame({ activity, modeId, ctx, start }) {
           // Update the round dots in place.
           const dotsEl = body.querySelector('.ch-rounds');
           if (dotsEl?.children[index]) { dotsEl.children[index].className = `dot ${results[index]}`; }
-          next.focus({ preventScroll: true });
+          focusFresh(next, { preventScroll: true });
           v.scrollIntoView?.({ block: 'nearest', behavior: 'smooth' });
         },
       };
@@ -266,7 +267,7 @@ export function openGame({ activity, modeId, ctx, start }) {
         hear.onclick = () => ctx.playCreatureDemo?.(def);
         actions.prepend(hear);
       }
-      again.focus({ preventScroll: true });
+      focusFresh(again, { preventScroll: true });
     }
 
     nextRound();
@@ -383,7 +384,7 @@ export function openJam({ rounds, ctx }) {
         body.appendChild(v);
         const dot = body.querySelector('.ch-rounds')?.children[index];
         if (dot) dot.className = `dot ${results[index]}`;
-        next.focus({ preventScroll: true });
+        focusFresh(next, { preventScroll: true });
         v.scrollIntoView?.({ block: 'nearest', behavior: 'smooth' });
       },
     };
@@ -417,7 +418,7 @@ export function openJam({ rounds, ctx }) {
     actions.append(again, back);
     body.appendChild(actions);
     ctx.speak?.(`${correct} of ${rounds.length} correct.`);
-    again.focus({ preventScroll: true });
+    focusFresh(again, { preventScroll: true });
   }
   nextRound();
   return closeGame;

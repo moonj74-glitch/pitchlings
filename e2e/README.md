@@ -23,6 +23,7 @@ Playwright and its Chromium must already be installed (they are in Claude Code c
 | `journey`, `phone`, `keyboard`, `answer` | walking by keys, drag and buttons; the Note Names answer flow |
 | `timing` | the tap-along timing check saves the right allowance, stops if Settings closes, and a late tapper then wins a timing game |
 | `tap-time` | real touch, mouse and keys count from when the tap landed, even while the page is frozen; uneven, early and late players still miss; held keys count once; the timing check and a saved allowance keep working |
+| `held-key` | holding Space or Enter past the end of a round leaves the result on screen; a new key press, click or tap goes on |
 | `perf` | draw calls and triangles per frame at four places; the 3D view survives losing its graphics context, and offers a reload if it does not come back |
 | `offline` | manifest and icons load, the offline worker caches every file, and with no connection the game starts, walks and opens an activity |
 | `jam` | the mixed jam unlocks after two games are won, draws its rounds from them, pays once, pays nothing if closed part-way, and leaves stars and creatures alone |
