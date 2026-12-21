@@ -80,11 +80,30 @@ test('short landscape phones: panels use nearly full height and the dock becomes
   assert.ok(/\.park-grid\s*\{[^}]*repeat\(6, 1fr\)/.test(css), 'all six park entrances fit one landscape row');
 });
 
-test('index.html: iOS viewport locked with safe-area support, no pinch zoom', () => {
+test('index.html: safe-area viewport that lets players zoom (accessibility)', () => {
   const vp = html.match(/name="viewport" content="([^"]+)"/)[1];
   assert.match(vp, /viewport-fit=cover/);
-  assert.match(vp, /maximum-scale=1/);
-  assert.match(vp, /user-scalable=no/);
+  assert.doesNotMatch(vp, /maximum-scale/);
+  assert.doesNotMatch(vp, /user-scalable\s*=\s*(no|0)/);
+});
+
+test('zoom is allowed on menus and reading screens, never on gameplay surfaces', () => {
+  const rule = (sel) => {
+    const esc = sel.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    // the selector's base rule that sets touch-action (media-query overrides only resize)
+    const all = [...css.matchAll(new RegExp('(^|\\n)' + esc + '\\s*\\{([^}]*)\\}', 'g'))];
+    assert.ok(all.length, sel + ' rule exists');
+    const values = all.map((m) => m[2].match(/touch-action:\s*([^;]+);/)).filter(Boolean).map((t) => t[1].trim());
+    assert.equal(values.length, 1, sel + ' sets touch-action exactly once');
+    return values[0];
+  };
+  assert.equal(rule('html, body'), 'manipulation');
+  assert.equal(rule('.panel > div:not(.panel-header)'), 'pan-y pinch-zoom');
+  assert.equal(rule('.challenge-panel > div:not(.panel-header), .game-panel > div:not(.panel-header)'), 'pan-y');
+  assert.equal(rule('.piano'), 'pan-x');
+  assert.equal(rule('.game-pad'), 'none');
+  assert.equal(rule('.w-canvas'), 'none');
+  assert.match(rule('#world-view'), /^none$/);
 });
 
 test('circle of fifths wheel is large enough on a phone', () => {
