@@ -13,8 +13,8 @@ export function defaultState() {
       muted: false,
       micCalibrated: false,
       // Comfortable singing range in MIDI notes, filled by calibration.
-      // Conservative defaults for a young singer: C4..A5. Never ask outside this.
-      vocalRange: { low: 60, high: 81 },
+      // Starter notes C4–C5, counted in any octave (core/comfort.js). A range the player set is kept.
+      vocalRange: { low: 60, high: 72 },
       inputLatencyMs: 0, // optional manual tap-latency compensation (ms)
       // 'guided' = practice with narrowing hints; 'unaided' = assessment, no hints ever.
       noteIdMode: 'guided',

@@ -185,7 +185,7 @@ export class UI {
         <button class="ch-btn" id="mic-calibrate">🎚️ Set my own range (optional)</button>
         <button class="ch-btn${range.personal ? '' : ' hidden'}" id="mic-starter">↩ Go back to the starter notes</button>
       </div>
-      <p id="mic-calibration-feedback" style="min-height:24px">You can play without this. If you do set a range, choose comfortable notes only. Never strain.</p>
+      <p id="mic-calibration-feedback" role="status" style="min-height:24px">You can play without this. If you do set a range, choose comfortable notes only. Never strain.</p>
       <div id="mic-live" style="margin-top:10px;font-size:20px;font-weight:bold;min-height:28px"></div>
       <hr style="border-color:rgba(255,255,255,.15)"/>
       <p style="font-size:14px">🎹 No microphone? Use the <b>Piano Playground</b> to practice notes (earns 🎵):</p>
@@ -270,7 +270,7 @@ export class UI {
       return;
     }
     const { state, save } = this.ctx;
-    result.textContent = '🎶 Sing a comfortable LOW note…';
+    result.textContent = '🎶 Hum an easy note. Stay comfortable.';
     const low = await this.#captureMedianNote(tracker, live);
     if (generation !== this._micDialogGeneration) return;
     if (low == null) {
@@ -278,7 +278,7 @@ export class UI {
       this.finishCalibration(body);
       return;
     }
-    result.textContent = '🎶 Now sing a comfortable HIGH note — do not strain.';
+    result.textContent = '🎶 Try a slightly higher note if it feels easy. The same note is fine.';
     const high = await this.#captureMedianNote(tracker, live);
     if (generation !== this._micDialogGeneration) return;
     if (high == null) {
@@ -303,7 +303,7 @@ export class UI {
     if (kind) kind.textContent = '(your own range ✅)';
     body.querySelector('#mic-starter')?.classList.remove('hidden');
     result.textContent = `✅ Comfortable range saved: ${rangeText}. You can change it or go back to the starter notes any time.`;
-    this.ctx.toast('🎚️ Singing range calibrated!', 'good');
+    this.ctx.toast('🎚️ Your notes are saved!', 'good');
     this.finishCalibration(body);
   }
 

@@ -183,3 +183,9 @@ test('going back to the starter notes is one tap, keeps nothing running and chan
   assert.match(f.body.innerHTML, /any octave you like/);
   assert.equal(f.trackers.length, 0);
 });
+
+test('first practice is a small provisional window without an active calibration', () => {
+  const settings = defaultState().settings;
+  assert.deepEqual(settings.vocalRange, { low: 60, high: 72 });
+  assert.equal(settings.micCalibrated, false);
+});
