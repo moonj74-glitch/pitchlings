@@ -38,22 +38,26 @@ const clock = async (p) => {
 };
 const until = (ms) => new Promise((r) => setTimeout(r, Math.max(0, ms - performance.now())));
 const middle = async (p, sel) => { const b = await p.locator(sel).first().boundingBox(); return { x: b.x + b.width / 2, y: b.y + b.height / 2 }; };
-const tapAt = async (p, sel, times, hold = 40) => {
-  const point = await middle(p, sel);
+const tapSchedule = async (p, groups) => {
+  // A mode with two pads needs one clock and one shared set of active fingers.
+  const scheduled = (await Promise.all(groups.map(async ({ sel, times, hold = 40 }) => {
+    const point = await middle(p, sel);
+    return times.map((t) => ({ t, point, hold }));
+  }))).flat();
   const diff = await clock(p);
   const down = new Map();
-  let id = 0;
-  await Promise.all(times.map(async (t) => {
-    const me = ++id;
+  await Promise.all(scheduled.map(async ({ t, point, hold }, index) => {
+    const id = index + 1;
     await until(t + diff);
-    down.set(me, { ...point, id: me });
+    down.set(id, { ...point, id });
     await p.cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [...down.values()] });
     await until(t + diff + hold);
-    down.delete(me);
+    down.delete(id);
     await p.cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [...down.values()] });
   }));
-  return times.length;
+  return scheduled.length;
 };
+const tapAt = (p, sel, times, hold = 40) => tapSchedule(p, [{ sel, times, hold }]);
 const clickText = (p, text) => p.locator('#game-body button', { hasText: text }).first().click();
 const playBtn = (p) => p.click('#game-body .play-btn');
 
@@ -128,8 +132,10 @@ const S = {
   polyrhythm: async (p) => {
     await playBtn(p);
     const d = await probe(p, 'left');
-    await tapAt(p, '.pad-left', d.left);
-    await tapAt(p, '.pad-right', d.right);
+    await tapSchedule(p, [
+      { sel: '.pad-left', times: d.left },
+      { sel: '.pad-right', times: d.right },
+    ]);
   },
   'home-tonic': async (p) => {
     await playBtn(p);
