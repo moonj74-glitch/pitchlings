@@ -177,13 +177,14 @@ export class UI {
       It is never recorded, stored, uploaded, or shared.</p>
       <p>Status: <b id="mic-status-text">${this.micStatus}</b></p>
       <p>Singing range: <b id="mic-range">${midiToName(range.low)} – ${midiToName(range.high)}</b>
-        ${state.settings.micCalibrated ? '(calibrated ✅)' : '(default — calibrate for your voice!)'}</p>
+        <span id="mic-kind">${state.settings.micCalibrated ? '(your notes)' : '(starter notes only)'}</span></p>
+      <p>Try the piano first, or pick two easy notes to sing. You can skip this and come back any time.</p>
       <div class="kbd-row">
         <button class="ch-btn primary" id="mic-enable">🎙️ Enable microphone</button>
         <button class="ch-btn" id="mic-stop">Stop microphone</button>
-        <button class="ch-btn" id="mic-calibrate">🎚️ Calibrate my singing range</button>
+        <button class="ch-btn" id="mic-calibrate">🎚️ Choose my notes (optional)</button>
       </div>
-      <p id="mic-calibration-feedback" style="min-height:24px">Choose comfortable notes only. Never strain or push your range.</p>
+      <p id="mic-calibration-feedback" role="status" style="min-height:24px">Choose comfortable notes only. Never strain or push your range.</p>
       <div id="mic-live" style="margin-top:10px;font-size:20px;font-weight:bold;min-height:28px"></div>
       <hr style="border-color:rgba(255,255,255,.15)"/>
       <p style="font-size:14px">🎹 No microphone? Use the <b>Piano Playground</b> to practice notes (earns 🎵):</p>
@@ -261,7 +262,7 @@ export class UI {
       return;
     }
     const { state, save } = this.ctx;
-    result.textContent = '🎶 Sing a comfortable LOW note…';
+    result.textContent = '🎶 Hum an easy note. Stay comfortable.';
     const low = await this.#captureMedianNote(tracker, live);
     if (generation !== this._micDialogGeneration) return;
     if (low == null) {
@@ -269,7 +270,7 @@ export class UI {
       this.finishCalibration(body);
       return;
     }
-    result.textContent = '🎶 Now sing a comfortable HIGH note — do not strain.';
+    result.textContent = '🎶 Try a slightly higher note if it feels easy. The same note is fine.';
     const high = await this.#captureMedianNote(tracker, live);
     if (generation !== this._micDialogGeneration) return;
     if (high == null) {
@@ -290,8 +291,10 @@ export class UI {
     save();
     const rangeText = `${midiToName(state.settings.vocalRange.low)} – ${midiToName(state.settings.vocalRange.high)}`;
     body.querySelector('#mic-range').textContent = rangeText;
-    result.textContent = `✅ Comfortable range saved: ${rangeText}`;
-    this.ctx.toast('🎚️ Singing range calibrated!', 'good');
+    const kind = body.querySelector('#mic-kind');
+    if (kind) kind.textContent = '(your notes)';
+    result.textContent = `Your practice notes are ${rangeText}. You can change them anytime.`;
+    this.ctx.toast('🎚️ Practice notes updated!', 'good');
     this.finishCalibration(body);
   }
 

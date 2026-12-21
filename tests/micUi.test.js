@@ -171,3 +171,9 @@ test('closing one UI panel does not release the world while another panel remain
   doc.getElementById('col-close').click();
   assert.equal(blocked.at(-1), false);
 });
+
+test('first practice is a small provisional window without an active calibration', () => {
+  const settings = defaultState().settings;
+  assert.deepEqual(settings.vocalRange, { low: 60, high: 72 });
+  assert.equal(settings.micCalibrated, false);
+});

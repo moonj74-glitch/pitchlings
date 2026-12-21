@@ -536,8 +536,11 @@ export function createWorldView({ root, state, engine, isBefriended, onEnter, on
           <div class="wp-text"><div class="wp-title"><b>${s.activity.icon} ${esc(s.activity.title)}</b>${s.def ? `<small>${friend ? `💚 ${esc(s.def.name)} is your friend` : guideLine ? '⭐ Penta: “Tap Play and echo my bells!”' : `💤 ${esc(s.def.name)} wants to be friends`}</small>` : ''}</div>
           <p>${esc(firstSentence(s.activity.teaches))}</p>${stars ? `<p class="wp-stars" aria-label="${stars.earned} of ${stars.total} stars">${'⭐'.repeat(stars.earned)}${'☆'.repeat(stars.total - stars.earned)}${stars.earned < stars.total ? '' : ' · all stars!'}</p>` : ''}</div></div>
         <div class="wp-actions"><button type="button" class="wp-play">▶ ${s.activity.engine === 'garden' ? 'Open the garden' : 'Play'}</button>
-        <button type="button" class="wp-hear" aria-label="Hear what ${esc(s.activity.title)} sounds like">🔊 Hear it</button></div>`;
-      promptEl.querySelector('.wp-play').onclick = () => enter(s);
+        <button type="button" class="wp-hear" aria-label="Hear it · ${esc(s.activity.title)}">🔊 Hear it</button></div>`;
+      const playButton = promptEl.querySelector('.wp-play');
+      playButton.setAttribute('aria-label', playButton.textContent.trim() + ' · ' + s.activity.title);
+      playButton.setAttribute('aria-keyshortcuts', 'Enter');
+      playButton.onclick = () => enter(s);
       promptEl.querySelector('.wp-hear').onclick = () => { s.demoUntil = performance.now() + 3200; onDemo(s.activity.id); };
       say = guideLine ? 'Tap Play and echo my bells!' : `${s.activity.title}. ${firstSentence(s.activity.teaches)}`;
     } else if (tut?.phase === 'won') {
@@ -791,7 +794,7 @@ export function createWorldView({ root, state, engine, isBefriended, onEnter, on
     if (blockedTarget(e)) return;
     const k = KEYMAP[e.key];
     if (k) { e.preventDefault(); keys.add(k); return; }
-    if (e.key === 'Enter' && nearStation && e.target === document.body) { e.preventDefault(); enter(nearStation); }
+    if (e.key === 'Enter' && !e.repeat && nearStation && e.target === document.body) { e.preventDefault(); enter(nearStation); }
   });
   window.addEventListener('keyup', (e) => {
     const k = KEYMAP[e.key];
