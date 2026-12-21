@@ -87,3 +87,21 @@ test('saved positions restore; older saves start at their zone', () => {
   assert.equal(W.startNode(undefined, 'settlement'), 'plaza');
   assert.equal(W.startNode(null, 'scale-caverns'), 'west-fork');
 });
+
+test('every stride length stops at a station, including one that lands exactly on it', () => {
+  for (const [from, to, dir, distance] of [['garden', 'st-bandstand', { x: 0, z: -1 }, 7], ['plaza', 'st-bandstand', { x: 0, z: 1 }, 5]]) {
+    for (let parts = 3; parts <= 200; parts++) {
+      let pos = { a: from, b: to, t: 0 };
+      let reason = null;
+      for (let i = 0; i < parts + 2 && reason !== 'station'; i++) ({ pos, reason } = W.step(pos, dir, distance / parts));
+      assert.equal(reason, 'station', `${from} in ${parts} strides`);
+      assert.equal(W.nodeAt(pos), to);
+    }
+  }
+});
+
+test('a small stride still walks away from a station', () => {
+  let pos = { a: 'st-bandstand', b: 'plaza', t: 0 };
+  for (let i = 0; i < 40; i++) pos = W.step(pos, { x: 0, z: -1 }, 0.05).pos;
+  assert.ok(W.pointOf(pos).z < 3.2, String(W.pointOf(pos).z));
+});

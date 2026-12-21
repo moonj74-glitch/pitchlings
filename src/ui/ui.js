@@ -1,5 +1,6 @@
 // DOM UI: HUD, collection book / encyclopedia, microphone dialog (permission,
 // calibration, live readout, piano-playground fallback), toasts, banners.
+import { comfortRange } from '../core/comfort.js';
 import { CREATURES, FUTURE_CONCEPTS, creatureById, catchableCreatures } from '../game/data/creatures.js';
 import { chunkyCreature } from '../art/chunky.js';
 import { midiToName, midiToFreq, analyzeFreq } from '../core/notes.js';
@@ -169,21 +170,22 @@ export class UI {
 
   renderMicDialog(body) {
     const { state } = this.ctx;
-    const range = state.settings.vocalRange;
+    const range = comfortRange(state.settings);
     body.innerHTML = `
       <div class="kbd-row"><button class="ch-btn" id="mic-close">Done</button></div>
       <p>🎙️ Singing challenges use your microphone to measure pitch in real time.</p>
       <p style="font-size:13px;opacity:.8">🔒 Privacy: your voice is analyzed locally on this device only.
       It is never recorded, stored, uploaded, or shared.</p>
       <p>Status: <b id="mic-status-text">${this.micStatus}</b></p>
-      <p>Singing range: <b id="mic-range">${midiToName(range.low)} – ${midiToName(range.high)}</b>
-        ${state.settings.micCalibrated ? '(calibrated ✅)' : '(default — calibrate for your voice!)'}</p>
+      <p>Singing notes: <b id="mic-range">${midiToName(range.low)} – ${midiToName(range.high)}</b>
+        <span id="mic-range-kind">${range.personal ? '(your own range ✅)' : '(starter notes — sing them in any octave you like)'}</span></p>
       <div class="kbd-row">
         <button class="ch-btn primary" id="mic-enable">🎙️ Enable microphone</button>
         <button class="ch-btn" id="mic-stop">Stop microphone</button>
-        <button class="ch-btn" id="mic-calibrate">🎚️ Calibrate my singing range</button>
+        <button class="ch-btn" id="mic-calibrate">🎚️ Set my own range (optional)</button>
+        <button class="ch-btn${range.personal ? '' : ' hidden'}" id="mic-starter">↩ Go back to the starter notes</button>
       </div>
-      <p id="mic-calibration-feedback" style="min-height:24px">Choose comfortable notes only. Never strain or push your range.</p>
+      <p id="mic-calibration-feedback" style="min-height:24px">You can play without this. If you do set a range, choose comfortable notes only. Never strain.</p>
       <div id="mic-live" style="margin-top:10px;font-size:20px;font-weight:bold;min-height:28px"></div>
       <hr style="border-color:rgba(255,255,255,.15)"/>
       <p style="font-size:14px">🎹 No microphone? Use the <b>Piano Playground</b> to practice notes (earns 🎵):</p>
@@ -192,6 +194,13 @@ export class UI {
     body.querySelector('#mic-stop').onclick = () => this.stopMic();
     body.querySelector('#mic-close').onclick = () => this.closeMicDialog();
     body.querySelector('#mic-calibrate').onclick = () => this.calibrate(body);
+    body.querySelector('#mic-starter').onclick = () => {
+      if (this._calibrating) return;
+      state.settings.micCalibrated = false;
+      this.ctx.save();
+      this.renderMicDialog(body);
+      this.ctx.toast('Back to the starter notes. Any octave counts.', 'good');
+    };
     this.renderPiano(body.querySelector('#piano'));
     this.refreshMicStatus();
     if (this.micTracker) this.attachLiveReadout(body.querySelector('#mic-live'));
@@ -290,7 +299,10 @@ export class UI {
     save();
     const rangeText = `${midiToName(state.settings.vocalRange.low)} – ${midiToName(state.settings.vocalRange.high)}`;
     body.querySelector('#mic-range').textContent = rangeText;
-    result.textContent = `✅ Comfortable range saved: ${rangeText}`;
+    const kind = body.querySelector('#mic-range-kind');
+    if (kind) kind.textContent = '(your own range ✅)';
+    body.querySelector('#mic-starter')?.classList.remove('hidden');
+    result.textContent = `✅ Comfortable range saved: ${rangeText}. You can change it or go back to the starter notes any time.`;
     this.ctx.toast('🎚️ Singing range calibrated!', 'good');
     this.finishCalibration(body);
   }

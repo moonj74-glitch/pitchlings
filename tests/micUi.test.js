@@ -171,3 +171,15 @@ test('closing one UI panel does not release the world while another panel remain
   doc.getElementById('col-close').click();
   assert.equal(blocked.at(-1), false);
 });
+
+test('going back to the starter notes is one tap, keeps nothing running and changes no other setting', async (t) => {
+  const f = setup(t);
+  f.state.settings.vocalRange = { low: 48, high: 60 };
+  f.state.settings.micCalibrated = true;
+  f.ui.renderMicDialog(f.body);
+  assert.match(f.body.innerHTML, /your own range/);
+  f.body.querySelector('#mic-starter').onclick();
+  assert.equal(f.state.settings.micCalibrated, false);
+  assert.match(f.body.innerHTML, /any octave you like/);
+  assert.equal(f.trackers.length, 0);
+});

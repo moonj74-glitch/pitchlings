@@ -128,6 +128,10 @@ export function chooseExit(nodeId, dir, cameFrom = null) {
   return { to: best.to };
 }
 
+// A stride that ends this close (in metres) to a node has arrived there. Without it, a stride landing
+// exactly on a station (slow devices take equal strides every frame) counted as passing through it.
+const LANDING = 0.02;
+
 // Move along the paths by up to `distance` metres following direction `dir`
 // (a unit-ish world vector from the joystick or keys). Returns
 // { pos, moved, stoppedAt: nodeId|null, reason }.
@@ -153,14 +157,14 @@ export function step(pos, dir, distance) {
     const len = edgeLength(p.a, p.b);
     if (along > 0) {
       const room = (1 - p.t) * len;
-      if (left < room) { p.t += left / len; moved += left; left = 0; } else {
-        moved += room; left -= room; cameFrom = p.a; p = { a: p.b, b: p.a, t: 0 };
+      if (left < room - LANDING) { p.t += left / len; moved += left; left = 0; } else {
+        moved += room; left = Math.max(0, left - room); cameFrom = p.a; p = { a: p.b, b: p.a, t: 0 };
         if (nodeById(p.a).kind === 'station') return { pos: p, moved, stoppedAt: p.a, reason: 'station' };
       }
     } else {
       const room = p.t * len;
-      if (left < room) { p.t -= left / len; moved += left; left = 0; } else {
-        moved += room; left -= room; cameFrom = p.b; p = { a: p.a, b: p.b, t: 0 };
+      if (left < room - LANDING) { p.t -= left / len; moved += left; left = 0; } else {
+        moved += room; left = Math.max(0, left - room); cameFrom = p.b; p = { a: p.a, b: p.b, t: 0 };
         if (nodeById(p.a).kind === 'station') return { pos: p, moved, stoppedAt: p.a, reason: 'station' };
       }
     }

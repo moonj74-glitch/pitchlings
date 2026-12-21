@@ -20,8 +20,9 @@ import { el, button, esc, instruct, stamp, advanced } from './kit.js';
 import { midiToName } from '../../core/notes.js';
 import {
   LADDER_RUNGS, rungBySemitones, ladderPool, ladderChoices, fitHome,
-  judgeSungNote, singRange, voiceTypeLabels,
+  judgeSungNote, voiceTypeLabels,
 } from '../../core/practice.js';
+import { STARTER_RANGE, ANY_OCTAVE_NOTE, comfortRange, foldToTarget, octaveSaid } from '../../core/comfort.js';
 
 // The visible ladder: all thirteen rungs, with this level's pool highlighted.
 // DRAFT — awaiting Jason's confirmation (rung names are player-facing DRAFT
@@ -41,23 +42,23 @@ function ladderStrip(pool, highlight = null) {
   return strip;
 }
 
-// Playback-only fallback span for the listen variant when no singing range is
-// saved: it only chooses which notes to PLAY (no measurement), so it needs no
-// DRAFT range data. Mic variants refuse instead (see noRange below).
-const PLAY_FALLBACK = { low: 60, high: 72 };
+// Notes for the listening variant: it only plays them, so any comfortable span will do.
+const PLAY_FALLBACK = STARTER_RANGE;
 
-function noRange(stage, r) {
-  instruct(stage, '<b>Set your singing range first</b>',
-    'These modes measure your voice, so they need a comfortable singing range. Open the microphone settings to calibrate one — never strain.');
-  const settings = button('🎙️ Microphone settings', 'ch-btn primary');
+// A personal range too small for this exercise is fine: offer the starter notes for this round instead of a dead end.
+function offerStarter(stage, r, title, start) {
+  instruct(stage, `<b>${title}</b>`, 'You can play this round with the starter notes, in whichever octave feels easy. Your own range stays as you set it.');
+  const go = button('🎵 Use the starter notes', 'ch-btn primary');
+  go.onclick = () => { if (!r.scope.active) return; r.feedback(''); stage.replaceChildren(); start({ ...STARTER_RANGE, personal: false }); };
+  const settings = button('🎙️ Change my range (optional)', 'ch-btn');
   settings.onclick = () => r.openMicDialog?.();
-  stage.appendChild(settings);
-  r.feedback('No singing range is set. This round was not scored.');
+  stage.append(go, settings);
+  r.feedback('Nothing has been scored.');
 }
 
 function listenRound(stage, r) {
   const { engine } = r;
-  const range = singRange(r.settings) ?? PLAY_FALLBACK;
+  const range = comfortRange(r.settings);
   const pool = ladderPool(r.level);
   let rung;
   do { rung = pool[Math.floor(r.rng() * pool.length)]; } while (pool.length > 1 && rung === r.shared.lastLadder);
@@ -130,24 +131,19 @@ function listenRound(stage, r) {
   }
 }
 
-function singRound(stage, r) {
+function singRound(stage, r, range = comfortRange(r.settings)) {
   const { engine } = r;
-  const range = singRange(r.settings);
-  if (!range) { noRange(stage, r); return; }
-  const pool = ladderPool(r.level);
-  let rung;
-  do { rung = pool[Math.floor(r.rng() * pool.length)]; } while (pool.length > 1 && rung === r.shared.lastLadder);
-  r.shared.lastLadder = rung;
-  const home = fitHome(rung, range, r.rng);
-  if (home == null) {
-    instruct(stage, '<b>Your range is too narrow</b> for this interval',
-      'Widen your comfortable singing range in the microphone settings, then try again.');
-    const settings = button('🎙️ Microphone settings', 'ch-btn primary');
-    settings.onclick = () => r.openMicDialog?.();
-    stage.appendChild(settings);
-    r.feedback('The interval does not fit your saved range. This round was not scored.');
+  // Only rungs that fit the singer's notes. With starter notes any octave counts, so the octave rung
+  // (which would sound the same as singing the home note again) is left for players with their own range.
+  const pool = ladderPool(r.level).filter((s) => s <= range.high - range.low && (range.personal || s !== 12));
+  if (pool.length < 2) {
+    offerStarter(stage, r, 'Sing the upper note', (starter) => singRound(stage, r, starter));
     return;
   }
+  let rung;
+  do { rung = pool[Math.floor(r.rng() * pool.length)]; } while (rung === r.shared.lastLadder);
+  r.shared.lastLadder = rung;
+  const home = fitHome(rung, range, r.rng);
   const target = home + rung;
   // DRAFT — awaiting Jason's confirmation (player-facing interval name).
   const name = rungBySemitones(rung).name;
@@ -162,7 +158,7 @@ function singRound(stage, r) {
   // Range display built from the DRAFT VOICE_RANGES — carries the visible
   // DRAFT marker on every label (core/practice.js voiceTypeLabels).
   stage.appendChild(el('p', 'game-note',
-    `Target ${esc(targetName)} — in your range: ${esc(voiceTypeLabels(target).join(', '))}`));
+    `Target ${esc(targetName)} — ${range.personal ? `in your range: ${esc(voiceTypeLabels(target).join(', ')) || 'your own notes'}` : ANY_OCTAVE_NOTE}`));
 
   const hearBtn = button('▶ Hear the home note', 'play-btn');
   const singBtn = button('🎙️ Sing the upper note', 'ch-btn primary');
@@ -199,7 +195,8 @@ function singRound(stage, r) {
 
   const finish = () => {
     if (finished || !r.scope.active) return;
-    const res = judgeSungNote(frames, target);
+    const take = range.personal ? { frames, octaves: 0 } : foldToTarget(frames, target);
+    const res = judgeSungNote(take.frames, target);
     if (!res.enough) { retry('No clear sung note was measured. Check the microphone and try again.'); return; }
     finished = true;
     detach();
@@ -207,7 +204,7 @@ function singRound(stage, r) {
       ok: res.ok,
       title: res.ok ? `Yes — ${targetName}!` : 'Not quite yet',
       detail: res.ok
-        ? `You sang ${esc(targetName)} — a ${esc(name)} above ${esc(homeName)} — and held it steady.`
+        ? `You sang ${esc(targetName)} — a ${esc(name)} above ${esc(homeName)} — and held it steady.${octaveSaid(take.octaves)}`
         : `You sang ${res.heardMidi != null ? esc(midiToName(res.heardMidi, 'both')) : 'another note'} most often. Aim for ${esc(targetName)}, a ${esc(name)} above ${esc(homeName)}.`,
       listen: [{
         label: '🔊 Hear the target',
@@ -241,7 +238,8 @@ function singRound(stage, r) {
     r.scope.later(finish, 9000);
     const poll = () => {
       if (finished || !r.scope.active) return;
-      const res = judgeSungNote(frames, target);
+      const take = range.personal ? { frames, octaves: 0 } : foldToTarget(frames, target);
+    const res = judgeSungNote(take.frames, target);
       if (res.enough && res.ok && res.frames >= 8) { finish(); return; }
       r.scope.later(poll, 400);
     };

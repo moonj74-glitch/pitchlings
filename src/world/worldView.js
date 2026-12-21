@@ -819,6 +819,8 @@ export function createWorldView({ root, state, engine, isBefriended, onEnter, on
   const groundPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
   canvas.addEventListener('pointerdown', (e) => {
     if (root.hasAttribute('inert')) return;
+    if (e.button > 0) return; // a right or middle click is not a step
+    if (stick?.moved && !e.isPrimary) return; // a second finger or palm does not take over the joystick
     try { canvas.setPointerCapture?.(e.pointerId); } catch { /* not a captured pointer */ }
     stick = { id: e.pointerId, x0: e.clientX, y0: e.clientY, x: e.clientX, y: e.clientY, t0: performance.now(), moved: false };
   });
@@ -844,7 +846,7 @@ export function createWorldView({ root, state, engine, isBefriended, onEnter, on
     stick = null;
     releaseStationIfIdle();
     stickEl.classList.add('hidden');
-    if (wasTap) tapAt(e.clientX, e.clientY);
+    if (wasTap && e.type === 'pointerup') tapAt(e.clientX, e.clientY); // a cancelled touch (a phone gesture) is not a tap
   };
   canvas.addEventListener('pointerup', endStick);
   canvas.addEventListener('pointercancel', endStick);

@@ -1,7 +1,6 @@
 // Vocal Technique — directive M: player-visible technique practice modes built
-// on the existing pitch core and ranges.js (range-appropriate targets via
-// core/practice.js, which clamps the player's saved vocalRange to the note
-// table and the detector's measured span).
+// on the existing pitch core. Targets come from core/comfort.js: starter notes that count in any
+// octave, or the player's own comfortable range if they chose to set one (never required).
 //
 // DRAFT — awaiting Jason's confirmation: all player-facing wording in these
 // modes carries the repo's DRAFT marker convention — code comments here and in
@@ -24,18 +23,26 @@
 import { el, button, esc, instruct } from './kit.js';
 import { midiToName } from '../../core/notes.js';
 import {
-  singRange, pickInRange, slidePair, voiceTypeLabels,
+  pickInRange, slidePair, voiceTypeLabels,
   scoreSustain, scoreSlide, scoreBreath,
   holdMsForLevel, slideStepsForLevel, breathMsForLevel,
 } from '../../core/practice.js';
+import { STARTER_RANGE, ANY_OCTAVE_NOTE, comfortRange, foldToTarget, octaveSaid, distanceThatFits } from '../../core/comfort.js';
 
-function noRange(stage, r) {
-  instruct(stage, '<b>Set your singing range first</b>',
-    'These modes measure your voice, so they need a comfortable singing range. Open the microphone settings to calibrate one — never strain.');
-  const settings = button('🎙️ Microphone settings', 'ch-btn primary');
+// What to say under a target: the personal range's voice types (DRAFT labels), or simply that any octave is fine.
+const targetNote = (range, midi) => (range.personal ? `in your range: ${esc(voiceTypeLabels(midi).join(', ')) || 'your own notes'}` : ANY_OCTAVE_NOTE);
+// Starter notes count in any octave; a personal range is matched exactly.
+const heard = (range, frames, midi, anchor) => (range.personal ? { frames, octaves: 0 } : foldToTarget(frames, midi, anchor));
+
+// A personal range too small for this exercise is fine: offer the starter notes for this round instead of a dead end.
+function offerStarter(stage, r, title, start) {
+  instruct(stage, `<b>${title}</b>`, 'You can play this round with the starter notes, in whichever octave feels easy. Your own range stays as you set it.');
+  const go = button('🎵 Use the starter notes', 'ch-btn primary');
+  go.onclick = () => { if (!r.scope.active) return; r.feedback(''); stage.replaceChildren(); start({ ...STARTER_RANGE, personal: false }); };
+  const settings = button('🎙️ Change my range (optional)', 'ch-btn');
   settings.onclick = () => r.openMicDialog?.();
-  stage.appendChild(settings);
-  r.feedback('No singing range is set. This round was not scored.');
+  stage.append(go, settings);
+  r.feedback('Nothing has been scored.');
 }
 
 // Shared microphone runner for the three technique variants. `cfg`:
@@ -156,30 +163,26 @@ function sustainRound(stage, r, range) {
     + `The microphone measures your pitch locally — nothing is recorded.`);
   // Range display built from the DRAFT VOICE_RANGES — visible DRAFT marker.
   stage.appendChild(el('p', 'game-note',
-    `Target ${esc(name)} — in your range: ${esc(voiceTypeLabels(target).join(', '))}`));
+    `Target ${esc(name)} — ${targetNote(range, target)}`));
   micRound(stage, r, {
     reference: [target],
     probe: { answer: target, holdMs },
-    score: (frames) => scoreSustain(frames, target, { holdMs }),
+    score: (frames) => { const h = heard(range, frames, target); return { ...scoreSustain(h.frames, target, { holdMs }), octaves: h.octaves }; },
     deadlineMs: 12000,
     earlyWin: (res) => res.ok,
     onTick: (res, fill) => { fill.style.width = `${Math.min(100, (res.heldMs / holdMs) * 100)}%`; },
     titles: { ok: `Held ${name} steady!`, bad: 'The note wobbled' },
-    detailOk: (res) => `You held ${esc(name)} in tune for ${(res.heldMs / 1000).toFixed(1)} seconds.`,
+    detailOk: (res) => `You held ${esc(name)} in tune for ${(res.heldMs / 1000).toFixed(1)} seconds.${octaveSaid(res.octaves)}`,
     detailBad: (res) => `You held ${esc(name)} in tune for ${(res.heldMs / 1000).toFixed(1)} of ${(holdMs / 1000).toFixed(1)} seconds. Keep the pitch steady and try again.`,
   });
 }
 
 function slideRound(stage, r, range) {
-  const steps = slideStepsForLevel(r.level);
-  const pair = slidePair(range, steps, r.rng);
+  // A smaller personal range gets a shorter slide, never a refusal and never notes outside it.
+  const steps = distanceThatFits(range, slideStepsForLevel(r.level));
+  const pair = steps ? slidePair(range, steps, r.rng) : null;
   if (!pair) {
-    instruct(stage, '<b>Slide between two notes</b>',
-      'Your saved singing range is too narrow for a slide. Widen it in the microphone settings, then try again.');
-    const settings = button('🎙️ Microphone settings', 'ch-btn primary');
-    settings.onclick = () => r.openMicDialog?.();
-    stage.appendChild(settings);
-    r.feedback('The slide does not fit your saved range. This round was not scored.');
+    offerStarter(stage, r, 'Slide between two notes', (starter) => slideRound(stage, r, starter));
     return;
   }
   const up = pair.to > pair.from;
@@ -189,11 +192,11 @@ function slideRound(stage, r, range) {
     `Hear both notes, then sing the first and glide smoothly to the second — no gap in the middle. `
     + `The microphone measures your pitch locally — nothing is recorded.`);
   stage.appendChild(el('p', 'game-note',
-    `Slide ${esc(fromName)} → ${esc(toName)} — in your range: ${esc(voiceTypeLabels(pair.to).join(', '))}`));
+    `Slide ${esc(fromName)} → ${esc(toName)} — ${targetNote(range, pair.to)}`));
   micRound(stage, r, {
     reference: [pair.from, pair.to],
     probe: { answer: pair.to, from: pair.from, to: pair.to },
-    score: (frames) => scoreSlide(frames, pair.from, pair.to),
+    score: (frames) => { const h = heard(range, frames, pair.from, 'first'); return { ...scoreSlide(h.frames, pair.from, pair.to), octaves: h.octaves }; },
     deadlineMs: 10000,
     earlyWin: (res) => res.ok && res.frames >= 5,
     onTick: (res, fill) => {
@@ -202,7 +205,7 @@ function slideRound(stage, r, range) {
       fill.style.width = `${Math.min(100, (moved / span) * 100)}%`;
     },
     titles: { ok: `Smooth slide to ${toName}!`, bad: 'The slide did not land' },
-    detailOk: () => `You slid from ${esc(fromName)} to ${esc(toName)} and landed in tune.`,
+    detailOk: (res) => `You slid from ${esc(fromName)} to ${esc(toName)} and landed in tune.${octaveSaid(res.octaves)}`,
     detailBad: (res) => `Start on ${esc(fromName)} and glide to ${esc(toName)} — you began on ${res.startMidi != null ? esc(midiToName(res.startMidi, 'both')) : 'another note'} and ended on ${res.endMidi != null ? esc(midiToName(res.endMidi, 'both')) : 'another note'}.`,
   });
 }
@@ -215,16 +218,16 @@ function breathRound(stage, r, range) {
     `Hear the note, then sing it on a single steady breath — no breaks, no wobble — until the bar fills. `
     + `The microphone measures your pitch locally — nothing is recorded.`);
   stage.appendChild(el('p', 'game-note',
-    `Target ${esc(name)} — in your range: ${esc(voiceTypeLabels(target).join(', '))}`));
+    `Target ${esc(name)} — ${targetNote(range, target)}`));
   micRound(stage, r, {
     reference: [target],
     probe: { answer: target, minMs },
-    score: (frames) => scoreBreath(frames, target, { minMs }),
+    score: (frames) => { const h = heard(range, frames, target); return { ...scoreBreath(h.frames, target, { minMs }), octaves: h.octaves }; },
     deadlineMs: minMs + 6000,
     earlyWin: (res) => res.ok,
     onTick: (res, fill) => { fill.style.width = `${Math.min(100, (res.heldMs / minMs) * 100)}%`; },
     titles: { ok: `One breath, ${name} held!`, bad: 'The breath broke' },
-    detailOk: (res) => `You kept ${esc(name)} going for ${(res.heldMs / 1000).toFixed(1)} seconds on one steady breath.`,
+    detailOk: (res) => `You kept ${esc(name)} going for ${(res.heldMs / 1000).toFixed(1)} seconds on one steady breath.${octaveSaid(res.octaves)}`,
     detailBad: (res) => res.steady === false
       ? `The pitch wandered or the breath broke. Keep ${esc(name)} steady and continuous.`
       : `You kept ${esc(name)} for ${(res.heldMs / 1000).toFixed(1)} of ${(minMs / 1000).toFixed(1)} seconds. Take a calm breath and try again.`,
@@ -232,8 +235,7 @@ function breathRound(stage, r, range) {
 }
 
 function round(stage, r) {
-  const range = singRange(r.settings);
-  if (!range) { noRange(stage, r); return; }
+  const range = comfortRange(r.settings);
   if (r.variant === 'slide') slideRound(stage, r, range);
   else if (r.variant === 'breath') breathRound(stage, r, range);
   else sustainRound(stage, r, range);

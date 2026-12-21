@@ -165,9 +165,10 @@ test('a successful singing round releases capture and Play again reports the new
   assert.equal(body.querySelector('.ch-btn.primary').disabled, false);
 });
 
-test('unsupported saved singing range does not generate an inverted target or score', (t) => {
-  const { body, state, calls } = setup(t, 'singMemory', { settings: { vocalRange: { low: 20, high: 30 } } });
-  assert.match(body.querySelector('.ch-instructions').textContent, /range needs to be set/);
+test('an unsupported saved singing range falls back to the starter notes and scores nothing by itself', (t) => {
+  const { body, state, calls } = setup(t, 'singMemory', { settings: { vocalRange: { low: 20, high: 30 }, micCalibrated: true } });
+  assert.match(body.querySelector('.ch-instructions').innerHTML, /whichever octave/);
+  assert.match(body.querySelector('.ch-instructions').innerHTML, /[A-G](♯|♭|#|b)?[45]/);
   assert.equal(calls.notes.length, 0);
   assert.equal(state.stats.singMemory.rounds, 0);
 });

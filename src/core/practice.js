@@ -28,8 +28,8 @@ export const DETECTOR_MIDI_HIGH = freqToMidiRounded(PITCH_DEFAULTS.maxFreq); // 
 // The effective singing span for practice targets: the player's saved
 // vocalRange clamped to the Sing It Back challenge's floor/ceiling (45..96),
 // the note table, and the detector span above. Null when the saved range is
-// missing or invalid — callers then ask the player to set one (same as the
-// Sing It Back challenge) instead of inventing a range.
+// missing or invalid — core/comfort.js then uses the starter notes, so no game
+// ever requires a player to measure their voice.
 export function singRange(settings) {
   const r = settings?.vocalRange;
   if (!r || !Number.isInteger(r.low) || !Number.isInteger(r.high) || r.low > r.high) return null;

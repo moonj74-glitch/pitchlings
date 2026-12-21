@@ -2,6 +2,7 @@
 // overlays over the music park. Every round records stats; success earns a creature
 // (rarity rolled from performance) plus resources.
 import { BOTH_NAMES, SHARP_NAMES, FLAT_NAMES, midiToName, midiToFreq, analyzeFreq, centsBetween, clampMidi } from '../core/notes.js';
+import { comfortRange, centsAnyOctave, ANY_OCTAVE_NOTE } from '../core/comfort.js';
 import { INSTRUMENTS } from '../audio/engine.js';
 import { difficultyLevel, recordRound, recordAttempt, getStats, accuracy, avgResponseMs } from './stats.js';
 import { rollRarity, awardForPerformance, addCreature, checkAchievements, ACHIEVEMENTS, RARITY_MULTIPLIER } from './rewards.js';
@@ -750,28 +751,18 @@ export function startChallenge(creature, ctx) {
   // ================= SINGING (mic) =================
   async function runSing(instr, fb, fromMemory) {
     const lifetime = roundScope;
-    const range = state.settings.vocalRange;
-    const lo = Math.max(45, range?.low), hi = Math.min(96, range?.high);
-    if (!Number.isInteger(lo) || !Number.isInteger(hi) || lo > hi) {
-      instr.textContent = 'Your singing range needs to be set before this challenge. No round has been scored.';
-      const settings = el('button', 'ch-btn primary', '🎙️ Set a comfortable singing range');
-      settings.onclick = () => {
-        if (!lifetime.active) return;
-        onClose();
-        ctx.openMicDialog?.();
-      };
-      body.appendChild(settings);
-      return;
-    }
+    // Starter notes (any octave counts) until the player chooses to set a personal range; never a refusal.
+    const range = comfortRange(state.settings);
+    const { low: lo, high: hi } = range;
     const target = lo + Math.floor(Math.random() * (hi - lo + 1));
     const levelHold = SING_HOLD_MS[level - 1] ?? 1000;
 
     instr.innerHTML = fromMemory
       ? `<small class="ch-round">Round ${roundIdx + 1}/${rounds} · Level ${level}</small>
          <b class="ch-do">Sing <span style="font-size:30px;color:#ffd166">${midiToName(target, 'both')}</span> from memory.</b>
-         <small>No note is played first. Hold it steady.</small>`
+         <small>No note is played first. Hold it steady.${range.personal ? '' : ` ${ANY_OCTAVE_NOTE}`}</small>`
       : `<small class="ch-round">Round ${roundIdx + 1}/${rounds} · Level ${level}</small>
-         <b class="ch-do">Listen, then sing it back.</b><small>Hold the note steady.</small>`;
+         <b class="ch-do">Listen, then sing it back.</b><small>Hold the note steady.${range.personal ? '' : ` ${ANY_OCTAVE_NOTE}`}</small>`;
     say(instr, fromMemory ? `Sing ${midiToName(target, 'both')} from memory. Hold it steady.` : 'Listen, then sing it back. Hold the note steady.');
 
     const hearBtn = el('button', 'play-btn', '▶ Hear the note');
@@ -889,7 +880,8 @@ export function startChallenge(creature, ctx) {
         }
         voicedFrames++;
         voicedMs += dt;
-        const cents = centsBetween(targetFreq, p.rawFreq);
+        const exact = centsBetween(targetFreq, p.rawFreq);
+        const cents = range.personal ? exact : centsAnyOctave(exact);
         const clamped = Math.max(-100, Math.min(100, cents));
         needle.style.left = `${50 + clamped / 2}%`;
         const inTune = Math.abs(cents) <= SING_TOL_CENTS;

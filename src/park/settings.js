@@ -12,10 +12,10 @@ export function renderSettings(body, ctx) {
     <section class="set-group">
       <h3>Sound and singing</h3>
       <div class="set-row"><button type="button" class="ch-btn" id="set-sound">${state.settings.muted ? '🔇 Sound is off — turn on' : '🔊 Sound is on — turn off'}</button></div>
-      <div class="set-row"><button type="button" class="ch-btn" id="set-mic">🎙️ Microphone and comfortable singing range</button></div>
+      <div class="set-row"><button type="button" class="ch-btn" id="set-mic">🎙️ Microphone and singing notes</button></div>
       <p class="set-note"><b>Cents</b> measure how close a sung or tuned note is. 100 cents is one piano key (a half step).
         The singing meter counts you in tune within 50 cents. Sharp means a little too high, flat a little too low.
-        Your microphone is used only on this device; nothing is recorded or sent anywhere.</p>
+        You never have to set a singing range: the starter notes count in any octave. Your microphone is used only on this device; nothing is recorded or sent anywhere.</p>
     </section>
     <section class="set-group">
       <h3>Tap timing</h3>
