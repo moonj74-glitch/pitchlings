@@ -4,6 +4,7 @@
 // right drum (or J key). Practice can rehearse each hand alone.
 import { el, button, tapPad, heardAt, stamp, advanced, instruct } from './kit.js';
 import { polyGrid, scorePoly } from './logic.js';
+import { tapTime } from '../../core/tapTime.js';
 
 function round(stage, r) {
   const { engine } = r;
@@ -38,8 +39,8 @@ function round(stage, r) {
   pads.classList.add('hidden');
   const onKey = (e) => {
     if (e.repeat || !listening) return;
-    if (e.key === 'f' || e.key === 'F') { engine.playNote(45, { instrument: 'pluck', dur: 0.16, gain: 0.5 }); leftTaps.push(performance.now() - latency); left.classList.add('hit'); setTimeout(() => left.classList.remove('hit'), 90); }
-    if (e.key === 'j' || e.key === 'J') { engine.playTick({ high: true, gain: 0.4 }); rightTaps.push(performance.now() - latency); right.classList.add('hit'); setTimeout(() => right.classList.remove('hit'), 90); }
+    if (e.key === 'f' || e.key === 'F') { engine.playNote(45, { instrument: 'pluck', dur: 0.16, gain: 0.5 }); leftTaps.push(tapTime(e) - latency); left.classList.add('hit'); setTimeout(() => left.classList.remove('hit'), 90); }
+    if (e.key === 'j' || e.key === 'J') { engine.playTick({ high: true, gain: 0.4 }); rightTaps.push(tapTime(e) - latency); right.classList.add('hit'); setTimeout(() => right.classList.remove('hit'), 90); }
   };
   document.addEventListener('keydown', onKey);
   r.scope.onCleanup(() => document.removeEventListener('keydown', onKey));

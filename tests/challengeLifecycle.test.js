@@ -298,6 +298,28 @@ test('rhythm count-in and timers start only after successful output resume', asy
   assert.match(f.body.querySelector('.tap-pad').textContent, /Your turn/);
 });
 
+// The page is busy, so each tap reaches the game late by a different amount. The finger kept perfect time.
+for (const [stamped, name] of [[true, 'is scored by when the finger landed'], [false, 'without a time stamp is scored as before']]) {
+  test(`an even tap-back delivered late ${name}`, async (t) => {
+    const f = setup(t, 'rhythm', { rounds: 2 });
+    f.body.querySelector('.play-btn').click();
+    const pad = f.body.querySelector('.tap-pad');
+    while (!/Your turn/.test(pad.textContent)) f.clock.tick(50);
+    const heard = f.calls.ticks.slice(4).map((x) => x.when * 1000); // after the four-beat count-in
+    const start = f.clock.now() + 500;
+    const late = [0, 190, 10, 180, 0, 170, 20, 190];
+    heard.forEach((h, i) => {
+      const at = start + h - heard[0];
+      f.clock.tick(at + late[i] - f.clock.now());
+      pad.dispatch('pointerdown', stamped ? { timeStamp: at } : {});
+    });
+    assert.ok(heard.length >= 4);
+    const score = Number(f.body.querySelector('.ch-feedback').textContent.match(/score (\d+)%/)[1]);
+    if (stamped) assert.equal(score, 100); else assert.ok(score < 80, `score ${score}`);
+    assert.equal(f.state.stats.rhythm.rounds, 1);
+  });
+}
+
 test('rhythm with a stalled reference clock offers unscored replay rather than tap-back', (t) => {
   const audio = { state: 'running', currentTime: 0 };
   const f = setup(t, 'rhythm', { configureEngine(engine) { engine.ctx = audio; } });

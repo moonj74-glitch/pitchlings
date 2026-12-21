@@ -1,3 +1,19 @@
+# Pitchlings — a tap counts from when it landed (candidate, December 21, 2026)
+
+Branch `claude/prg-r5-pitchlings-tap-time`, from the frozen Round 5 candidate `a7a386d`. Not merged, not published.
+
+- **The fault:** every drum game read the clock when the page got round to handling a tap. When the page paused, a tap on the
+  beat was scored as late. Now the browser's own time for the tap is used (`src/core/tapTime.js`). If a browser gives no time,
+  or one that makes no sense, the old way is used.
+- **Where:** all tap pads, both keys of the two-hand drums, the original Rhythm challenge and the tap timing check.
+- **Not changed:** what counts as a pass, the lessons, the saved-game format and any saved tap allowance. Checking tap timing
+  again is a choice; Settings says so under a saved allowance.
+- **Not tested here:** a real iPhone or iPad. That needs a person: play Keep the beat and the two-hand drums.
+- **Older, not changed:** holding Space or Enter past the last tap of a round presses the button that appears, so the result
+  is skipped. `a7a386d` does it too.
+
+---
+
 # Pitchlings — GAME DAY v1: the Bandstand and the 3D garden (on v0.7.0)
 
 Dates: November 24 – December 4, 2026. Same branch, `claude/adoring-bell-qnl0a6`, on top of

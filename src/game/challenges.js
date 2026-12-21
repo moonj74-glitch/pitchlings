@@ -3,6 +3,7 @@
 // (rarity rolled from performance) plus resources.
 import { BOTH_NAMES, SHARP_NAMES, FLAT_NAMES, midiToName, midiToFreq, analyzeFreq, centsBetween, clampMidi } from '../core/notes.js';
 import { comfortRange, centsAnyOctave, ANY_OCTAVE_NOTE } from '../core/comfort.js';
+import { tapTime } from '../core/tapTime.js';
 import { INSTRUMENTS } from '../audio/engine.js';
 import { difficultyLevel, recordRound, recordAttempt, getStats, accuracy, avgResponseMs } from './stats.js';
 import { rollRarity, awardForPerformance, addCreature, checkAchievements, ACHIEVEMENTS, RARITY_MULTIPLIER } from './rewards.js';
@@ -712,7 +713,7 @@ export function startChallenge(creature, ctx) {
         retryPlayback();
         return;
       }
-      const t = performance.now() - (state.settings.inputLatencyMs || 0);
+      const t = Math.max(tapTimes.at(-1) ?? -Infinity, tapTime(e) - (state.settings.inputLatencyMs || 0));
       tapTimes.push(t);
       pad.classList.add('hit');
       playback.later(() => pad.classList.remove('hit'), 90);

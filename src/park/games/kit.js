@@ -1,4 +1,6 @@
 // Small DOM + timing helpers shared by the park games.
+import { tapTime } from '../../core/tapTime.js';
+
 export function el(tag, cls, html) {
   const e = document.createElement(tag);
   if (cls) e.className = cls;
@@ -21,23 +23,26 @@ export function button(label, cls = 'ch-btn', onClick) {
 }
 
 // A big tap pad: pointer and keyboard (Space / Enter) both work. onDown gets
-// the event time (performance.now(), minus the player's latency setting).
+// the moment of the tap itself (core/tapTime.js, on the performance.now()
+// clock), minus the player's latency setting. Times never run backwards.
 export function tapPad(label, { onDown, onUp, latencyMs = 0, cls = '' } = {}) {
   const pad = el('div', `tap-pad game-pad ${cls}`, label);
   pad.tabIndex = 0;
   pad.setAttribute('role', 'button');
   let down = false;
+  let last = -Infinity;
+  const at = (e) => { last = Math.max(last, tapTime(e)); return last - latencyMs; };
   const press = (e) => {
     if (down) return;
     down = true;
     pad.classList.add('hit');
-    onDown?.(performance.now() - latencyMs, e);
+    onDown?.(at(e), e);
   };
   const release = (e) => {
     if (!down) return;
     down = false;
     pad.classList.remove('hit');
-    onUp?.(performance.now() - latencyMs, e);
+    onUp?.(at(e), e);
   };
   pad.addEventListener('pointerdown', (e) => {
     e.preventDefault();

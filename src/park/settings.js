@@ -21,7 +21,7 @@ export function renderSettings(body, ctx) {
       <h3>Tap timing</h3>
       <p class="set-note">Headphones (Bluetooth especially) play sound a little late, which can make rhythm games feel unfair.
         Tap along with a steady click for ten seconds and the games will allow for it.
-        Now: <b id="set-lat-now">${latencyText(state.settings.inputLatencyMs)}</b>.</p>
+        Now: <b id="set-lat-now">${latencyText(state.settings.inputLatencyMs)}</b>.${state.settings.inputLatencyMs ? ' Your saved allowance still works. If drum games feel a little early or late, you can check again; you never have to.' : ''}</p>
       <div class="set-row">
         <button type="button" class="ch-btn" id="set-lat">🎧 Check my tap timing</button>
         ${state.settings.inputLatencyMs ? '<button type="button" class="ch-btn" id="set-lat-reset">Reset to none</button>' : ''}
