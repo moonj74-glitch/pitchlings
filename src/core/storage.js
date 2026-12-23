@@ -61,17 +61,49 @@ export function freshChallengeStats() {
   return { attempts: 0, successes: 0, rounds: 0, correct: 0, assisted: 0, totalResponseMs: 0, bestStreak: 0, streak: 0 };
 }
 
+// A save this version can't read (cut short by a crash or a full disk) is set aside
+// under DAMAGED_PREFIX + time before a new game can be saved over it, so it can be
+// recovered by hand. If the copy can't be made, saving over that save is refused.
+export const DAMAGED_PREFIX = `${SAVE_KEY}.damaged.`;
+const unreadableNotSetAside = new WeakMap(); // store -> the unreadable text that is still the only copy
+
+function setAside(store, raw) {
+  try {
+    const key = `${DAMAGED_PREFIX}${Date.now()}`;
+    store.setItem(key, raw);
+    if (store.getItem(key) === raw) return true;
+  } catch { /* fall through: keep the original in place */ }
+  unreadableNotSetAside.set(store, raw);
+  return false;
+}
+
 export function loadState(backend) {
+  let store;
+  let raw;
   try {
     // Accessing the localStorage property itself can throw (for example when
     // storage is disabled). Keep that access inside the same safety boundary.
-    const store = backend ?? globalThis.localStorage;
+    store = backend ?? globalThis.localStorage;
     if (!store) return defaultState();
-    const raw = store.getItem(SAVE_KEY);
-    if (!raw) return defaultState();
-    const parsed = JSON.parse(raw);
+    raw = store.getItem(SAVE_KEY);
+  } catch {
+    return defaultState();
+  }
+  if (!raw) return defaultState();
+  let parsed;
+  try {
+    parsed = JSON.parse(raw);
+  } catch {
+    parsed = undefined;
+  }
+  if (!isRecord(parsed)) {
+    setAside(store, raw);
+    return defaultState();
+  }
+  try {
     return migrate(parsed);
   } catch {
+    setAside(store, raw);
     return defaultState();
   }
 }
@@ -80,6 +112,11 @@ export function saveState(state, backend) {
   try {
     const store = backend ?? globalThis.localStorage;
     if (!store) return false;
+    if (unreadableNotSetAside.has(store)) {
+      // The unreadable save could not be copied aside; never write over the only copy.
+      if (store.getItem(SAVE_KEY) === unreadableNotSetAside.get(store)) return false;
+      unreadableNotSetAside.delete(store);
+    }
     store.setItem(SAVE_KEY, JSON.stringify(state));
     return true;
   } catch {
