@@ -53,6 +53,15 @@ jobs:
         run: |
           export NODE_PATH="$RUNNER_TEMP/tools/node_modules"
           npm run e2e
+      - name: Show why a check needed a look
+        if: failure()
+        run: |
+          for f in e2e/out/*.log; do
+            if grep -qE '^(FAILED|CRASH|FAIL )|✗|"errors": *\[ *"|errors \["' "$f"; then
+              echo "===== $f (last 60 lines) ====="
+              tail -n 60 "$f"
+            fi
+          done
       - name: Keep the logs and screenshots
         if: always()
         uses: actions/upload-artifact@v7
@@ -60,3 +69,30 @@ jobs:
           name: e2e-out
           path: e2e/out
           retention-days: 14
+  # A short second look at the two scripts that needed a look on the first full run (2026-12-23),
+  # so a slow machine can be told apart from a real fault without waiting an hour.
+  browser-recheck:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - run: npm ci
+      - run: npm run build
+      - name: Test browser (kept outside the game folder)
+        run: |
+          npm install --prefix "$RUNNER_TEMP/tools" playwright@1.63.0
+          "$RUNNER_TEMP/tools/node_modules/.bin/playwright" install --with-deps chromium
+      - name: Journey and new-player checks only
+        run: |
+          export NODE_PATH="$RUNNER_TEMP/tools/node_modules"
+          npm run e2e -- journey newplayer
+      - name: Show why a check needed a look
+        if: failure()
+        run: |
+          for f in e2e/out/*.log; do
+            echo "===== $f (last 80 lines) ====="
+            tail -n 80 "$f"
+          done
