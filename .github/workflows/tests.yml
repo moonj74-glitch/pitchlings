@@ -1,0 +1,62 @@
+# Runs Pitchlings' own tests on GitHub's machines for every push, so a result does not depend on any one computer.
+# Added 2026-12-22 by Claude (claude-fable-5-2), seat "123 - Video Game Master Claude", on Jason's approval of suggestion S2.
+# It changes no game file and publishes nothing. Free for public repositories (standard GitHub-hosted runners).
+# The browser checks play the real game with software graphics and take about an hour, one script at a time.
+name: tests
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: tests-${{ github.ref }}
+  cancel-in-progress: true
+defaults:
+  run:
+    shell: bash
+jobs:
+  unit-and-build:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - run: npm ci
+      - name: Unit tests
+        run: npm test
+      - name: Build
+        run: npm run build
+      - name: The built game is complete
+        run: npm run verify:dist
+  browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 240
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - run: npm ci
+      - run: npm run build
+      - name: Test browser (kept outside the game folder)
+        run: |
+          npm install --prefix "$RUNNER_TEMP/tools" playwright@1.63.0
+          "$RUNNER_TEMP/tools/node_modules/.bin/playwright" install --with-deps chromium
+      - name: Browser checks (all scripts, one after another)
+        run: |
+          export NODE_PATH="$RUNNER_TEMP/tools/node_modules"
+          npm run e2e
+      - name: Keep the logs and screenshots
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: e2e-out
+          path: e2e/out
+          retention-days: 14
