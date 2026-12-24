@@ -13,8 +13,8 @@ import { UI } from '../src/ui/ui.js';
 import { installDom, installClock, fakeTracker } from './helpers/challengeDom.js';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
-const html = readFileSync(`${root}index.html`, 'utf8');
-const main = readFileSync(`${root}src/main.js`, 'utf8');
+const html = readFileSync(`${root}index.html`, 'utf8').replace(/\r\n/g, '\n');
+const main = readFileSync(`${root}src/main.js`, 'utf8').replace(/\r\n/g, '\n');
 
 // ---------- Z.ai #4: two open tabs ----------
 test('another tab writing or clearing the save is noticed', () => {
@@ -104,6 +104,6 @@ test('the page has nothing the policy would block: no inline scripts or inline e
 test('a noscript message on the title screen, and one theme colour', () => {
   assert.match(html, /<noscript>[\s\S]*Pitchlings needs JavaScript[\s\S]*<\/noscript>/);
   const page = html.match(/<meta name="theme-color" content="([^"]+)"/)[1];
-  const manifest = JSON.parse(readFileSync(`${root}public/manifest.webmanifest`, 'utf8'));
+  const manifest = JSON.parse(readFileSync(`${root}public/manifest.webmanifest`, 'utf8').replace(/\r\n/g, '\n'));
   assert.equal(manifest.theme_color, page);
 });

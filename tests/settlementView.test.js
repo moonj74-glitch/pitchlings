@@ -9,7 +9,7 @@ import { TW, TH, VB, tileCenter, tilePoly, nearestCell, isTap, acceptClick } fro
 import { GRID } from '../src/game/settlement.js';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
-const css = readFileSync(`${root}styles.css`, 'utf8');
+const css = readFileSync(`${root}styles.css`, 'utf8').replace(/\r\n/g, '\n');
 
 test('tile geometry gives comfortable touch targets at the rendered size', () => {
   assert.ok(TW >= 88, `tile width ${TW} should be >= 88 svg px (renders >= 88 css px)`);

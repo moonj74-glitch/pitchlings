@@ -8,8 +8,8 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
-const css = readFileSync(`${root}styles.css`, 'utf8');
-const html = readFileSync(`${root}index.html`, 'utf8');
+const css = readFileSync(`${root}styles.css`, 'utf8').replace(/\r\n/g, '\n');
+const html = readFileSync(`${root}index.html`, 'utf8').replace(/\r\n/g, '\n');
 
 function block(selector) {
   // match the selector only at a rule boundary (avoids .ws-quest matching .ws-quests)

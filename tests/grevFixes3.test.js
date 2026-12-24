@@ -14,7 +14,7 @@ import { UI } from '../src/ui/ui.js';
 import { Element, installDom, installClock } from './helpers/challengeDom.js';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
-const read = (p) => readFileSync(`${root}${p}`, 'utf8');
+const read = (p) => readFileSync(`${root}${p}`, 'utf8').replace(/\r\n/g, '\n');
 
 const played = () => {
   const s = defaultState();
