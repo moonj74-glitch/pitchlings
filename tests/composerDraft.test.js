@@ -33,14 +33,18 @@ test('PL-2: a damaged or hostile draft is dropped, never trusted', () => {
 });
 
 test('PL-2: the Composer keeps the song when it closes or the page is hidden, and brings it back', () => {
-  assert.match(src, /const cleanup = \(\) => \{\n\s+keep\(\);/, 'closing (Escape, the close button) must keep the song first');
+  assert.match(src, /const cleanup = \(\) => \{\r?\n\s+keep\(\);/, 'closing (Escape, the close button) must keep the song first');
   assert.match(src, /const onVis = \(\) => \{ if \(document\.hidden\) pause\(\); \}/, 'hiding the page must pause, not close');
   assert.match(src, /songFromDraft\(state\.composerDraft, performers\)/, 'opening must bring the kept song back');
-  assert.doesNotMatch(main, /closeGame\(\);\n\s+closeComposer\(\);/, 'switching apps must not close the Composer');
+  assert.doesNotMatch(main, /closeGame\(\);\r?\n\s+closeComposer\(\);/, 'switching apps must not close the Composer');
 });
 
 test('PL-4: the Composer says a song is saved only when the save really happened', () => {
   assert.match(src, /const kept = ctx\.persist \? ctx\.persist\(\)/, 'Save song must check the real save result');
   assert.match(src, /if \(kept\) ctx\.toast/, '"saved" is said only when it was');
   assert.match(main, /const gameCtx = \{[\s\S]{0,80}persist,/, 'the games get the real save result');
+});
+
+test('the "song is back" message is shown once, not twice in a row (PC seat, night run 2)', () => {
+  assert.match(src, /Date\.now\(\) - backToastAt > 4000/);
 });

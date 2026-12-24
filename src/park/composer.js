@@ -17,6 +17,7 @@ const PAGE = 2 * BAR; // two bars on screen at a time
 // Who can perform: befriended creatures; until then two guest performers (song.js).
 
 let active = null;
+let backToastAt = 0; // when "Your song in progress is back." was last shown (shown once, not twice in a row)
 export function closeComposer() {
   if (!active) return;
   const a = active;
@@ -74,7 +75,11 @@ export function openComposer({ activity, ctx }) {
   let song = kept ?? blank();
   let page = 0;
   let playing = null;
-  if (kept && kept.melody.some((x) => x != null)) ctx.toast?.('Your song in progress is back.', 'good');
+  // The PC seat saw this message twice when the Composer was opened again: show it once per few seconds.
+  if (kept && kept.melody.some((x) => x != null) && Date.now() - backToastAt > 4000) {
+    backToastAt = Date.now();
+    ctx.toast?.('Your song in progress is back.', 'good');
+  }
 
   function blank() {
     return { id: null, name: 'My song', melody: Array(STEPS).fill(null), chords: ['I', 'IV', 'V', 'I'], bpm: 100, voices: [performers[0], performers[1] ?? performers[0]] };
