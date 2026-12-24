@@ -22,7 +22,7 @@ const ALL = [
   ['sound'], ['starfall', 'portrait'], ['starfall', 'se'], ['starfall', 'landscape'],
   ['fold', 'portrait'], ['fold', 'se'], ['fold', 'landscape'],
   ['modes', '390', '844'], ['regression'], ['stations'], ['journey'],
-  ['phone', 'portrait'], ['phone', 'landscape'], ['phone', 'se'], ['keyboard'], ['key-release'], ['comfort'], ['answer'], ['timing'], ['tap-time'], ['held-key'], ['perf'], ['offline'], ['jam'], ['bandstand'],
+  ['phone', 'portrait'], ['phone', 'landscape'], ['phone', 'se'], ['keyboard'], ['key-release'], ['comfort'], ['answer'], ['timing'], ['tap-time'], ['held-key'], ['perf'], ['offline'], ['jam'], ['bandstand'], ['two-windows'],
 ];
 const wanted = process.argv.slice(2);
 const list = wanted.length ? ALL.filter(([n]) => wanted.includes(n)) : ALL;

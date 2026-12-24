@@ -105,6 +105,8 @@ test('zoom is allowed on menus and reading screens, never on gameplay surfaces',
   assert.equal(rule('.tap-pad'), 'pan-y');
   assert.equal(rule('.w-canvas'), 'none');
   assert.match(rule('#world-view'), /^none$/);
+  // Double-tap zoom stays off on controls (WCAG 1.4.4, GREV PL-12).
+  assert.match(css, /button, \.ch-btn, \.file-btn \{ touch-action: manipulation; \}/);
 });
 
 test('circle of fifths wheel is large enough on a phone', () => {

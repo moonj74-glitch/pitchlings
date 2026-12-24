@@ -6,6 +6,20 @@ import { midiToFreq } from '../core/notes.js';
 
 export const INSTRUMENTS = ['piano', 'flute', 'bell', 'pluck', 'voice', 'click'];
 
+// iPhone/iPad: without an audio session type, Web Audio follows the ring/silent
+// switch and a phone on silent plays nothing. 'playback' lets the game sound
+// like a media app; the microphone switches to 'play-and-record' while it runs.
+// Browsers without navigator.audioSession ignore this. Never throws.
+export function setAudioSession(type) {
+  try {
+    const session = globalThis.navigator?.audioSession;
+    if (session && session.type !== type) session.type = type;
+    return !!session;
+  } catch {
+    return false;
+  }
+}
+
 export class AudioEngine {
   constructor() {
     this.ctx = null;
@@ -23,6 +37,7 @@ export class AudioEngine {
     }
     const AC = window.AudioContext || window.webkitAudioContext;
     if (!AC) return false;
+    setAudioSession('playback');
     this.ctx = new AC();
     this.master = this.ctx.createGain();
     this.master.gain.value = this.muted ? 0 : 0.9;

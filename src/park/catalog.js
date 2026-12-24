@@ -129,7 +129,7 @@ export const ACTIVITIES = [
     teaches: 'Build major, minor and pentatonic scales from whole and half steps.',
     modes: [m('scales', 'Build a scale', { game: 'scales' })] },
   { id: 'mode-lanterns', zone: 'scale-caverns', title: 'Mode Lanterns', icon: '🏮', engine: 'game',
-    teaches: 'Raise or lower one lantern and hear a scale change colour into a new mode.',
+    teaches: 'Raise or lower lanterns a half step and hear a scale change colour into a new mode.',
     modes: [m('modes', 'Light the mode', { creature: 'dorian-grayfox', game: 'modes' })] },
 
   // ---------------- Composition Kingdom ----------------

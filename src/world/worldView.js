@@ -138,7 +138,7 @@ const lerpAngle = (a, b, k) => {
 
 export function createWorldView({ root, state, engine, isBefriended, onEnter, onDemo, onPosition, onTutorial, speak, starsFor = () => null }) {
   root.innerHTML = `
-    <canvas class="w-canvas" aria-label="The music world. Use the arrow keys or drag to walk along the paths."></canvas>
+    <canvas class="w-canvas" role="img" aria-label="The music world. Use the arrow keys or drag to walk along the paths."></canvas>
     <div class="w-hud">
       <div class="w-where" role="status" aria-live="polite"></div>
       <div class="w-ways" role="group" aria-label="Paths from here"></div>
@@ -260,7 +260,9 @@ export function createWorldView({ root, state, engine, isBefriended, onEnter, on
   // Phone landscape puts the card beside the view (the same rule as the stylesheet).
   const sideCard = typeof matchMedia === 'function' ? matchMedia('(orientation: landscape) and (max-height: 520px)') : { matches: false };
   // People who ask their device for less motion get no spinning and no camera lean.
-  const calm = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+  // Read live, so turning the setting on mid-game counts at once (GREV v3, Vibe C6).
+  const calmQuery = typeof matchMedia === 'function' ? matchMedia('(prefers-reduced-motion: reduce)') : null;
+  const calm = () => calmQuery?.matches === true;
   const pointNow = () => pointOf(pos);
   const isAwake = (def) => !def || isBefriended(def.id) || awakeOverride.has(def.id);
   for (const s of world.stations.values()) s.wasFriend = s.def ? isBefriended(s.def.id) : true;
@@ -488,7 +490,7 @@ export function createWorldView({ root, state, engine, isBefriended, onEnter, on
       // A hop on every note it plays.
       let since = Infinity;
       for (const w of p.onsets) { if (w > at) break; since = at - w; }
-      p.c.group.position.y = since < 0.22 && !calm ? Math.sin((since / 0.22) * Math.PI) * 0.3 : 0;
+      p.c.group.position.y = since < 0.22 && !calm() ? Math.sin((since / 0.22) * Math.PI) * 0.3 : 0;
     }
   }
 
@@ -686,7 +688,7 @@ export function createWorldView({ root, state, engine, isBefriended, onEnter, on
       if (s.def) {
         const celebrating = (s.celebrateUntil ?? 0) > now;
         const g = s.creature.group;
-        g.rotation.y = celebrating && !calm ? g.rotation.y + dt * 9 : lerpAngle(g.rotation.y, d < 8 ? Math.atan2(p.x - s.pos.x, p.z - s.pos.z) : s.homeYaw, dt * 5);
+        g.rotation.y = celebrating && !calm() ? g.rotation.y + dt * 9 : lerpAngle(g.rotation.y, d < 8 ? Math.atan2(p.x - s.pos.x, p.z - s.pos.z) : s.homeYaw, dt * 5);
         g.position.y = 0.44 + (celebrating ? Math.abs(Math.sin(t * 9)) * 0.5
           : (s.waveUntil ?? 0) > now ? Math.abs(Math.sin(t * 11)) * 0.18
             : (s.singUntil ?? 0) > now ? Math.abs(Math.sin(t * 6)) * 0.06 : 0);
@@ -736,7 +738,7 @@ export function createWorldView({ root, state, engine, isBefriended, onEnter, on
     const up = (portrait ? 9.6 : 6.8) * zoom;
     const fx = nearStation ? p.x + (nearStation.focus.x - p.x) * 0.45 : p.x;
     const fz = nearStation ? p.z + (nearStation.focus.z - p.z) * 0.45 : p.z;
-    const lead = moving && !calm ? 2.4 : 0;
+    const lead = moving && !calm() ? 2.4 : 0;
     const ka = Math.min(1, dt * (moving ? 1.8 : 4.5)); // lean in gently, come to rest promptly
     ahead.x += ((stepLen ? dx / stepLen : 0) * lead - ahead.x) * ka;
     ahead.z += ((stepLen ? dz / stepLen : 0) * lead - ahead.z) * ka;
@@ -899,7 +901,8 @@ export function createWorldView({ root, state, engine, isBefriended, onEnter, on
 
   return {
     show() { root.classList.remove('hidden'); visible = true; last = performance.now(); lastSize = ''; if (!raf) raf = requestAnimationFrame(frame); },
-    hide() { root.classList.add('hidden'); visible = false; keys.clear(); audio.update(false, performance.now()); },
+    // Stop the frame loop while hidden (the 2D garden): no 60 Hz wake-ups. show() restarts it.
+    hide() { root.classList.add('hidden'); visible = false; keys.clear(); audio.update(false, performance.now()); cancelAnimationFrame(raf); raf = 0; },
     refresh,
     quiet: goQuiet,
     perform,

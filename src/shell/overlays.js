@@ -5,6 +5,7 @@
 // Presentation only — it watches the overlays' existing `hidden` class.
 
 const FOCUSABLE = 'button:not([disabled]), [href], select, input, [tabindex]:not([tabindex="-1"])';
+const TAB_STOPS = 'button:not([disabled]), [href], select:not([disabled]), input:not([disabled]), textarea:not([disabled]), summary, [tabindex]:not([tabindex="-1"])';
 
 export function topOverlay(overlays) {
   const open = overlays.filter((o) => !o.classList.contains('hidden'));
@@ -22,6 +23,22 @@ export function restoreKey(el) {
   }
   return el.id ? `#${el.id}` : null;
 }
+
+// Tab and Shift+Tab stay inside the open dialog, also where a browser has no
+// `inert` (GREV v3, Vibe C8). Returns the control to move to, or null to let
+// the browser move focus as usual.
+// `inside` says whether focus is already somewhere in the dialog.
+export function trapTarget(focusables, active, shift, inside = false) {
+  const list = focusables.filter(Boolean);
+  if (!list.length) return null;
+  const i = list.indexOf(active);
+  if (i === -1) return inside ? null : (shift ? list[list.length - 1] : list[0]);
+  if (shift && i === 0) return list[list.length - 1];
+  if (!shift && i === list.length - 1) return list[0];
+  return null;
+}
+
+const shown = (el) => !el.closest?.('.hidden') && el.getClientRects?.().length !== 0;
 
 export function installOverlayFocus({ overlays, background }) {
   let returnTo = null;
@@ -46,6 +63,14 @@ export function installOverlayFocus({ overlays, background }) {
   const mo = new MutationObserver(sync);
   for (const o of overlays) mo.observe(o, { attributes: true, attributeFilter: ['class'] });
   document.addEventListener('keydown', (e) => {
+    if (e.key === 'Tab') {
+      const top = topOverlay(overlays);
+      if (!top) return;
+      const active = document.activeElement;
+      const target = trapTarget([...top.querySelectorAll(TAB_STOPS)].filter(shown), active, e.shiftKey, top.contains(active));
+      if (target) { e.preventDefault(); target.focus?.({ preventScroll: true }); }
+      return;
+    }
     if (e.key !== 'Escape') return;
     const top = topOverlay(overlays);
     const close = top?.querySelector('.close-btn, [data-escape]'); // PL-7: a box whose way out is a Done button

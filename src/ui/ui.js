@@ -35,6 +35,9 @@ export class UI {
     $('#btn-sound').onclick = () => ctx.toggleSound();
     $('#btn-mic').onclick = () => this.showMicDialog();
     $('#mic-overlay').addEventListener('click', (e) => { if (e.target.id === 'mic-overlay') this.closeMicDialog(); });
+    // ✖ in the dialog's header: the same close as Done, and the one Escape presses (overlays.js).
+    const micX = $('#mic-dialog-close');
+    if (micX) micX.onclick = () => this.closeMicDialog();
     $('#modal-close').onclick = () => this.setOverlayVisible('modal-overlay', false);
     $('#modal-overlay').addEventListener('click', (e) => { if (e.target.id === 'modal-overlay') this.setOverlayVisible('modal-overlay', false); });
   }
@@ -67,7 +70,10 @@ export class UI {
 
   toast(msg, cls = '') {
     const area = $('#toast-area');
-    const t = el('div', `toast ${cls}`, msg);
+    // Plain text only: no toast uses markup, and a name or number in one can
+    // never become HTML (GREV v3, Vibe C5).
+    const t = el('div', `toast ${cls}`);
+    t.textContent = String(msg);
     area.appendChild(t);
     setTimeout(() => { t.style.opacity = '0'; t.style.transition = 'opacity .4s'; }, 2600);
     setTimeout(() => t.remove(), 3100);

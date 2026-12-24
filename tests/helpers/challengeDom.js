@@ -79,7 +79,7 @@ export function installDom(t) {
     'challenge-overlay', 'ch-body', 'ch-title', 'ch-close',
     'btn-collection', 'col-close', 'btn-build', 'btn-cam-reset', 'btn-sound', 'btn-mic',
     'collection-overlay', 'collection-grid', 'collection-count', 'creature-detail',
-    'mic-overlay', 'mic-body', 'modal-overlay', 'modal-close', 'modal-title', 'modal-body',
+    'mic-overlay', 'mic-body', 'mic-dialog-close', 'modal-overlay', 'modal-close', 'modal-title', 'modal-body',
     'hud', 'res-shards', 'res-notes', 'objective-banner', 'toast-area', 'btn-interact',
     'compass', 'compass-arrow', 'compass-label',
   ];

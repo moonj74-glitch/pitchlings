@@ -3,7 +3,7 @@
 // lives in src/shell + src/art; rules live in src/game, src/park, src/core and
 // src/audio — so new art cannot break the learning.
 import { AudioEngine } from './audio/engine.js';
-import { loadState, saveState } from './core/storage.js';
+import { loadSave, saveState, SAVE_KEY, saveConflicted } from './core/storage.js';
 import { creatureById, CREATURES } from './game/data/creatures.js';
 import { migratePlacements } from './game/settlement.js';
 import { openTheory, closeTheory } from './ui/theory/index.js';
@@ -24,12 +24,17 @@ import { chunkyCreature } from './art/chunky.js';
 import { owns } from './game/settlement.js';
 import { TUTORIAL } from './world/follow.js';
 import { registerOffline } from './offline.js';
+import { backupDue, requestPersistentStorage, otherTabChangedSave } from './park/saveSafety.js';
 
 const $ = (s) => document.querySelector(s);
 
 // ---------- state ----------
 const engine = new AudioEngine();
-const state = loadState();
+const loaded = loadSave();
+const state = loaded.state;
+// A save that could not be read was copied aside first (storage.js). If even
+// the copy failed, never overwrite the original text this visit.
+const keepDamagedSave = loaded.status === 'damaged' && !loaded.kept;
 engine.muted = state.settings.muted;
 // Presentation migrations (documented in HANDOFF.md): old map / 3D stop ids
 // become park zones; world-coordinate placements map onto the garden grid.
@@ -41,10 +46,18 @@ let ui;
 let saveTimer = null;
 let warnedAboutSave = false;
 let savesFrozen = false; // set while a restored backup reloads the page
+// Another open tab or window of the game saved. From then on this page stops
+// saving, so it can never write its older progress over the newer save; a
+// reload picks up the latest (GREV v2, Z.ai #4).
+let otherTabSaved = false;
 function persist() {
-  if (savesFrozen) return true;
+  if (savesFrozen || keepDamagedSave || otherTabSaved) return true;
   const ok = saveState(state);
-  if (!ok && !warnedAboutSave) {
+  // This window was asleep while another one saved: nothing was written. Stop here too, and say so.
+  if (!ok && saveConflicted(state)) { stopForOtherTab(); return true; }
+  // Before Play the toast area is hidden, so a warning then would be lost;
+  // the play-time save after Play warns instead (GREV v2, Z.ai #15).
+  if (!ok && started && !warnedAboutSave) {
     warnedAboutSave = true;
     ui.toast('Saving is unavailable in this browser. Keep this tab open; progress may not survive reload.', 'bad');
   }
@@ -54,6 +67,10 @@ function save() {
   clearTimeout(saveTimer);
   saveTimer = setTimeout(persist, 150);
 }
+// Hooks the activities call while a panel is open. The world needs nothing
+// here (overlays make it inert and launch() quiets it). Double taps cannot
+// score twice: each challenge round is guarded by its own roundOpen/finished
+// flags (challenges.js finishRound; tests/noteIdFlow.test.js "double tap").
 const setFrozen = () => {};
 const setUIBlocked = () => {};
 const playCreatureDemo = (def) => { speech.cancel(); demo(engine, def); };
@@ -117,8 +134,18 @@ const park = createParkView({
   },
 });
 
+// Once there is a friend to lose, ask the browser to keep this site's storage
+// (Safari and others may otherwise clear it). Asked at most once per visit.
+let askedPersist = false;
+function protectSave() {
+  if (askedPersist || !state.collection.length) return;
+  askedPersist = true;
+  requestPersistentStorage().catch(() => {});
+}
+
 let cancelChallenge = null;
 function afterActivity() {
+  protectSave();
   const newly = checkTheoryCreatures(state);
   for (const id of newly) {
     const def = creatureById(id);
@@ -135,7 +162,7 @@ function afterActivity() {
 let world = null;
 const worldModule = import('./world/worldView.js').catch((err) => { console.error('3D world unavailable:', err); return null; });
 function walkTo(activityId) {
-  if (!world) return;
+  if (!world) { launch(activityId); return; } // no 3D world: open the activity directly
   closeAllSheets();
   if (document.body.classList.contains('in-settlement')) closeSettlement();
   const a = activityById(activityId);
@@ -183,12 +210,16 @@ function tutorialWin(modeId) {
   persist();
   ui.updateResources();
   ui.toast(`🎁 Penta gave you ${TUTORIAL.gift} ⭐ for your garden!`, 'good');
+  protectSave();
 }
 
 function closeAllSheets() {
   ui.setOverlayVisible('activities-overlay', false);
   ui.setOverlayVisible('collection-overlay', false);
   ui.setOverlayVisible('settings-overlay', false);
+  // The microphone dialog too, so it is never left open under an activity
+  // (closing it also stops the microphone; stopMic is safe to repeat).
+  if (!$('#mic-overlay').classList.contains('hidden')) ui.closeMicDialog();
 }
 
 // ---------- Home Settlement garden ----------
@@ -238,6 +269,7 @@ $('#dock-all').onclick = () => {
   closeAllSheets();
   renderActivityList($('#activities-body'), { isBefriended, starsFor, onLaunch: (id) => launch(id) });
   addJamCard($('#activities-body'));
+  addSafetyCard($('#activities-body'));
   ui.setOverlayVisible('activities-overlay', true);
 };
 // ---------- the mixed jam (a short mix of games you have already won) ----------
@@ -265,20 +297,34 @@ function addJamCard(container) {
   card.querySelector('button').onclick = startJam;
   container.prepend(card);
 }
+// A backup reminder on top of the list, only when one is due (saveSafety.js).
+function addSafetyCard(container) {
+  if (!backupDue(state)) return;
+  const card = document.createElement('section');
+  card.className = 'safe-card'; // not .jam-card: the jam e2e script clicks the first .jam-card
+  card.innerHTML = `<div class="jam-text"><b>💾 Keep your progress safe</b><small>${state.settings.lastBackupAt
+    ? 'You have new progress since your last backup.' : 'Make a backup so your friends are never lost.'}</small></div>
+    <button type="button" class="ch-btn primary">Back up</button>`;
+  card.querySelector('button').onclick = openSettings;
+  container.prepend(card);
+}
 // Places: every activity, grouped by region; choosing one walks there.
 function openPlaces() {
   closeAllSheets();
   $('#activities-title').textContent = '🧭 Places — choose one and walk there';
   renderActivityList($('#activities-body'), { isBefriended, starsFor, onLaunch: (id) => walkTo(id) });
   addJamCard($('#activities-body'));
+  addSafetyCard($('#activities-body'));
   ui.setOverlayVisible('activities-overlay', true);
 }
 $('#activities-close').onclick = () => ui.setOverlayVisible('activities-overlay', false);
-$('#btn-settings').onclick = () => {
+function openSettings() {
   closeAllSheets();
+  warnedAboutSave = false; // if saving still fails, say so again (GREV v2, Z.ai #11)
   renderSettings($('#settings-body'), settingsCtx);
   ui.setOverlayVisible('settings-overlay', true);
-};
+}
+$('#btn-settings').onclick = openSettings;
 $('#settings-close').onclick = () => ui.setOverlayVisible('settings-overlay', false);
 for (const id of ['activities-overlay', 'settings-overlay']) {
   $(`#${id}`).addEventListener('click', (e) => { if (e.target.id === id) ui.setOverlayVisible(id, false); });
@@ -340,6 +386,9 @@ const settingsCtx = {
   openMic: () => { ui.setOverlayVisible('settings-overlay', false); ui.showMicDialog(); },
   // A restored backup must not be overwritten by this page's own save on unload.
   freezeSaves: (frozen = true) => { savesFrozen = frozen; clearTimeout(saveTimer); },
+  // Shown in Settings (GREV v3, Vibe C1, C7).
+  otherTabSaved: () => otherTabSaved,
+  micStatus: () => ui?.micStatus,
 };
 
 // Overlays behave as modal dialogs: focus moves in, the park behind is inert,
@@ -433,6 +482,15 @@ $('#btn-start').onclick = async () => {
        <p>🎙️ Singing games use your microphone (processed only on this device — never recorded or sent anywhere).</p>
        <p style="opacity:.8">Progress saves automatically on this device. Make a backup any time in ⚙️ Settings. 💾</p>`);
   }
+  if (loaded.status === 'damaged') {
+    ui.modal('💾 Your save could not be read',
+      loaded.kept
+        ? `<p>The saved progress on this device was damaged, so the game started fresh.</p>
+           <p>A copy of the damaged save was kept. If you have a backup, restore it in ⚙️ <b>Settings</b>.</p>`
+        : `<p>The saved progress on this device was damaged, so the game started fresh.</p>
+           <p>To keep the damaged save as it is, <b>this visit will not be saved</b>. If you have a backup, restore it in ⚙️ <b>Settings</b>.</p>`);
+  }
+  if (otherTabSaved) showOtherTabNotice();
 };
 
 // ---------- persistence ----------
@@ -449,6 +507,27 @@ function suspendSession() {
   persist();
 }
 window.addEventListener('pagehide', suspendSession);
+// A second open copy of the game saved (GREV v2, Z.ai #4). Stop saving here
+// and say so once; the player keeps the other tab or reloads this one.
+window.addEventListener('storage', (e) => {
+  if (otherTabSaved || !otherTabChangedSave(e, SAVE_KEY)) return;
+  stopForOtherTab();
+});
+function stopForOtherTab() {
+  otherTabSaved = true;
+  clearTimeout(saveTimer);
+  if (!started) return; // the title screen has nothing to lose; Play shows the message
+  showOtherTabNotice();
+}
+function showOtherTabNotice() {
+  ui.modal('💾 Pitchlings is open somewhere else',
+    `<p>Your progress was just saved from another tab or window.</p>
+     <p>So nothing gets mixed up, <b>this tab has stopped saving</b>.</p>
+     <p>Keep playing in the other one, or reload here to carry on with the latest progress.</p>
+     <div class="kbd-row"><button class="ch-btn primary" id="other-tab-reload" type="button">🔄 Reload</button></div>`);
+  const b = document.getElementById('other-tab-reload');
+  if (b) b.onclick = () => location.reload();
+}
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) suspendSession();
   else if (started) engine.start().catch(() => {});
@@ -465,8 +544,18 @@ setInterval(() => {
 }, 10000);
 persist(); // write the migrated save once
 
-// Tiny debug handle used by the browser tests (no secrets).
-window.__pitchlings = { state, engine, park, settlement, launch, startJam, ui, version: '0.7.0-dev', zoneById, modeById, activityById, get world() { return world; } };
+// Tiny debug handle used by the browser tests (no secrets). Only in the dev
+// server, with ?test=1, or under browser automation (the e2e scripts), so the
+// public game does not hand its save and engine to the console.
+const APP_VERSION = typeof __APP_VERSION__ === 'string' ? __APP_VERSION__ : 'dev';
+const debugHandle = (() => {
+  try {
+    return !!import.meta.env?.DEV || navigator.webdriver === true || new URLSearchParams(location.search).get('test') === '1';
+  } catch { return false; }
+})();
+if (debugHandle) {
+  window.__pitchlings = { state, engine, park, settlement, launch, startJam, ui, version: APP_VERSION, zoneById, modeById, activityById, get world() { return world; } };
+}
 
 // Home-screen install and offline play (built game on https or localhost only).
 // (This module loads after the title screen, often after the page's load event.)

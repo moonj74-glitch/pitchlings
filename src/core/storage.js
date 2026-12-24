@@ -19,6 +19,7 @@ export function defaultState() {
       // 'guided' = practice with narrowing hints; 'unaided' = assessment, no hints ever.
       noteIdMode: 'guided',
       readAloud: false, // speak instructions and feedback (Web Speech, on this device)
+      lastBackupAt: 0,  // when a backup file or text was last made (ms; 0 = never). Added in GREV v1.
     },
     resources: { shards: 0, notes: 0 },
     collection: [], // [{ uid, speciesId, rarity, caughtAt, source, performance }]
@@ -68,45 +69,54 @@ export function freshChallengeStats() {
 export const DAMAGED_PREFIX = `${SAVE_KEY}.damaged.`;
 const unreadableNotSetAside = new WeakMap(); // store -> the unreadable text that is still the only copy
 
-function setAside(store, raw) {
+// PL-1: the exact stored text each loaded game was read from or last wrote. If the save holds anything else, another
+// window has saved since, and this one must not write over it. The 'storage' event in main.js notices that at once;
+// this catches the window that was asleep and never got the event.
+const lastSeen = new WeakMap(); // state -> text (null: nothing was saved)
+const conflicted = new WeakSet();
+export const saveConflicted = (state) => conflicted.has(state);
+const seenAs = (result, raw) => { lastSeen.set(result.state, raw); return result; };
+
+// Returns the name of the copy, or null when no exact copy could be made.
+function setAside(store, raw, now) {
   try {
-    const key = `${DAMAGED_PREFIX}${Date.now()}`;
+    const key = `${DAMAGED_PREFIX}${now}`;
     store.setItem(key, raw);
-    if (store.getItem(key) === raw) return true;
+    if (store.getItem(key) === raw) return key;
   } catch { /* fall through: keep the original in place */ }
   unreadableNotSetAside.set(store, raw);
-  return false;
+  return null;
 }
 
-export function loadState(backend) {
+// Load with a status: 'ok', 'new' (nothing saved), 'unavailable' (storage
+// blocked) or 'damaged' (saved text that does not read as a save). For a
+// damaged save, keptAs names the copy; kept is false if no copy could be made,
+// and then saving over the original is refused.
+export function loadSave(backend, now = Date.now()) {
   let store;
   let raw;
   try {
     // Accessing the localStorage property itself can throw (for example when
     // storage is disabled). Keep that access inside the same safety boundary.
     store = backend ?? globalThis.localStorage;
-    if (!store) return defaultState();
+    if (!store) return { state: defaultState(), status: 'unavailable' };
     raw = store.getItem(SAVE_KEY);
   } catch {
-    return defaultState();
+    return { state: defaultState(), status: 'unavailable' };
   }
-  if (!raw) return defaultState();
-  let parsed;
+  if (!raw) return seenAs({ state: defaultState(), status: 'new' }, raw ?? null);
   try {
-    parsed = JSON.parse(raw);
+    const parsed = JSON.parse(raw);
+    if (isRecord(parsed)) return seenAs({ state: migrate(parsed), status: 'ok' }, raw);
   } catch {
-    parsed = undefined;
+    // fall through: keep a copy of the unreadable text
   }
-  if (!isRecord(parsed)) {
-    setAside(store, raw);
-    return defaultState();
-  }
-  try {
-    return migrate(parsed);
-  } catch {
-    setAside(store, raw);
-    return defaultState();
-  }
+  const keptAs = setAside(store, raw, now);
+  return seenAs({ state: defaultState(), status: 'damaged', kept: keptAs !== null, keptAs }, raw);
+}
+
+export function loadState(backend) {
+  return loadSave(backend).state;
 }
 
 export function saveState(state, backend) {
@@ -118,7 +128,13 @@ export function saveState(state, backend) {
       if (store.getItem(SAVE_KEY) === unreadableNotSetAside.get(store)) return false;
       unreadableNotSetAside.delete(store);
     }
-    store.setItem(SAVE_KEY, JSON.stringify(state));
+    if (lastSeen.has(state) && (store.getItem(SAVE_KEY) ?? null) !== lastSeen.get(state)) {
+      conflicted.add(state);
+      return false;
+    }
+    const text = JSON.stringify(state);
+    store.setItem(SAVE_KEY, text);
+    if (lastSeen.has(state)) lastSeen.set(state, text);
     return true;
   } catch {
     return false;
@@ -201,6 +217,7 @@ export function migrate(parsed) {
     companion: isId(w.companion) ? w.companion : null, // the friend chosen to walk with the player
   };
   merged.settings.readAloud = settings.readAloud === true;
+  merged.settings.lastBackupAt = nonNegative(settings.lastBackupAt);
   merged.version = SAVE_VERSION;
   return merged;
 }

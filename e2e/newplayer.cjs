@@ -140,7 +140,8 @@ async function echoRound(p) {
 
   // 6. Walk to the garden from the card: Penta walks with you.
   await p.click('.w-prompt .wp-play');
-  await p.waitForTimeout(3500);
+  // Penta steps off its platform once the walk is under way; a slow computer needs longer than a fixed wait.
+  await p.waitForFunction(() => __pitchlings.world.companion?.visible, null, { timeout: 15000 }).catch(() => {});
   w = await W(p);
   const pt = await p.evaluate(() => __pitchlings.world.point);
   log('walking-together', { comp: w.comp, me: pt, gap: w.comp ? Math.hypot(w.comp.x - pt.x, w.comp.z - pt.z) : null, tut: w.tut });

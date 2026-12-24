@@ -2,6 +2,7 @@ import { defineConfig } from 'vite';
 import { createHash } from 'node:crypto';
 import { readdirSync, statSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { addCsp } from './scripts/csp.mjs';
 
 // Offline play: after the build, write sw.js listing every file the game needs.
 // Its cache name changes whenever any file changes, so a new version replaces
@@ -33,9 +34,19 @@ function offlineWorker() {
   };
 }
 
+// Content-Security-Policy for the built game only (GREV v2, Z.ai #5); the
+// policy and the page edit live in scripts/csp.mjs so tests can read them.
+function contentSecurityPolicy() {
+  return { name: 'pitchlings-csp', apply: 'build', transformIndexHtml: addCsp };
+}
+
+const pkg = JSON.parse(readFileSync('package.json', 'utf8'));
+
 export default defineConfig({
   base: './',
-  plugins: [offlineWorker()],
+  // The game's version, read from package.json (main.js shows it on the test handle).
+  define: { __APP_VERSION__: JSON.stringify(pkg.version) },
+  plugins: [offlineWorker(), contentSecurityPolicy()],
   build: {
     target: 'es2020',
     chunkSizeWarningLimit: 1200,

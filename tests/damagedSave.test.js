@@ -4,7 +4,7 @@
 // Jason's ruling on the shared save-protection kit, so no second approach is built here.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { loadState, saveState, SAVE_KEY, DAMAGED_PREFIX, defaultState } from '../src/core/storage.js';
+import { loadState, saveState, saveConflicted, SAVE_KEY, DAMAGED_PREFIX, defaultState } from '../src/core/storage.js';
 
 // Like the game's memoryBackend, plus length and key() so the tests can list what was set aside.
 function memoryBackend() {
@@ -87,7 +87,7 @@ test('P1: no save at all starts a new game with nothing set aside', () => {
   assert.deepEqual(asideKeys(store), []);
 });
 
-test('P2: two tabs - a stale tab must not erase newer progress', { todo: 'waits on the shared save-protection kit ruling (IDEA NOTE, Dec 22)' }, () => {
+test('PL-1: two tabs - a stale tab must not erase newer progress, even when it never heard of the other', () => {
   const store = memoryBackend();
   store.setItem(SAVE_KEY, JSON.stringify(defaultState()));
   const tabB = loadState(store);       // opened first
@@ -95,6 +95,8 @@ test('P2: two tabs - a stale tab must not erase newer progress', { todo: 'waits 
   tabA.resources.shards = 300;
   saveState(tabA, store);              // tab A earns progress
   tabB.settings.muted = true;
-  saveState(tabB, store);              // tab B changes a setting later
+  assert.equal(saveState(tabB, store), false); // tab B changes a setting later: refused, and it knows why
+  assert.equal(saveConflicted(tabB), true);
+  assert.equal(saveState(tabA, store), true);  // the newer tab goes on saving
   assert.equal(JSON.parse(store.getItem(SAVE_KEY)).resources.shards, 300);
 });

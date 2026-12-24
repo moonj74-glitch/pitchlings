@@ -18,7 +18,7 @@ export const CREATURES = [
     concept: 'Arpeggio — the notes of a chord played one at a time',
     epithet: 'The Step-Wing Dragon',
     description:
-      'Arpeggio climbs and descends in single musical steps, never landing on two notes at once. ' +
+      'Arpeggio leaps up and down through the notes of a chord, one at a time — like C, E, G — never two at once. ' +
       'When a chord is split into individual notes and played in order, that is an arpeggio. ' +
       'Listen to each note by name — Arpeggio only trusts singers and listeners who know every step.',
     colors: { body: 0x7b5cff, belly: 0xc9baff, wings: 0x9d8bff, accent: 0xffd166 },
@@ -128,7 +128,7 @@ export const CREATURES = [
     id: 'octave',
     name: 'Octave',
     emoji: '👯',
-    concept: 'Octave — the same pitch class, eight steps apart (double the frequency)',
+    concept: 'Octave — the same note name eight notes up the scale (12 half steps), vibrating twice as fast',
     epithet: 'The Twin Echoes',
     description:
       'Octave comes in two connected forms: a little one and a big one. They are the same note ' +
