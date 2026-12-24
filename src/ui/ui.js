@@ -173,7 +173,7 @@ export class UI {
     const { state } = this.ctx;
     const range = comfortRange(state.settings);
     body.innerHTML = `
-      <div class="kbd-row"><button class="ch-btn" id="mic-close">Done</button></div>
+      <div class="kbd-row"><button class="ch-btn" id="mic-close" data-escape>Done</button></div>
       <p>🎙️ Singing challenges use your microphone to measure pitch in real time.</p>
       <p style="font-size:13px;opacity:.8">🔒 Privacy: your voice is analyzed locally on this device only.
       It is never recorded, stored, uploaded, or shared.</p>

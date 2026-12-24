@@ -48,7 +48,7 @@ export function installOverlayFocus({ overlays, background }) {
   document.addEventListener('keydown', (e) => {
     if (e.key !== 'Escape') return;
     const top = topOverlay(overlays);
-    const close = top?.querySelector('.close-btn');
+    const close = top?.querySelector('.close-btn, [data-escape]'); // PL-7: a box whose way out is a Done button
     if (close) { e.preventDefault(); close.click(); }
   });
   sync();

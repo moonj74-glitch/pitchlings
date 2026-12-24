@@ -111,12 +111,15 @@ export function openComposer({ activity, ctx }) {
 
     const grid = document.createElement('div');
     grid.className = 'cmp-grid';
-    grid.setAttribute('role', 'grid');
+    // PL-7 (Round 5): plain toggle buttons in labelled groups. A gridcell may not say "pressed", so screen
+    // readers got a state its role does not allow.
+    grid.setAttribute('role', 'group');
     grid.setAttribute('aria-label', 'Tune grid: columns are beats, rows are notes');
     for (let row = ROWS.length - 1; row >= 0; row--) {
       const line = document.createElement('div');
       line.className = 'cmp-line';
-      line.setAttribute('role', 'row');
+      line.setAttribute('role', 'group');
+      line.setAttribute('aria-label', ROW_NAMES[row]);
       line.innerHTML = `<span class="cmp-label">${ROW_NAMES[row]}</span>`;
       for (let k = 0; k < PAGE; k++) {
         const step = page * PAGE + k;
@@ -125,13 +128,15 @@ export function openComposer({ activity, ctx }) {
         cell.type = 'button';
         cell.className = `cmp-cell${on ? ' on' : ''}${k % 4 === 0 ? ' downbeat' : ''}`;
         cell.dataset.step = step;
-        cell.setAttribute('role', 'gridcell');
+        cell.dataset.row = row;
         cell.setAttribute('aria-label', `Beat ${step + 1}, ${ROW_NAMES[row]}${on ? ', on' : ''}`);
         cell.setAttribute('aria-pressed', String(on));
         cell.onclick = async () => {
           song.melody[step] = on ? null : row;
           if (!on && (await ctx.engine.start?.() ?? true)) engine.playNote(TONIC + ROWS[row], { instrument: MELODY_VOICES[song.voices[0]] ?? 'flute', dur: 0.3, gain: 0.45 });
           render();
+          // PL-6 (Round 5): keep the keyboard on the note just changed, instead of losing focus on every press
+          body.querySelector(`.cmp-cell[data-step="${step}"][data-row="${row}"]`)?.focus?.();
         };
         line.appendChild(cell);
       }
