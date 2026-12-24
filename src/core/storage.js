@@ -1,6 +1,6 @@
 // Persistent player progress. Pure logic with an injectable backend
 // (localStorage in the browser, a Map shim in Node tests).
-import { sanitizeGames, sanitizePark, sanitizeCompositions, sanitizeJam } from '../park/progress.js';
+import { sanitizeGames, sanitizePark, sanitizeCompositions, sanitizeJam, sanitizeDraft } from '../park/progress.js';
 
 export const SAVE_KEY = 'pitchlings.save.v1';
 export const SAVE_VERSION = 1;
@@ -38,6 +38,7 @@ export function defaultState() {
     jam: { plays: 0, best: 0, lastRunId: null }, // the mixed jam (park/progress.js)
     park: { lastActivity: null, lastMode: null }, // the Continue button
     compositions: [],  // Creature Composer songs
+    composerDraft: null, // the Composer song being written, until it is saved or cleared (PL-2)
     world: { node: null, greeted: false, gift: false, companion: null }, // walkable world (world/paths.js)
     seenIntro: false,
     playTimeMs: 0,
@@ -191,6 +192,7 @@ export function migrate(parsed) {
   merged.jam = sanitizeJam(parsed.jam);
   merged.park = sanitizePark(parsed.park);
   merged.compositions = sanitizeCompositions(parsed.compositions);
+  merged.composerDraft = sanitizeDraft(parsed.composerDraft);
   const w = isRecord(parsed.world) ? parsed.world : {};
   merged.world = {
     node: isId(w.node) ? w.node : null,

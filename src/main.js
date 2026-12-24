@@ -16,7 +16,7 @@ import { activityById, modeById, zoneForLocation, zoneById, activityForCreature,
 import { isBefriended as befriended, checkTheoryCreatures, activityStars, jamModes, pickJamRounds, JAM_MIN_MODES, JAM_ROUNDS } from './park/progress.js';
 import { playCreatureDemo as demo, playActivityDemo } from './park/demos.js';
 import { openGame, closeGame, activeGame, openJam } from './park/gameHost.js';
-import { openComposer, closeComposer } from './park/composer.js';
+import { openComposer, closeComposer, pauseComposer } from './park/composer.js';
 import { openBandstand, closeBandstand } from './park/bandstand.js';
 import { renderSettings } from './park/settings.js';
 import { createSpeech } from './ui/speech.js';
@@ -440,7 +440,7 @@ function suspendSession() {
   cancelChallenge?.();
   if (activeGame()) ui.toast('Game paused. Any unfinished round was not scored.');
   closeGame();
-  closeComposer();
+  pauseComposer(); // PL-2: quiet, not closed; the song stays on screen and in the save
   closeBandstand();
   ui.stopMic();
   engine.stopAll();

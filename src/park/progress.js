@@ -70,6 +70,16 @@ export function sanitizeCompositions(raw) {
   return out;
 }
 
+// PL-2 (Round 5): the song being written in the Composer, kept in the save until the player saves it or starts
+// a new one, so Escape, switching apps or a closed tab never empties the grid. id is the saved song it edits, or null.
+export function sanitizeDraft(raw) {
+  if (!isRecord(raw)) return null;
+  const id = isId(raw.id) ? raw.id : null;
+  const [c] = sanitizeCompositions([{ ...raw, id: id ?? 'draft' }]);
+  if (!c) return null;
+  return { id, name: c.name, melody: c.melody, chords: c.chords, bpm: c.bpm, voices: c.voices };
+}
+
 export const isBefriended = (state, creatureId) => state.collection.some((c) => c.speciesId === creatureId);
 export const modeStats = (state, modeId) => state.games?.[modeId] ?? freshModeStats();
 

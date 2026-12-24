@@ -5,7 +5,7 @@
 import { createChallengeScope } from '../game/challenges.js';
 import { creatureById } from '../game/data/creatures.js';
 import { chunkyCreature } from '../art/chunky.js';
-import { isBefriended, MAX_COMPOSITIONS } from './progress.js';
+import { isBefriended, MAX_COMPOSITIONS, sanitizeDraft } from './progress.js';
 import { romanTriad } from './games/logic.js';
 import { closeGame } from './gameHost.js';
 import { STEPS, BAR, TONIC, ROWS, ROW_NAMES, MELODY_VOICES, GUESTS, songNotes, songLength } from './song.js';
@@ -23,6 +23,22 @@ export function closeComposer() {
   active = null;
   a.cleanup();
 }
+// PL-2: when the page is hidden the Composer only goes quiet. The song stays on screen and in the save.
+export function pauseComposer() {
+  active?.pause();
+}
+
+// The song on screen, as kept in the save (state.composerDraft). Pure, for tests.
+export function draftOf(song) {
+  return { id: song.id ?? null, name: song.name, melody: [...song.melody], chords: [...song.chords], bpm: song.bpm, voices: [...song.voices] };
+}
+// A kept draft back into a song the grid can show, or null.
+export function songFromDraft(raw, performers) {
+  const d = sanitizeDraft(raw);
+  if (!d) return null;
+  return { ...d, melody: [...d.melody, ...Array(STEPS).fill(null)].slice(0, STEPS), chords: [...d.chords, 'I', 'I', 'I', 'I'].slice(0, 4),
+    voices: d.voices.length ? [d.voices[0], d.voices[1] ?? d.voices[0]] : [performers[0], performers[1] ?? performers[0]] };
+}
 
 export function openComposer({ activity, ctx }) {
   closeGame();
@@ -34,7 +50,9 @@ export function openComposer({ activity, ctx }) {
   overlay.classList.remove('hidden');
   overlay.style.setProperty('--zc', '#e8738f');
   $('#game-title').textContent = `${activity.icon} ${activity.title}`;
+  const keep = () => { state.composerDraft = draftOf(song); }; // PL-2: the grid is never only on screen
   const cleanup = () => {
+    keep();
     scope.cancel();
     engine.stopAll?.();
     overlay.classList.add('hidden');
@@ -42,23 +60,28 @@ export function openComposer({ activity, ctx }) {
     save();
     ctx.onClose?.(activity);
   };
-  active = { cleanup };
+  const pause = () => { stop(); engine.stopAll?.(); keep(); save(); };
+  active = { cleanup, pause };
   $('#game-close').onclick = () => closeComposer();
-  const onVis = () => { if (document.hidden) closeComposer(); };
+  // PL-2: hiding the page (switching apps) stops the sound and keeps the song; it no longer closes the Composer.
+  const onVis = () => { if (document.hidden) pause(); };
   document.addEventListener('visibilitychange', onVis);
   scope.onCleanup(() => document.removeEventListener('visibilitychange', onVis));
 
   const friends = Object.keys(MELODY_VOICES).filter((id) => isBefriended(state, id));
   const performers = friends.length ? friends : GUESTS;
-  let song = blank();
+  const kept = songFromDraft(state.composerDraft, performers);
+  let song = kept ?? blank();
   let page = 0;
   let playing = null;
+  if (kept && kept.melody.some((x) => x != null)) ctx.toast?.('Your song in progress is back.', 'good');
 
   function blank() {
     return { id: null, name: 'My song', melody: Array(STEPS).fill(null), chords: ['I', 'IV', 'V', 'I'], bpm: 100, voices: [performers[0], performers[1] ?? performers[0]] };
   }
 
   function render() {
+    keep();
     body.innerHTML = '';
     const lead = creatureById(song.voices[0]) ?? creatureById(performers[0]);
     const band = creatureById(song.voices[1]) ?? lead;
@@ -78,7 +101,7 @@ export function openComposer({ activity, ctx }) {
     body.appendChild(head);
     head.querySelectorAll('.cmp-voice').forEach((s) => { s.onchange = () => { song.voices[Number(s.dataset.v)] = s.value; render(); }; });
     const bpm = head.querySelector('.cmp-bpm');
-    bpm.oninput = () => { song.bpm = Number(bpm.value); bpm.nextElementSibling.textContent = song.bpm; };
+    bpm.oninput = () => { song.bpm = Number(bpm.value); bpm.nextElementSibling.textContent = song.bpm; keep(); save(); };
 
     const tabs = document.createElement('div');
     tabs.className = 'cmp-tabs';
@@ -147,7 +170,7 @@ export function openComposer({ activity, ctx }) {
     saveRow.innerHTML = `<label>Name <input type="text" class="cmp-name" maxlength="40" value="${esc(song.name)}"></label>`;
     const saveBtn = button(song.id ? '💾 Save changes' : '💾 Save song', 'ch-btn');
     const nameIn = saveRow.querySelector('.cmp-name');
-    nameIn.oninput = () => { song.name = nameIn.value; };
+    nameIn.oninput = () => { song.name = nameIn.value; keep(); save(); };
     saveBtn.onclick = () => saveSong();
     saveRow.appendChild(saveBtn);
     body.appendChild(saveRow);
