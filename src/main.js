@@ -315,6 +315,7 @@ const theoryCtx = {
 
 const gameCtx = {
   engine, state, save,
+  persist, // PL-4: a game that tells the player "saved" checks that it really was
   toast: (m, c) => ui.toast(m, c),
   stopMic,
   // Park games with singing modes (directive M) use the same verified mic path

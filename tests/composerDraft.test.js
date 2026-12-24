@@ -38,3 +38,9 @@ test('PL-2: the Composer keeps the song when it closes or the page is hidden, an
   assert.match(src, /songFromDraft\(state\.composerDraft, performers\)/, 'opening must bring the kept song back');
   assert.doesNotMatch(main, /closeGame\(\);\n\s+closeComposer\(\);/, 'switching apps must not close the Composer');
 });
+
+test('PL-4: the Composer says a song is saved only when the save really happened', () => {
+  assert.match(src, /const kept = ctx\.persist \? ctx\.persist\(\)/, 'Save song must check the real save result');
+  assert.match(src, /if \(kept\) ctx\.toast/, '"saved" is said only when it was');
+  assert.match(main, /const gameCtx = \{[\s\S]{0,80}persist,/, 'the games get the real save result');
+});

@@ -5,6 +5,7 @@ import { CREATURES, FUTURE_CONCEPTS, creatureById, catchableCreatures } from '..
 import { chunkyCreature } from '../art/chunky.js';
 import { midiToName, midiToFreq, analyzeFreq } from '../core/notes.js';
 import { MicPitchTracker } from '../audio/pitchDetect.js';
+import { keyLabel } from './piano.js';
 
 const $ = (s) => document.querySelector(s);
 function el(tag, cls, html) {
@@ -407,8 +408,18 @@ export class UI {
       const pc = ((midi % 12) + 12) % 12;
       const isBlack = [1, 3, 6, 8, 10].includes(pc);
       const key = el('div', `piano-key${isBlack ? ' black' : ''}`, isBlack ? '' : SHARP_NAME(pc) + (Math.floor(midi / 12) - 1));
-      key.addEventListener('pointerdown', (e) => {
+      // PL-5 (Round 5): every key can take focus and plays on Enter or Space, so the piano works with no
+      // pointer (and is the fallback when there is no microphone). The look is unchanged.
+      key.tabIndex = 0;
+      key.setAttribute('role', 'button');
+      key.setAttribute('aria-label', keyLabel(midi));
+      key.addEventListener('keydown', (e) => {
+        if (e.key !== 'Enter' && e.key !== ' ') return;
         e.preventDefault();
+        key.dispatchEvent(new Event('pointerdown'));
+      });
+      key.addEventListener('pointerdown', (e) => {
+        e.preventDefault?.();
         if (this._calibrating) return;
         this.ctx.engine.playNote(midi, { instrument: 'piano', dur: 0.8, gain: 0.5 });
         key.style.filter = 'brightness(0.75)';
