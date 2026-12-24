@@ -15,6 +15,9 @@ date, branch and commit, what changed, what's next, what's needed from the other
 - **Tests:** 429 of 429 unit; new `e2e/two-windows.cjs` (fails on `ba49e24` and on `claude/grev-fixes-v1`);
   newplayer (4 sizes), regression, keyboard, offline and sound pass on Linux. `newplayer.cjs` waits for the companion
   instead of a fixed 3.5 seconds, which failed on a busy computer.
+- **Idle windows (found by the PC seat, night run 19):** a window that only sat open added play time and saved every ten
+  seconds, and the window in use then stopped saving. Play time alone is no longer written; it is kept with the next real
+  change (`lastWork` in `core/storage.js`).
 - **Next:** the full set on Windows; a real phone; Jason's yes before any merge or publishing.
 
 ## 2026-12-14 — Claude Code (cloud) — branch `claude/grev-fixes-v1`, round 3 (on `ba11377`)

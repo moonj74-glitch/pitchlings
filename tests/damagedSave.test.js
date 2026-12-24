@@ -100,3 +100,24 @@ test('PL-1: two tabs - a stale tab must not erase newer progress, even when it n
   assert.equal(saveState(tabA, store), true);  // the newer tab goes on saving
   assert.equal(JSON.parse(store.getItem(SAVE_KEY)).resources.shards, 300);
 });
+
+test('PL-1: a window that only sits open writes nothing, so the window in use goes on saving', () => {
+  const store = memoryBackend();
+  store.setItem(SAVE_KEY, JSON.stringify(rich()));
+  const idle = loadState(store);
+  const used = loadState(store);
+  const before = store.getItem(SAVE_KEY);
+  idle.playTimeMs += 10000;            // the ten-second timer in a window nobody touches
+  assert.equal(saveState(idle, store), true);
+  assert.equal(store.getItem(SAVE_KEY), before);
+  used.playTimeMs += 20000;
+  used.resources.shards = 300;
+  assert.equal(saveState(used, store), true);
+  const kept = JSON.parse(store.getItem(SAVE_KEY));
+  assert.equal(kept.resources.shards, 300);
+  assert.equal(kept.playTimeMs, used.playTimeMs); // play time is kept with the next real change
+  idle.playTimeMs += 10000;
+  assert.equal(saveState(idle, store), true);     // nothing to lose there: no write, no conflict
+  assert.equal(saveConflicted(idle), false);
+  assert.equal(JSON.parse(store.getItem(SAVE_KEY)).resources.shards, 300);
+});

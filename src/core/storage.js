@@ -75,7 +75,15 @@ const unreadableNotSetAside = new WeakMap(); // store -> the unreadable text tha
 const lastSeen = new WeakMap(); // state -> text (null: nothing was saved)
 const conflicted = new WeakSet();
 export const saveConflicted = (state) => conflicted.has(state);
-const seenAs = (result, raw) => { lastSeen.set(result.state, raw); return result; };
+// Play time alone is not progress: a window that only sits open must not write, or the window the player really uses
+// finds a changed save and stops. This is what was last read or written, without the play time.
+const lastWork = new WeakMap();
+const workOf = (state) => JSON.stringify({ ...state, playTimeMs: 0 });
+const seenAs = (result, raw, stored) => {
+  lastSeen.set(result.state, raw);
+  if (stored) lastWork.set(result.state, workOf(stored));
+  return result;
+};
 
 // Returns the name of the copy, or null when no exact copy could be made.
 function setAside(store, raw, now) {
@@ -107,7 +115,7 @@ export function loadSave(backend, now = Date.now()) {
   if (!raw) return seenAs({ state: defaultState(), status: 'new' }, raw ?? null);
   try {
     const parsed = JSON.parse(raw);
-    if (isRecord(parsed)) return seenAs({ state: migrate(parsed), status: 'ok' }, raw);
+    if (isRecord(parsed)) return seenAs({ state: migrate(parsed), status: 'ok' }, raw, parsed);
   } catch {
     // fall through: keep a copy of the unreadable text
   }
@@ -128,13 +136,14 @@ export function saveState(state, backend) {
       if (store.getItem(SAVE_KEY) === unreadableNotSetAside.get(store)) return false;
       unreadableNotSetAside.delete(store);
     }
+    if (lastWork.has(state) && lastWork.get(state) === workOf(state)) return true; // nothing new to keep
     if (lastSeen.has(state) && (store.getItem(SAVE_KEY) ?? null) !== lastSeen.get(state)) {
       conflicted.add(state);
       return false;
     }
     const text = JSON.stringify(state);
     store.setItem(SAVE_KEY, text);
-    if (lastSeen.has(state)) lastSeen.set(state, text);
+    if (lastSeen.has(state)) { lastSeen.set(state, text); lastWork.set(state, workOf(state)); }
     return true;
   } catch {
     return false;
