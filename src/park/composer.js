@@ -61,7 +61,7 @@ export function openComposer({ activity, ctx }) {
     save();
     ctx.onClose?.(activity);
   };
-  const pause = () => { stop(); engine.stopAll?.(); keep(); save(); };
+  const pause = () => { const was = playing; stop(); engine.stopAll?.(); keep(); save(); if (was) render(); };
   active = { cleanup, pause };
   $('#game-close').onclick = () => closeComposer();
   // PL-2: hiding the page (switching apps) stops the sound and keeps the song; it no longer closes the Composer.
@@ -85,8 +85,25 @@ export function openComposer({ activity, ctx }) {
     return { id: null, name: 'My song', melody: Array(STEPS).fill(null), chords: ['I', 'IV', 'V', 'I'], bpm: 100, voices: [performers[0], performers[1] ?? performers[0]] };
   }
 
+  // Everything is drawn again after a change. The control in use by keyboard keeps the keyboard.
+  function inUse() {
+    const on = document.activeElement;
+    if (!on?.dataset?.keep || !on.matches?.(':focus-visible')) return () => {};
+    const { keep: name } = on.dataset, from = on.selectionStart, to = on.selectionEnd;
+    return () => {
+      const again = body.querySelector(`[data-keep="${name}"]`);
+      again?.focus?.({ preventScroll: true });
+      if (from != null) again?.setSelectionRange?.(from, to);
+    };
+  }
+
   function render() {
     keep();
+    const back = inUse();
+    draw();
+    back();
+  }
+  function draw() {
     body.innerHTML = '';
     const lead = creatureById(song.voices[0]) ?? creatureById(performers[0]);
     const band = creatureById(song.voices[1]) ?? lead;
@@ -99,8 +116,8 @@ export function openComposer({ activity, ctx }) {
         <figure class="cmp-performer band">${chunkyCreature(band, { mood: 'awake', prop: false })}<figcaption>Chords: ${esc(band.name)}</figcaption></figure>
       </div>
       <div class="cmp-row">
-        <label>Tune <select class="cmp-voice" data-v="0">${performers.map((id) => `<option value="${id}"${id === song.voices[0] ? ' selected' : ''}>${esc(creatureById(id).name)}</option>`).join('')}</select></label>
-        <label>Chords <select class="cmp-voice" data-v="1">${performers.map((id) => `<option value="${id}"${id === song.voices[1] ? ' selected' : ''}>${esc(creatureById(id).name)}</option>`).join('')}</select></label>
+        <label>Tune <select class="cmp-voice" data-v="0" data-keep="voice0">${performers.map((id) => `<option value="${id}"${id === song.voices[0] ? ' selected' : ''}>${esc(creatureById(id).name)}</option>`).join('')}</select></label>
+        <label>Chords <select class="cmp-voice" data-v="1" data-keep="voice1">${performers.map((id) => `<option value="${id}"${id === song.voices[1] ? ' selected' : ''}>${esc(creatureById(id).name)}</option>`).join('')}</select></label>
         <label>Speed <input type="range" class="cmp-bpm" min="60" max="160" step="4" value="${song.bpm}" aria-label="Speed in beats per minute"><span>${song.bpm}</span></label>
       </div>`;
     body.appendChild(head);
@@ -110,7 +127,7 @@ export function openComposer({ activity, ctx }) {
 
     const tabs = document.createElement('div');
     tabs.className = 'cmp-tabs';
-    tabs.innerHTML = `<button type="button" class="ch-btn${page === 0 ? ' primary' : ''}" data-p="0">Bars 1–2</button><button type="button" class="ch-btn${page === 1 ? ' primary' : ''}" data-p="1">Bars 3–4</button>`;
+    tabs.innerHTML = `<button type="button" class="ch-btn${page === 0 ? ' primary' : ''}" data-p="0" data-keep="page0">Bars 1–2</button><button type="button" class="ch-btn${page === 1 ? ' primary' : ''}" data-p="1" data-keep="page1">Bars 3–4</button>`;
     tabs.querySelectorAll('button').forEach((b) => { b.onclick = () => { page = Number(b.dataset.p); render(); }; });
     body.appendChild(tabs);
 
@@ -155,6 +172,7 @@ export function openComposer({ activity, ctx }) {
       const b = document.createElement('button');
       b.type = 'button';
       b.className = 'ch-btn cmp-chord';
+      b.dataset.keep = `bar${bar}`;
       b.innerHTML = `Bar ${bar + 1} chord: <b>${song.chords[bar]}</b>`;
       b.onclick = () => {
         song.chords[bar] = ROMANS[(ROMANS.indexOf(song.chords[bar]) + 1) % ROMANS.length];
@@ -169,7 +187,8 @@ export function openComposer({ activity, ctx }) {
     const actions = document.createElement('div');
     actions.className = 'ch-actions cmp-actions';
     const perform = button(playing ? '⏹ Stop' : '▶ Perform my song', 'ch-btn primary');
-    perform.onclick = () => (playing ? stop() : performSong());
+    perform.dataset.keep = 'perform';
+    perform.onclick = () => { if (playing) { stop(); render(); } else performSong(); };
     const clear = button('🧽 New song', 'ch-btn');
     clear.onclick = () => { stop(); song = blank(); render(); };
     actions.append(perform, clear);
@@ -177,7 +196,7 @@ export function openComposer({ activity, ctx }) {
 
     const saveRow = document.createElement('div');
     saveRow.className = 'cmp-save';
-    saveRow.innerHTML = `<label>Name <input type="text" class="cmp-name" maxlength="40" value="${esc(song.name)}"></label>`;
+    saveRow.innerHTML = `<label>Name <input type="text" class="cmp-name" data-keep="name" maxlength="40" value="${esc(song.name)}"></label>`;
     const saveBtn = button(song.id ? '💾 Save changes' : '💾 Save song', 'ch-btn');
     const nameIn = saveRow.querySelector('.cmp-name');
     nameIn.oninput = () => { song.name = nameIn.value; keep(); save(); };

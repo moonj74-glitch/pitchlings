@@ -25,9 +25,9 @@ test('a page opens from the saved copy when the server has an error or cannot be
   assert.equal((await open(kept, async () => { throw new TypeError('offline'); })).got.body, 'saved');
 });
 
-test('a good page is shown and kept; an error with nothing saved, or a missing page, is shown as it is', async () => {
+test('a good page is shown, and never kept on its own: only the install keeps a page, with its files; an error with nothing saved, or a missing page, is shown as it is', async () => {
   const fresh = await open(answer(200, 'saved'), async () => answer(200, 'new'));
-  assert.equal(fresh.got.body, 'new'); assert.deepEqual(fresh.puts, ['new']);
+  assert.equal(fresh.got.body, 'new'); assert.deepEqual(fresh.puts, []);
   assert.equal((await open(undefined, async () => answer(503, 'error'))).got.status, 503);
   assert.equal((await open(answer(200, 'saved'), async () => answer(404, 'gone'))).got.status, 404);
 });

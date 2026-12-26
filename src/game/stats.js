@@ -48,11 +48,13 @@ export function difficultyLevel(state, type) {
   // Difficulty follows unaided performance only: hints must not push a
   // learner into harder octave ranges or single-play rounds.
   const acc = unaidedAccuracy(s);
-  const avg = avgResponseMs(s) ?? 6000;
+  // Rhythm and singing rounds have no answer time: their levels rest on accuracy alone.
+  const avg = avgResponseMs(s);
+  const fast = (ms) => avg == null || avg < ms;
   let level = 1;
   if (acc >= 0.6) level = 2;
   if (acc >= 0.75) level = 3;
-  if (acc >= 0.85 && avg < 6000) level = 4;
-  if (acc >= 0.92 && avg < 3500) level = 5;
+  if (acc >= 0.85 && fast(6000)) level = 4;
+  if (acc >= 0.92 && fast(3500)) level = 5;
   return Math.max(1, Math.min(5, level));
 }

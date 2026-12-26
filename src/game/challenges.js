@@ -606,6 +606,8 @@ export function startChallenge(creature, ctx) {
 
     const playBtn = el('button', 'play-btn', '▶ Play the rhythm');
     const pad = el('div', 'tap-pad hidden', steadyMode ? '🥁 Tap in time!' : '🥁 Tap it back!');
+    pad.tabIndex = 0;
+    pad.setAttribute?.('role', 'button');
     const dotsRow = el('div', 'beat-dots');
     const expectedTaps = noteEvents.length;
     for (let i = 0; i < expectedTaps; i++) dotsRow.appendChild(el('span', 'beat-dot'));
@@ -681,11 +683,13 @@ export function startChallenge(creature, ctx) {
             noteOnsets.push({ eventIndex: i, at: acc + i * beat });
             lightAtAudioTime(attempt, i, at);
           }
+          // Open half a beat before the first tick: a first tap a few hundredths of a second early is a tap, not a miss.
           attempt.later(() => {
-            if (!outputAdvanced(output, start)) { retryPlayback(); return; }
+            if (!outputAdvanced(output, start - beat / 2)) { retryPlayback(); return; }
             listening = true;
             pad.textContent = '🥁 Tap in time! (8 taps)';
-          }, start * 1000);
+            pad.focus?.({ preventScroll: true });
+          }, (start - beat / 2) * 1000);
           attempt.later(evaluate, (start + 8 * beat + 2.5) * 1000);
         } else {
           for (let i = 0; i < tokens.length; i++) {
@@ -701,13 +705,14 @@ export function startChallenge(creature, ctx) {
             if (!outputAdvanced(output, acc)) { retryPlayback(); return; }
             listening = true;
             pad.textContent = `🥁 Your turn! (${expectedTaps} taps)`;
+            pad.focus?.({ preventScroll: true });
             attempt.later(evaluate, totalMs * 1.6 + 3000);
           }, (acc + 0.35) * 1000); // Includes count-in AND the complete reference pattern.
         }
       }, retryPlayback);
     };
 
-    pad.addEventListener('pointerdown', (e) => {
+    const onTap = (e) => {
       e.preventDefault();
       if (!lifetime.active || !listening) return;
       if (steadyMode && !outputAdvanced(output, (performance.now() - output.wallTime) / 1000 - 0.1)) {
@@ -723,7 +728,9 @@ export function startChallenge(creature, ctx) {
       if (dotsRow.children[idx]) dotsRow.children[idx].classList.add('lit');
       if (noteOnsets[idx]) lightNote(noteOnsets[idx].eventIndex, 'tapped');
       if (tapTimes.length >= expectedTaps) evaluate();
-    });
+    };
+    pad.addEventListener('pointerdown', onTap);
+    pad.addEventListener('keydown', (e) => { if ((e.key === ' ' || e.key === 'Enter') && !e.repeat) onTap(e); });
 
     function evaluate() {
       if (!lifetime.active || !listening) return;

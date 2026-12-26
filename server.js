@@ -94,6 +94,7 @@ if (process.argv[1] && resolve(process.argv[1]) === here) {
   const HOST = process.env.HOST || '127.0.0.1';
   createPitchlingsServer(serveRoot).listen(PORT, HOST, () => {
     console.log(`Pitchlings serving ${serveRoot}`);
-    console.log(`Open http://${HOST}:${PORT}/ on this machine (or your LAN IP on the same network for a phone).`);
+    const onlyHere = ['127.0.0.1', '::1', 'localhost'].includes(HOST);
+    console.log(`Open http://${HOST}:${PORT}/ on this machine${onlyHere ? '. To open it from a phone, start with HOST=0.0.0.0' : ' (or its LAN IP from a phone on the same network)'}.`);
   });
 }

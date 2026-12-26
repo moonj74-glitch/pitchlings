@@ -35,7 +35,7 @@ test('other keys and unchanged values are ignored', () => {
 
 test('main.js stops saving after another tab saves, and warns only once Play is pressed', () => {
   assert.match(main, /window\.addEventListener\('storage'/);
-  assert.match(main, /if \(savesFrozen \|\| keepDamagedSave \|\| otherTabSaved\) return true;/);
+  assert.match(main, /if \(savesFrozen \|\| keepDamagedSave \|\| otherTabSaved\) return false;/, 'and never reports a save that was not made');
   assert.match(main, /if \(!ok && started && !warnedAboutSave\)/, 'the unavailable-save toast is not spent on the hidden title screen');
   assert.match(main, /function openSettings\(\) \{\n  closeAllSheets\(\);\n  warnedAboutSave = false;/, 'Settings re-arms the warning');
   assert.match(main, /if \(otherTabSaved\) showOtherTabNotice\(\);/, 'shown after Play if it happened on the title screen');

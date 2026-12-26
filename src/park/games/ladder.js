@@ -16,7 +16,7 @@
 //   covered by in-game browser tests (the e2e suite is not run for this
 //   build); every scoring rule is unit-tested in tests/practice.test.js, and
 //   microphone/device failure is never scored (retry instead, as in runSing).
-import { el, button, esc, instruct, stamp, advanced } from './kit.js';
+import { el, button, esc, starts, instruct, stamp, advanced } from './kit.js';
 import { midiToName } from '../../core/notes.js';
 import {
   LADDER_RUNGS, rungBySemitones, ladderPool, ladderChoices, fitHome,
@@ -221,6 +221,7 @@ function singRound(stage, r, range = comfortRange(r.settings)) {
     singBtn.disabled = false;
   };
 
+  const newStart = starts(r); // a retry must not be ended by the deadline of the try before it
   singBtn.onclick = async () => {
     if (!r.scope.active || singBtn.disabled) return;
     singBtn.disabled = true;
@@ -234,16 +235,17 @@ function singRound(stage, r, range = comfortRange(r.settings)) {
     finished = false;
     label.textContent = '♪ sing…';
     tracker.onPitch = onPitch;
+    const later = newStart();
     r.scope.onCleanup(detach);
-    r.scope.later(finish, 9000);
+    later(finish, 9000);
     const poll = () => {
       if (finished || !r.scope.active) return;
       const take = range.personal ? { frames, octaves: 0 } : foldToTarget(frames, target);
     const res = judgeSungNote(take.frames, target);
       if (res.enough && res.ok && res.frames >= 8) { finish(); return; }
-      r.scope.later(poll, 400);
+      later(poll, 400);
     };
-    r.scope.later(poll, 400);
+    later(poll, 400);
   };
 }
 

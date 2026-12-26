@@ -11,7 +11,9 @@ function offlineWorker() {
   return {
     name: 'pitchlings-offline',
     apply: 'build',
+    enforce: 'post', // after Vite has made index.html, so the page counts too
     generateBundle(_, bundle) {
+      if (!bundle['index.html']) throw new Error('sw.js would leave out index.html');
       const files = Object.keys(bundle).filter((f) => !f.endsWith('.map'));
       const pub = [];
       const walk = (dir, base = '') => {

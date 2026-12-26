@@ -3,13 +3,14 @@
 //    beats, where the monkey hops. Taps on the beat are pointed out.
 //  puff (Syncopuff): read and tap back syncopated rhythms (notes that start
 //    off the beat and are held across it), using the rhythm staff.
-import { el, button, esc, tapPad, heardAt, stamp, advanced, pick, instruct } from './kit.js';
+import { el, button, esc, tapPad, heardAt, stamp, advanced, starts, pick, instruct } from './kit.js';
 import { scoreOffbeats } from './logic.js';
 import { buildNotation, renderNotationSvg } from '../../game/notation.js';
 import { scoreTapBack, gradeOf } from '../../game/rhythm.js';
 
 function andsRound(stage, r) {
   const { engine } = r;
+  const newStart = starts(r);
   const bpm = r.level <= 1 ? 80 : r.level === 2 ? 96 : 112;
   const beat = 60 / bpm;
   const beats = 8;
@@ -29,6 +30,7 @@ function andsRound(stage, r) {
   play.onclick = async () => {
     if (!(await r.audio(play))) return;
     engine.stopAll();
+    const later = newStart();
     taps = [];
     cells.forEach((c) => c.classList.remove('lit', 'hint'));
     const s = stamp(engine);
@@ -38,10 +40,10 @@ function andsRound(stage, r) {
       if (i === 4) first = heardAt(engine, a);
       if (i >= 4) {
         const k = i - 4;
-        r.scope.later(() => cells[k * 2]?.classList.add('lit'), Math.max(0, heardAt(engine, a) - performance.now()));
+        later(() => cells[k * 2]?.classList.add('lit'), Math.max(0, heardAt(engine, a) - performance.now()));
         if (r.practice) {
           engine.playNote(79, { instrument: 'pluck', when: 0.3 + (i + 0.5) * beat, dur: 0.08, gain: 0.18 });
-          r.scope.later(() => cells[k * 2 + 1]?.classList.add('hint'), Math.max(0, heardAt(engine, a) + beat * 500 - performance.now()));
+          later(() => cells[k * 2 + 1]?.classList.add('hint'), Math.max(0, heardAt(engine, a) + beat * 500 - performance.now()));
         }
       }
     }
@@ -49,13 +51,13 @@ function andsRound(stage, r) {
     play.disabled = true;
     pad.classList.remove('hidden');
     pad.textContent = '👂 1 and 2 and 3 and 4 and…';
-    r.scope.later(() => {
+    later(() => {
       if (!advanced(engine, s, startAt - 0.5)) { r.feedback('Sound did not play. Start again. Nothing was scored.'); play.disabled = false; return; }
       listening = true;
       pad.textContent = '🐒 Hop on every “and”!';
       pad.focus({ preventScroll: true });
     }, (startAt - beat * 0.3) * 1000);
-    r.scope.later(finish, (startAt + beats * beat + 0.6) * 1000);
+    later(finish, (startAt + beats * beat + 0.6) * 1000);
   };
   function finish() {
     if (!listening) return;
@@ -76,6 +78,7 @@ const PUFF_PATTERNS = [
 ];
 function puffRound(stage, r) {
   const { engine } = r;
+  const newStart = starts(r);
   const pattern = pick(PUFF_PATTERNS[Math.min(2, r.level - 1)], r.rng);
   const bpm = r.level >= 3 ? 100 : 88;
   const beat = 60 / bpm;
@@ -97,6 +100,7 @@ function puffRound(stage, r) {
   play.onclick = async () => {
     if (!(await r.audio(play))) return;
     engine.stopAll();
+    const later = newStart();
     notation.querySelectorAll('.nev').forEach((g) => g.classList.remove('lit', 'tapped'));
     taps = []; refTimes = [];
     const s = stamp(engine);
@@ -105,7 +109,7 @@ function puffRound(stage, r) {
     pattern.forEach((b, i) => {
       const a = engine.playTick({ when: t, high: i === 0, gain: 0.55 });
       refTimes.push(heardAt(engine, a));
-      r.scope.later(() => light(i, 'lit'), Math.max(0, heardAt(engine, a) - performance.now()));
+      later(() => light(i, 'lit'), Math.max(0, heardAt(engine, a) - performance.now()));
       t += b * beat;
     });
     for (let i = 0; i < 4; i++) engine.playTick({ when: 0.3 + (4 + i) * beat, high: false, gain: 0.12 });
@@ -113,12 +117,12 @@ function puffRound(stage, r) {
     play.disabled = true;
     pad.classList.remove('hidden');
     pad.textContent = '👂 Listen…';
-    r.scope.later(() => {
+    later(() => {
       if (!advanced(engine, s, t - 0.2)) { r.feedback('Sound did not play. Play it again. Nothing was scored.'); play.disabled = false; return; }
       listening = true;
       pad.textContent = `☁️ Your turn (${pattern.length} taps)`;
       pad.focus({ preventScroll: true });
-      r.scope.later(finish, (4 * beat * 1.6 + 3) * 1000);
+      later(finish, (4 * beat * 1.6 + 3) * 1000);
     }, (t + 0.3) * 1000);
   };
   function tap(t) {

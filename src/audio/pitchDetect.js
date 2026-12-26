@@ -17,6 +17,15 @@ export const DEFAULTS = {
 };
 
 export const PITCH_WINDOW_SIZE = 2048;
+// A sound card set to 96 or 192 kHz packs the same sound into 2 or 4 times as many samples. The window is made that
+// much longer and then thinned back to about 48 kHz, so low voices are heard at any setting and the work stays the same.
+export const thinning = (sampleRate) => (sampleRate >= 176400 ? 4 : sampleRate >= 88200 ? 2 : 1);
+export function thin(samples, by) {
+  if (by <= 1) return samples;
+  const out = new Float32Array(Math.floor(samples.length / by));
+  for (let i = 0; i < out.length; i++) { let sum = 0; for (let k = 0; k < by; k++) sum += samples[i * by + k]; out[i] = sum / by; }
+  return out;
+}
 const CAPTURE_STALL_MS = 2500;
 
 // An AudioWorklet render quantum is normally only 128 samples. YIN needs several
@@ -24,9 +33,10 @@ const CAPTURE_STALL_MS = 2500;
 // main thread. Export the actual processor source so its streaming path is tested.
 export const PITCH_WORKLET_SOURCE = `
 class PitchlingsCapture extends AudioWorkletProcessor {
-  constructor() {
+  constructor(options) {
     super();
-    this.samples = new Float32Array(${PITCH_WINDOW_SIZE});
+    this.size = (options && options.processorOptions && options.processorOptions.size) || ${PITCH_WINDOW_SIZE};
+    this.samples = new Float32Array(this.size);
     this.offset = 0;
   }
   process(inputs) {
@@ -40,7 +50,7 @@ class PitchlingsCapture extends AudioWorkletProcessor {
       read += count;
       if (this.offset === this.samples.length) {
         this.port.postMessage(this.samples, [this.samples.buffer]);
-        this.samples = new Float32Array(${PITCH_WINDOW_SIZE});
+        this.samples = new Float32Array(this.size);
         this.offset = 0;
       }
     }
@@ -299,11 +309,13 @@ export class MicPitchTracker {
       this.sink = ctx.createGain();
       this.sink.gain.value = 0;
       this.sink.connect(ctx.destination);
-      const sampleRate = ctx.sampleRate;
+      const by = thinning(ctx.sampleRate);
+      const sampleRate = ctx.sampleRate / by;
+      const size = PITCH_WINDOW_SIZE * by;
       const process = (buf) => {
         if (!current() || !this.running) return;
         this.lastSampleAt = clockNow();
-        const result = detectPitchYin(buf, sampleRate);
+        const result = detectPitchYin(thin(buf, by), sampleRate);
         this.onLevel(result.rms ?? 0);
         if (!current() || !this.running) return;
         this.onPitch(this.smoother.push(result, sampleRate));
@@ -316,7 +328,7 @@ export class MicPitchTracker {
           this._moduleUrl = moduleUrl;
           await ctx.audioWorklet.addModule(moduleUrl);
           if (!current()) return false;
-          this.node = new AudioWorkletNode(ctx, 'pitchlings-p');
+          this.node = new AudioWorkletNode(ctx, 'pitchlings-p', { processorOptions: { size } });
           this.node.port.onmessage = (event) => process(event.data);
           this.node.onprocessorerror = () => this._fail(new Error('Microphone processing stopped. Tap to retry.'), generation);
         } catch (error) {
@@ -332,7 +344,7 @@ export class MicPitchTracker {
       }
       if (!current()) return false;
       if (!this.node) {
-        this.node = ctx.createScriptProcessor(PITCH_WINDOW_SIZE, 1, 1);
+        this.node = ctx.createScriptProcessor(size, 1, 1);
         this.node.onaudioprocess = (event) => process(event.inputBuffer.getChannelData(0));
       }
       this.source.connect(this.node);

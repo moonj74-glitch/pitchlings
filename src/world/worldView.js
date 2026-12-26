@@ -445,7 +445,7 @@ export function createWorldView({ root, state, engine, isBefriended, onEnter, on
   // a panel or tapping Stop ends it at once.
   let show = null;
   function perform(song) {
-    if (!stage || !playableSong(song) || nodeAt(pos) !== stage.node.id) return false;
+    if (!stage || !playableSong(song) || stationAt() !== stage) return false;
     stopShow();
     engine.start?.();
     const lead = 0.6; // the world channel fades back in after the panel closes
@@ -482,7 +482,7 @@ export function createWorldView({ root, state, engine, isBefriended, onEnter, on
   }
   function updateShow(now, t, paused) {
     if (!show) return;
-    if (paused || moving || nodeAt(pos) !== stage.node.id) { stopShow(); return; }
+    if (paused || moving || stationAt() !== stage) { stopShow(); return; }
     const at = (now - show.t0) / 1000;
     if (at * 1000 >= show.length) { stopShow({ finished: true }); return; }
     for (const p of show.performers) {

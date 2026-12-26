@@ -27,7 +27,7 @@ function keepRound(stage, r) {
   pad.classList.add('hidden');
   const guideBtn = button('🧭 Keep the pendulum swinging (hint)', 'ch-btn');
   if (r.practice) guideBtn.classList.add('hidden');
-  guideBtn.onclick = () => { guide = true; assisted = true; guideBtn.classList.add('hidden'); };
+  guideBtn.onclick = () => { guide = true; assisted = true; guideBtn.classList.add('hidden'); if (listening) swing(true, beat); };
   const dots = el('div', 'beat-dots', Array.from({ length: 8 }, () => '<span class="beat-dot"></span>').join(''));
   stage.append(box, play, pad, dots, guideBtn);
 
@@ -115,8 +115,11 @@ function dialRound(stage, r) {
   const submit = button(`✔ That’s ${mark.name}!`, 'ch-btn primary');
   submit.disabled = true;
   stage.append(runner, play, dial, readout, bands, submit);
+  // The top speed of the marking asked for still counts as that marking, so it carries its name.
+  const fits = () => bpm >= mark.lo && bpm <= mark.hi;
+  const named = () => (fits() ? mark : markFor(bpm));
   const updateReadout = () => {
-    readout.textContent = showNumbers ? `${bpm} BPM · ${markFor(bpm).name}` : (bpm < 90 ? 'slow' : bpm < 130 ? 'medium' : 'fast');
+    readout.textContent = showNumbers ? `${bpm} BPM · ${named().name}` : (bpm < 90 ? 'slow' : bpm < 130 ? 'medium' : 'fast');
     runner.style.setProperty('--run', `${(60 / bpm) * 2}s`);
   };
   updateReadout();
@@ -145,8 +148,8 @@ function dialRound(stage, r) {
     if (!looping || !turned) return;
     looping = false;
     engine.stopAll();
-    const ok = bpm >= mark.lo && bpm <= mark.hi;
-    const got = markFor(bpm);
+    const ok = fits();
+    const got = named();
     r.done({ ok, title: ok ? `${mark.name}!` : `That was ${got.name}`, detail: `You set <b>${bpm} BPM</b> — ${esc(got.name)} (${esc(got.feel)}). ${mark.name} is about ${mark.lo}–${mark.hi} beats per minute.`,
       listen: [{ label: `🔊 ${mark.name}`, play: () => { const beat = 60 / ((mark.lo + mark.hi) / 2); let t = 0; for (const [m, b] of tune) { engine.playNote(m, { instrument: 'pluck', when: t, dur: Math.min(0.5, b * beat * 0.9), gain: 0.45 }); t += b * beat; } } }] });
   };

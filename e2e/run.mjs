@@ -10,7 +10,7 @@
 // because the timing games need the processor to themselves.
 import { spawn } from 'node:child_process';
 import { createServer } from 'node:net';
-import { mkdirSync, createWriteStream } from 'node:fs';
+import { mkdirSync, createWriteStream, existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 
@@ -22,10 +22,14 @@ const ALL = [
   ['sound'], ['starfall', 'portrait'], ['starfall', 'se'], ['starfall', 'landscape'],
   ['fold', 'portrait'], ['fold', 'se'], ['fold', 'landscape'],
   ['modes', '390', '844'], ['regression'], ['stations'], ['journey'],
-  ['phone', 'portrait'], ['phone', 'landscape'], ['phone', 'se'], ['keyboard'], ['key-release'], ['comfort'], ['answer'], ['timing'], ['tap-time'], ['held-key'], ['perf'], ['offline'], ['jam'], ['bandstand'], ['two-windows'],
+  ['phone', 'portrait'], ['phone', 'landscape'], ['phone', 'se'], ['keyboard'], ['key-release'], ['comfort'], ['answer'], ['timing'], ['tap-time'], ['held-key'], ['perf'], ['offline'], ['jam'], ['bandstand'], ['bandstand-short'], ['two-windows'], ['code-check'],
 ];
 const wanted = process.argv.slice(2);
-const list = wanted.length ? ALL.filter(([n]) => wanted.includes(n)) : ALL;
+// A script that is not in the list above runs with no arguments; a name that is no script at all is an error, never "All 0 passed".
+const extra = wanted.filter((n) => !ALL.some(([a]) => a === n));
+const unknown = extra.filter((n) => !/^[\w-]+$/.test(n) || !existsSync(path.join(here, `${n}.cjs`)));
+if (unknown.length) { console.error(`No such script: ${unknown.join(', ')}`); process.exit(1); }
+const list = wanted.length ? [...ALL.filter(([n]) => wanted.includes(n)), ...extra.map((n) => [n])] : ALL;
 
 const freePort = () => new Promise((resolve) => { const s = createServer(); s.listen(0, () => { const { port } = s.address(); s.close(() => resolve(port)); }); });
 const port = await freePort();

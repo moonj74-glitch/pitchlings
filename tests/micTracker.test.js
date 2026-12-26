@@ -95,7 +95,7 @@ function browserMocks(t, options = {}) {
   class Context {
     constructor() {
       this.state = options.contextState ?? 'running';
-      this.sampleRate = 48000;
+      this.sampleRate = options.sampleRate ?? 48000;
       this.destination = {};
       this.closeCalls = 0;
       this.sources = [];
@@ -332,4 +332,20 @@ test('AudioContext resume failure is not reported as a working microphone', asyn
   assert.equal(errors[0], failure);
   assert.equal(mocks.streams[0].track.stops, 1);
   assert.equal(mocks.contexts[0].state, 'closed');
+});
+
+test('a low voice is heard whatever rate the sound card is set to (code check, December 26, 2026)', async (t) => {
+  for (const sampleRate of [44100, 48000, 96000, 192000]) {
+    const mocks = browserMocks(t, { worklet: false, sampleRate });
+    const pitches = [];
+    const tracker = new MicPitchTracker({ onPitch: (p) => pitches.push(p) });
+    assert.equal(await tracker.start(), true);
+    const node = mocks.contexts.at(-1).scriptNodes[0];
+    for (const [freq, midi] of [[110, 45], [130.81, 48], [440, 69]]) {
+      node.onaudioprocess({ inputBuffer: { getChannelData: () => signal(freq, node.bufferSize, sampleRate) } });
+      tracker.smoother.reset();
+      assert.equal(pitches.at(-1)?.midi, midi, `${freq} Hz at ${sampleRate}`);
+    }
+    tracker.stop();
+  }
 });

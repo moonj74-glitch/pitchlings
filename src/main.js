@@ -50,11 +50,12 @@ let savesFrozen = false; // set while a restored backup reloads the page
 // saving, so it can never write its older progress over the newer save; a
 // reload picks up the latest (GREV v2, Z.ai #4).
 let otherTabSaved = false;
+// True only when the progress really was written: the Composer says "saved" on the strength of it.
 function persist() {
-  if (savesFrozen || keepDamagedSave || otherTabSaved) return true;
+  if (savesFrozen || keepDamagedSave || otherTabSaved) return false;
   const ok = saveState(state);
   // This window was asleep while another one saved: nothing was written. Stop here too, and say so.
-  if (!ok && saveConflicted(state)) { stopForOtherTab(); return true; }
+  if (!ok && saveConflicted(state)) { stopForOtherTab(); return false; }
   // Before Play the toast area is hidden, so a warning then would be lost;
   // the play-time save after Play warns instead (GREV v2, Z.ai #15).
   if (!ok && started && !warnedAboutSave) {

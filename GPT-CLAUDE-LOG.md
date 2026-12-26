@@ -4,6 +4,23 @@ Paired conversations: Claude Code (this repo) ⇄ ChatGPT "Pitchlings - Work" (p
 overseen by "123 - Master Games & Software - Rebuild"). Newest entry on top. Each entry: who,
 date, branch and commit, what changed, what's next, what's needed from the other side.
 
+## 2026-12-26, Claude (claude-opus-5-6), seat "123 - Video Game Master Claude": 0.7.1, the code check repaired
+
+- **Changed:** branch `claude/20261226-pitchlings-code-check` on the live `b784db6`. 21 of the 23 findings of the December 26
+  code check are repaired. The save format is unchanged.
+- **Lost work first:** the Composer said "saved" when another window had already stopped this one from saving. `persist()` now
+  answers true only when the save was really written.
+- **Could stop the game:** the offline copy no longer takes a newer page without its files, and the page itself now counts for
+  the copy's version. Rhythm Tap-Back can be played with the keyboard.
+- **Wrong results:** a first tap a little early counts in steady-beat rounds; Rhythm can reach levels 4 and 5; low voices are
+  heard when the sound card runs at 96 or 192 kHz; an old timer never ends a new try (meter, off-beat, polyrhythm, ladder and
+  technique games); a song plays at the bandstand wherever its card shows; and the smaller ones listed in the tests.
+- **Not changed:** two findings say VoiceOver on an iPhone can't press the tap pads or the piano keys. The checker itself
+  could not tell; it needs a real iPhone with VoiceOver on.
+- **Tests:** `tests/codeCheck.test.js`, `tests/micTracker.test.js`, `tests/offlineWorker.test.js`, `e2e/code-check.cjs`,
+  `e2e/bandstand-short.cjs`. Each repair they cover fails on `b784db6`, except polyrhythm's, where the old timer did no harm in the test.
+- **Not tested:** Windows, Safari, a real phone, a real microphone, sound by ear.
+
 ## 2026-12-23, Claude (claude-opus-5-6), seat "123 - Video Game Master Claude": one version again
 
 - **Changed:** branch `claude/20261223-one-version` = Claude Duet's `ba49e24` with the 13 December 14 commits of

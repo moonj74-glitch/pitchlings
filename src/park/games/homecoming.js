@@ -121,8 +121,10 @@ function changesGame(stage, r) {
   function finish() {
     if (!listening) return;
     listening = false;
-    blocks.forEach((b, i) => { b.classList.remove('lit'); b.textContent = round.chords[i]; b.classList.toggle('change', round.changes.includes(i)); });
+    blocks.forEach((b) => b.classList.remove('lit'));
     if (!taps.length) { r.feedback('No taps — play again and tap when the chord changes. Nothing was scored.'); play.disabled = false; return; }
+    // The answers show only once the round is really scored.
+    blocks.forEach((b, i) => { b.textContent = round.chords[i]; b.classList.toggle('change', round.changes.includes(i)); });
     const m = matchTimes(expected, taps, { tol: Math.min(260, beat * 1000 * 0.45) });
     const ok = m.hits >= expected.length - (r.level <= 1 ? 1 : 0) && m.extra <= 1;
     r.done({ ok, title: ok ? 'You heard every change!' : 'Some changes slipped by', detail: `${m.hits} of ${expected.length} changes caught${m.extra ? `, ${m.extra} extra tap${m.extra === 1 ? '' : 's'}` : ''}. The chords were ${esc(round.prog.join(' – '))}.`,

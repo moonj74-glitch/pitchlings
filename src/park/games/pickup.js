@@ -2,7 +2,7 @@
 // The tune's notes are stepping stones with no bar lines. Tap a stone to hear
 // the tune with its strong ONE there (a wrong ONE sounds lopsided), then put
 // the first bar line before the real ONE — after the pickup notes.
-import { el, button, esc, stamp, advanced, instruct } from './kit.js';
+import { el, button, esc, stamp, advanced, starts, instruct } from './kit.js';
 import { pickupTune, accentsFrom } from './logic.js';
 
 function round(stage, r) {
@@ -33,18 +33,21 @@ function round(stage, r) {
   confirm.disabled = true;
   stage.append(play, path, confirm);
 
+  const newStart = starts(r);
+  const unlight = () => stones.forEach((s) => s.classList.remove('lit'));
   const playTune = (accentAt = null) => {
     engine.stopAll();
+    const later = newStart();
     const acc = accentAt == null ? accentsFrom(tune.notes, tune.meter, oneIndex) : accentsFrom(tune.notes, tune.meter, accentAt);
     let t = 0.1;
     tune.notes.forEach((n, i) => {
       engine.playNote(n.midi, { instrument: 'piano', when: t, dur: n.beats * beat * 0.92, gain: acc[i] ? 0.62 : 0.26 });
       if (acc[i]) engine.playTick({ when: t, high: true, gain: 0.28 });
       const k = i;
-      r.scope.later(() => { stones.forEach((s) => s.classList.remove('lit')); stones[k].classList.add('lit'); }, (t - 0.05) * 1000);
+      later(() => { unlight(); stones[k].classList.add('lit'); }, (t - 0.05) * 1000);
       t += n.beats * beat;
     });
-    r.scope.later(() => stones.forEach((s) => s.classList.remove('lit')), (t + 0.2) * 1000);
+    later(unlight, (t + 0.2) * 1000);
     return t;
   };
   play.onclick = async () => {
@@ -52,6 +55,7 @@ function round(stage, r) {
     const s = stamp(engine);
     // The first hearing uses even loudness, so the ONE must be felt, not seen.
     engine.stopAll();
+    newStart(); unlight(); // the lights of a tune that was still playing stop with it
     let t = 0.1;
     tune.notes.forEach((n) => { engine.playNote(n.midi, { instrument: 'piano', when: t, dur: n.beats * beat * 0.92, gain: 0.42 }); t += n.beats * beat; });
     play.disabled = true;

@@ -2,7 +2,8 @@
 // - Installs every file the game needs, so it plays with no connection.
 // - The page itself is fetched fresh when online (so a new version is seen),
 //   and comes from the cache when offline or when the server answers with an
-//   error of its own (500 and up).
+//   error of its own (500 and up). The kept page is only ever the one that was
+//   installed together with its own files, never a newer page on its own.
 // - Built files have content hashes in their names, so they are served from
 //   the cache first.
 // - A new version waits until every Pitchlings tab is closed before taking
@@ -30,7 +31,6 @@ self.addEventListener('fetch', (e) => {
   if (req.mode === 'navigate') {
     e.respondWith(
       fetch(req).then((res) => {
-        if (res.ok) { const copy = res.clone(); caches.open(CACHE).then((c) => c.put('./', copy)); }
         return res.status >= 500 ? saved(req).then((r) => r || res) : res;
       }, () => saved(req)),
     );

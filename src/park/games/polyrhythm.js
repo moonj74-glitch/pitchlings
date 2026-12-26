@@ -2,12 +2,13 @@
 // Two drums play 2 against 3 (3 against 4 at level 3). Listen to two cycles,
 // then play both drums together for two cycles: left drum (or F key) and
 // right drum (or J key). Practice can rehearse each hand alone.
-import { el, button, tapPad, heardAt, stamp, advanced, instruct } from './kit.js';
+import { el, button, tapPad, heardAt, stamp, advanced, starts, instruct } from './kit.js';
 import { polyGrid, scorePoly } from './logic.js';
 import { tapTime } from '../../core/tapTime.js';
 
 function round(stage, r) {
   const { engine } = r;
+  const newStart = starts(r);
   const [a, b] = r.level >= 3 ? [3, 4] : [2, 3];
   const cycleMs = r.level <= 1 ? 1800 : 1500;
   const cycle = cycleMs / 1000;
@@ -45,7 +46,7 @@ function round(stage, r) {
   document.addEventListener('keydown', onKey);
   r.scope.onCleanup(() => document.removeEventListener('keydown', onKey));
 
-  const pulse = (side, i, at) => r.scope.later(() => {
+  const pulse = (later, side, i, at) => later(() => {
     const dot = rings.querySelector(`.ring.${side} i:nth-of-type(${i + 1})`);
     dot?.classList.add('lit');
     setTimeout(() => dot?.classList.remove('lit'), 160);
@@ -54,6 +55,7 @@ function round(stage, r) {
   play.onclick = async () => {
     if (!(await r.audio(play))) return;
     engine.stopAll();
+    const later = newStart();
     leftTaps = []; rightTaps = [];
     const s = stamp(engine);
     const t0 = 0.3;
@@ -63,13 +65,13 @@ function round(stage, r) {
       for (let i = 0; i < a; i++) {
         if (guide && only !== 'right') {
           const at = engine.playNote(45, { instrument: 'pluck', when: t0 + c * cycle + (i * cycle) / a, dur: 0.18, gain: c < 2 ? 0.6 : 0.25 });
-          pulse('left', i, heardAt(engine, at));
+          pulse(later, 'left', i, heardAt(engine, at));
         }
       }
       for (let i = 0; i < b; i++) {
         if (guide && only !== 'left') {
           const at = engine.playTick({ when: t0 + c * cycle + (i * cycle) / b, high: true, gain: c < 2 ? 0.45 : 0.18 });
-          pulse('right', i, heardAt(engine, at));
+          pulse(later, 'right', i, heardAt(engine, at));
         }
       }
     }
@@ -80,13 +82,13 @@ function round(stage, r) {
     r.probe({ left: [...grid.left], right: [...grid.right] });
     play.disabled = true;
     pads.classList.remove('hidden');
-    r.scope.later(() => {
+    later(() => {
       if (!advanced(engine, s, t0 + 2 * cycle - 0.4)) { r.feedback('Sound did not play. Start again. Nothing was scored.'); play.disabled = false; return; }
       listening = true;
       r.feedback('Your turn — play both drums!');
       left.focus({ preventScroll: true });
     }, (t0 + 2 * cycle - 0.25) * 1000);
-    r.scope.later(finish, (t0 + 4 * cycle + 0.5) * 1000);
+    later(finish, (t0 + 4 * cycle + 0.5) * 1000);
   };
   function finish() {
     if (!listening) return;

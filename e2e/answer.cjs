@@ -56,6 +56,8 @@ const inView = (p, sel) => p.$eval(sel, (e) => { const r = e.getBoundingClientRe
     await p.screenshot({ path: `${OUT}${tag}-4-wrong.png` });
     r.errors = errors;
     console.log(JSON.stringify(r));
+    const wrong = ['checkInViewAfterNote', 'statusInView', 'verdictInView', 'nextInView'].filter((k) => r[k] !== true).concat(r.verdictBeforeCheck ? ['verdictBeforeCheck'] : []);
+    if (wrong.length) { console.log(`FAILED ${tag}: ${wrong.join(', ')}`); process.exitCode = 1; }
     await ctx.close();
   }
   await b.close();

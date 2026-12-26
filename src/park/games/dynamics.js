@@ -93,6 +93,8 @@ function articulateRound(stage, r) {
   const held = [];
   let tone = null;
   let downAt = 0;
+  let press = 0; // counts presses; `held down` is the number of the press still down, or 0
+  let heldDown = 0;
 
   instruct(stage, '<b>Dot</b> = quick tap. <b>Line</b> = press and hold.',
     'A dot means staccato. A line means legato: hold for about half a second. You hear exactly how long you hold.');
@@ -101,11 +103,15 @@ function articulateRound(stage, r) {
     latencyMs: 0,
     onDown: async (t) => {
       if (held.length >= marks.length || !r.scope.active) return;
+      const mine = heldDown = ++press;
       if (!(await r.audio())) return;
+      if (mine !== heldDown || !r.scope.active) return; // let go while the sound was still starting: no note is left ringing
+      tone?.stop();
       downAt = t;
       tone = engine.startTone({ freq: midiToFreq(melody[held.length]), gain: 0.3, bright: 0.3 });
     },
     onUp: (t) => {
+      heldDown = 0;
       if (!tone || held.length >= marks.length) return;
       tone.stop(); tone = null;
       const secs = (t - downAt) / 1000;

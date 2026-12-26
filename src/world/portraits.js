@@ -81,7 +81,11 @@ export function createPortraits(renderer) {
       const k = `${def.id}|${mood}`;
       if (!cache.has(k)) {
         let url = null;
+        // While the device has taken the 3D away the picture would be blank: draw it flat now, and try again later.
+        const lost = () => renderer.getContext?.()?.isContextLost?.() === true;
+        if (lost()) return null;
         try { url = render(def, mood); } catch (err) { console.warn('portrait failed', def.id, err); }
+        if (lost()) return null;
         cache.set(k, url);
       }
       return cache.get(k);

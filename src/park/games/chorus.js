@@ -158,11 +158,13 @@ function weaveRound(stage, r) {
   hint.onclick = () => {
     const beat = lower.findIndex((x, i) => x == null || !new Set([0, 3, 4, 7, 8, 9]).has(intervalClass(upper[i], x)));
     if (beat < 0) { r.feedback('Every beat already sounds sweet — check your line!'); return; }
-    const good = [0, 1, 2, 3, 4].find((k) => new Set([3, 4, 8, 9]).has(intervalClass(upper[beat], bellMidi(k, LOW))));
+    const bell = (...classes) => [0, 1, 2, 3, 4].find((k) => classes.includes(intervalClass(upper[beat], bellMidi(k, LOW))));
+    // re has no third or sixth among the five bells; its fifth or octave is a sound choice too
+    const good = bell(3, 4, 8, 9) ?? bell(7, 0);
     if (good == null) return;
     assisted = !r.practice;
     pickCell(beat, good);
-    r.feedback(`🧭 Beat ${beat + 1}: low ${PENTA_NAMES[good]} makes a sweet ${[3, 4].includes(intervalClass(upper[beat], bellMidi(good, LOW))) ? 'third' : 'sixth'} with the chorus.`, 'hint');
+    r.feedback(`🧭 Beat ${beat + 1}: low ${PENTA_NAMES[good]} makes ${{ 3: 'a sweet third', 4: 'a sweet third', 7: 'a clear fifth', 0: 'a clear octave' }[intervalClass(upper[beat], bellMidi(good, LOW))] ?? 'a sweet sixth'} with the chorus.`, 'hint');
   };
   const words = { empty: 'needs a bell', above: 'is not below the chorus', clash: 'clashes (a 2nd, 4th or 7th rub)', parallel: 'moves in parallel 5ths/octaves with the chorus', 'no-contrary': 'Your line never moves against theirs — try going down where they go up' };
   check.onclick = () => {

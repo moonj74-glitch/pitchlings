@@ -58,6 +58,16 @@ export function tapPad(label, { onDown, onUp, latencyMs = 0, cls = '' } = {}) {
   return pad;
 }
 
+// Timers for one start of a game. Starting again makes the timers of the start before it do nothing,
+// so an old "finish" can never end and score the new try, and old lights never mix with new ones.
+export function starts(r) {
+  let latest = 0;
+  return () => {
+    const mine = ++latest;
+    return (fn, ms) => r.scope.later(() => { if (mine === latest) fn(); }, ms);
+  };
+}
+
 // Real time (performance.now) at which an audio-clock moment is heard.
 export function heardAt(engine, audioTime) {
   const latency = 1000 * (Number(engine.ctx?.outputLatency) || Number(engine.ctx?.baseLatency) || 0);

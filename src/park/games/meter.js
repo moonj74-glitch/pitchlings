@@ -3,11 +3,12 @@
 //    accents disappear and you tap only on each ONE for three more bars.
 //  subdivide ("Split the beat"): a steady beat; tap 2, 3 or 4 even taps in
 //    every beat (eighths, triplets, sixteenths).
-import { el, button, esc, tapPad, heardAt, stamp, advanced, pick, instruct } from './kit.js';
+import { el, button, esc, tapPad, heardAt, stamp, advanced, starts, pick, instruct } from './kit.js';
 import { matchTimes, meterFor, METER_NAME, subdivisionFor, SUBDIV_NAME } from './logic.js';
 
 function accentsRound(stage, r) {
   const { engine } = r;
+  const newStart = starts(r);
   let meter;
   do { meter = meterFor(r.level, r.rng); } while (meter === r.shared.lastMeter && r.level > 1 && r.rng() < 0.7);
   r.shared.lastMeter = meter;
@@ -35,6 +36,7 @@ function accentsRound(stage, r) {
   play.onclick = async () => {
     if (!(await r.audio(play))) return;
     engine.stopAll();
+    const later = newStart();
     taps = []; expected = [];
     const s = stamp(engine);
     const total = (teachBars + testBars) * n;
@@ -45,7 +47,7 @@ function accentsRound(stage, r) {
       const accent = strong && (teaching || keepAccents);
       const a = engine.playTick({ when: at, high: accent, gain: accent ? 0.75 : 0.32 });
       if (strong && !teaching) expected.push(heardAt(engine, a));
-      r.scope.later(() => {
+      later(() => {
         [...lights.children].forEach((c, k) => c.classList.toggle('lit', k === i % n && (teaching || keepAccents)));
       }, Math.max(0, heardAt(engine, a) - performance.now()));
     }
@@ -54,13 +56,13 @@ function accentsRound(stage, r) {
     play.disabled = true;
     pad.classList.remove('hidden');
     pad.textContent = '👂 Feel where ONE is…';
-    r.scope.later(() => {
+    later(() => {
       if (!advanced(engine, s, tStart - 0.3)) { r.feedback('Sound did not play. Start again. Nothing was scored.'); play.disabled = false; return; }
       listening = true;
       pad.textContent = '🥁 Tap on every ONE';
       pad.focus({ preventScroll: true });
     }, (tStart - pulse * 0.6) * 1000);
-    r.scope.later(finish, (tStart + testBars * n * pulse + 0.8) * 1000);
+    later(finish, (tStart + testBars * n * pulse + 0.8) * 1000);
   };
   function finish() {
     if (!listening) return;
@@ -78,6 +80,7 @@ function accentsRound(stage, r) {
 
 function subdivideRound(stage, r) {
   const { engine } = r;
+  const newStart = starts(r);
   const parts = subdivisionFor(r.level, r.rng);
   const bpm = parts === 4 ? 66 : parts === 3 ? 72 : 80;
   const beat = 60 / bpm;
@@ -105,6 +108,7 @@ function subdivideRound(stage, r) {
   play.onclick = async () => {
     if (!(await r.audio(play))) return;
     engine.stopAll();
+    const later = newStart();
     taps = []; expected = [];
     dots.forEach((d) => d.classList.remove('lit'));
     const s = stamp(engine);
@@ -121,13 +125,13 @@ function subdivideRound(stage, r) {
     play.disabled = true; demo.disabled = true;
     pad.classList.remove('hidden');
     pad.textContent = '👂 Count “1 2 3 4”…';
-    r.scope.later(() => {
+    later(() => {
       if (!advanced(engine, s, start - 0.4)) { r.feedback('Sound did not play. Start again. Nothing was scored.'); play.disabled = false; demo.disabled = false; return; }
       listening = true;
       pad.textContent = `🥁 ${parts} taps per beat!`;
       pad.focus({ preventScroll: true });
     }, (start - beat * 0.5) * 1000);
-    r.scope.later(finish, (start + beats * beat + 0.8) * 1000);
+    later(finish, (start + beats * beat + 0.8) * 1000);
   };
   function finish() {
     if (!listening) return;
