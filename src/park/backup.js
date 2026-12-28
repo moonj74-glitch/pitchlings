@@ -46,11 +46,14 @@ export function summarize(state) {
 // verification failed. Never retry or overwrite a concurrent writer here.
 export function restoreBackup(store, newState) {
   let written = false;
+  let prior, staged;
   try {
     const text = JSON.stringify(newState);
     const current = store.getItem(SAVE_KEY);
     if (current != null) {
+      prior = store.getItem(BEFORE_RESTORE_KEY);
       store.setItem(BEFORE_RESTORE_KEY, current);
+      staged = current;
       if (store.getItem(BEFORE_RESTORE_KEY) !== current) return false;
     }
     if (store.getItem(SAVE_KEY) !== current) return false;
@@ -59,6 +62,13 @@ export function restoreBackup(store, newState) {
     return store.getItem(SAVE_KEY) === text ? true : 'uncertain';
   } catch {
     return written ? 'uncertain' : false;
+  } finally {
+    // A refused replacement must not turn Undo into a copy of the current game.
+    if (!written && staged != null && prior != null && prior !== staged) {
+      try {
+        if (store.getItem(BEFORE_RESTORE_KEY) === staged) store.setItem(BEFORE_RESTORE_KEY, prior);
+      } catch { /* the store can also refuse rollback; leave the primary alone */ }
+    }
   }
 }
 
