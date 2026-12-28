@@ -195,7 +195,12 @@ export function recoverDeparture() {
 
 export function withSaveLock(action) {
   if (!globalThis.navigator?.locks) return action();
-  return navigator.locks.request(SAVE_KEY, action).catch(() => false);
+  return navigator.locks.request(SAVE_KEY, async () => {
+    // A lock grant can beat another renderer's queued storage notification.
+    // Give that notification a turn before comparing the saved baseline.
+    await new Promise(resolve => setTimeout(resolve, 25));
+    return action();
+  }).catch(() => false);
 }
 
 const isRecord = (value) => value !== null && typeof value === 'object' && !Array.isArray(value);
