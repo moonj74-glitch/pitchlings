@@ -13,6 +13,8 @@ const trials = new WeakMap();
 export function cancelTiming(body) { trials.get(body)?.(); }
 
 export function renderSettings(body, ctx) {
+  const previous = body.ownerDocument?.activeElement;
+  const refocus = previous && body.contains(previous) ? previous : null;
   cancelTiming(body);
   const { state } = ctx;
   const replaceSave = (output, action, done) => {
@@ -106,6 +108,8 @@ export function renderSettings(body, ctx) {
       </div>
       <div id="set-over-out" class="set-restore" aria-live="polite"></div>
     </section>`;
+  if (refocus?.dataset.mode) body.querySelector(`[data-mode="${refocus.dataset.mode}"]`)?.focus();
+  else if (refocus?.id) body.querySelector('#' + refocus.id)?.focus();
   const reload = body.querySelector('#set-reload');
   if (reload) reload.onclick = () => location.reload();
   const overText = body.querySelector('#set-over-text');
