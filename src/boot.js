@@ -14,7 +14,7 @@ document.querySelector('#boot-reload').hidden = true;
   button.disabled = false;
 }).catch((error) => {
   console.error('Pitchlings startup failed:', error);
-  status.textContent = 'Pitchlings could not finish loading. Check your connection and try again. Your saved progress has not been changed.';
+  status.textContent = 'Pitchlings could not finish loading. Select Reload game to try again.';
   status.setAttribute('role', 'alert');
   button.textContent = 'Reload game';
   button.disabled = false;
