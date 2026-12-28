@@ -19,6 +19,7 @@ import { openGame, closeGame, activeGame, openJam } from './park/gameHost.js';
 import { openComposer, closeComposer, pauseComposer } from './park/composer.js';
 import { openBandstand, closeBandstand } from './park/bandstand.js';
 import { cancelTiming, renderSettings } from './park/settings.js';
+import { summarize } from './park/backup.js';
 import { createSpeech } from './ui/speech.js';
 import { chunkyCreature } from './art/chunky.js';
 import { owns } from './game/settlement.js';
@@ -33,6 +34,7 @@ const engine = new AudioEngine();
 const firstLoad = loadSave();
 const loaded = firstLoad.status === 'unavailable' ? loadSave() : firstLoad;
 const state = loaded.state;
+if (loaded.status === 'ok') $('#start-status').textContent = summarize(state);
 // A save that could not be read was copied aside first (storage.js). If even
 // the copy failed, never overwrite the original text this visit.
 const keepDamagedSave = loaded.status === 'damaged' && !loaded.kept;
