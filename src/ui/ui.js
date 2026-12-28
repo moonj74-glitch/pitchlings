@@ -150,6 +150,7 @@ export class UI {
     d.querySelector('#cd-demo').onclick = () => this.ctx.playCreatureDemo(def);
     const go = d.querySelector('#cd-go');
     if (go) go.onclick = () => this.ctx.launchCreature(def);
+    d.querySelector('#cd-demo')?.focus();
     d.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
   }
 
@@ -212,6 +213,7 @@ export class UI {
       state.settings.micCalibrated = false;
       this.ctx.save();
       this.renderMicDialog(body);
+      body.querySelector('#mic-calibrate')?.focus?.();
       this.ctx.toast('Back to the starter notes. Any octave counts.', 'good');
     };
     this.renderPiano(body.querySelector('#piano'));
@@ -282,11 +284,17 @@ export class UI {
     const generation = this._micDialogGeneration;
     const live = body.querySelector('#mic-live');
     const result = body.querySelector('#mic-calibration-feedback');
+    const trigger = body.querySelector('#mic-calibrate');
+    if (trigger && trigger === document.activeElement) {
+      result.tabIndex = -1;
+      result.focus?.();
+    }
     this.refreshMicStatus();
     const tracker = await this.ensureTracker();
     if (!tracker || generation !== this._micDialogGeneration) {
       this._calibrating = false;
       this.refreshMicStatus();
+      if (document.activeElement === result) trigger?.focus?.();
       return;
     }
     const { state, save } = this.ctx;
@@ -336,6 +344,9 @@ export class UI {
   finishCalibration(body) {
     this._calibrating = false;
     this.refreshMicStatus();
+    if (document.activeElement === body.querySelector('#mic-calibration-feedback')) {
+      body.querySelector('#mic-calibrate')?.focus?.();
+    }
     this.attachLiveReadout(body.querySelector('#mic-live'));
   }
 
