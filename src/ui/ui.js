@@ -46,6 +46,7 @@ export class UI {
   hide() { $('#hud').classList.add('hidden'); }
 
   setOverlayVisible(id, visible) {
+    if (id === 'settings-overlay' && !visible) this.ctx.onSettingsClose?.();
     document.getElementById(id).classList.toggle('hidden', !visible);
     const blocked = ['collection-overlay', 'mic-overlay', 'modal-overlay']
       .some((name) => !document.getElementById(name).classList.contains('hidden'));
@@ -160,7 +161,8 @@ export class UI {
   }
 
   // ---------------- Microphone dialog ----------------
-  showMicDialog() {
+  showMicDialog(afterClose) {
+    this._afterMicClose = afterClose;
     this._cancelCalibration?.();
     this._calibrating = false;
     this._micDialogGeneration++;
@@ -173,6 +175,9 @@ export class UI {
     this._micDialogGeneration++;
     this.stopMic();
     this.setOverlayVisible('mic-overlay', false);
+    const after = this._afterMicClose;
+    this._afterMicClose = null;
+    after?.();
   }
 
   renderMicDialog(body) {
@@ -203,6 +208,7 @@ export class UI {
     body.querySelector('#mic-calibrate').onclick = () => this.calibrate(body);
     body.querySelector('#mic-starter').onclick = () => {
       if (this._calibrating) return;
+      this.stopMic();
       state.settings.micCalibrated = false;
       this.ctx.save();
       this.renderMicDialog(body);
@@ -229,6 +235,8 @@ export class UI {
     if (status) status.textContent = this._micMessage || this.micStatus;
     const enable = body.querySelector('#mic-enable');
     const calibrate = body.querySelector('#mic-calibrate');
+    const starter = body.querySelector('#mic-starter');
+    if (starter) starter.disabled = this._calibrating;
     const stop = body.querySelector('#mic-stop');
     if (enable) enable.disabled = this.micStatus === 'starting' || this._calibrating;
     if (calibrate) calibrate.disabled = this.micStatus === 'starting' || this._calibrating;
@@ -236,6 +244,11 @@ export class UI {
   }
 
   stopMic() {
+    const body = $('#mic-body');
+    const live = body?.querySelector('#mic-live');
+    if (live) live.textContent = '';
+    const prompt = body?.querySelector('#mic-calibration-feedback');
+    if (this._calibrating && prompt) prompt.textContent = '';
     this._micRequest++;
     this._micDialogGeneration++;
     this._cancelCalibration?.();
@@ -303,12 +316,18 @@ export class UI {
     }
     state.settings.vocalRange = { low: rangeLow, high: rangeHigh };
     state.settings.micCalibrated = true;
-    save();
+    const saved = await (this.ctx.persist ?? save)();
+    if (generation !== this._micDialogGeneration) return;
     const rangeText = `${midiToName(state.settings.vocalRange.low)} – ${midiToName(state.settings.vocalRange.high)}`;
     body.querySelector('#mic-range').textContent = rangeText;
     const kind = body.querySelector('#mic-range-kind');
     if (kind) kind.textContent = '(your own range ✅)';
     body.querySelector('#mic-starter')?.classList.remove('hidden');
+    if (saved === false) {
+      result.textContent = 'Saving is unavailable in this browser. Keep this tab open; progress may not survive reload.';
+      this.finishCalibration(body);
+      return;
+    }
     result.textContent = `✅ Comfortable range saved: ${rangeText}. You can change it or go back to the starter notes any time.`;
     this.ctx.toast('🎚️ Your notes are saved!', 'good');
     this.finishCalibration(body);
@@ -398,7 +417,10 @@ export class UI {
       };
       const timer = setTimeout(() => {
         seen.sort((a, b) => a - b);
-        finish(seen.length >= 3 ? seen[Math.floor(seen.length / 2)] : null);
+        const median = seen[Math.floor(seen.length / 2)];
+        const cluster = seen.filter(m => Math.abs(m - median) <= 1);
+        const stable = cluster.length >= 3 && cluster.length >= seen.length * 0.6;
+        finish(stable && tracker.isHealthy?.() !== false ? median : null);
       }, 2600);
       this._cancelCalibration = cancel;
       tracker.onPitch = onPitch;

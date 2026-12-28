@@ -20,7 +20,7 @@
 // run for this build); every scoring rule is unit-tested in
 // tests/practice.test.js, and microphone/device failure is never scored
 // (retry instead, as in runSing).
-import { el, button, esc, starts, instruct } from './kit.js';
+import { waitForModel, captureLive, releaseCapture, el, button, esc, starts, instruct } from './kit.js';
 import { midiToName } from '../../core/notes.js';
 import {
   pickInRange, slidePair, voiceTypeLabels,
@@ -38,7 +38,14 @@ const heard = (range, frames, midi, anchor) => (range.personal ? { frames, octav
 function offerStarter(stage, r, title, start) {
   instruct(stage, `<b>${title}</b>`, 'You can play this round with the starter notes, in whichever octave feels easy. Your own range stays as you set it.');
   const go = button('🎵 Use the starter notes', 'ch-btn primary');
-  go.onclick = () => { if (!r.scope.active) return; r.feedback(''); stage.replaceChildren(); start({ ...STARTER_RANGE, personal: false }); };
+  go.onclick = () => {
+    if (!r.scope.active) return;
+    r.feedback('');
+    stage.replaceChildren();
+    start({ ...STARTER_RANGE, personal: false });
+    stage.querySelector('.play-btn')?.focus?.();
+    r.say?.(stage.querySelector('.game-instr')?.textContent + ' ' + ANY_OCTAVE_NOTE);
+  };
   const settings = button('🎙️ Change my range (optional)', 'ch-btn');
   settings.onclick = () => r.openMicDialog?.();
   stage.append(go, settings);
@@ -80,7 +87,7 @@ function micRound(stage, r, cfg) {
       label.textContent = '♪ sing…';
     }
   };
-  const detach = () => { if (tracker && tracker.onPitch === onPitch) tracker.onPitch = () => {}; };
+  const detach = () => releaseCapture(r, tracker, onPitch);
 
   const retry = (message) => {
     if (!r.scope.active) return;
@@ -96,6 +103,7 @@ function micRound(stage, r, cfg) {
 
   const finish = () => {
     if (finished || !r.scope.active) return;
+    if (!captureLive(tracker, onPitch)) { retry('Microphone capture was interrupted. Reconnect when ready.'); return; }
     const res = cfg.score(frames);
     if (res.enough === false || (res.frames ?? 0) < 3) {
       retry('No clear sung note was measured. Check the microphone and try again.');
@@ -119,11 +127,12 @@ function micRound(stage, r, cfg) {
   };
 
   hearBtn.onclick = async () => {
-    if (!(await r.audio(hearBtn))) return;
+    if (hearBtn.disabled || !(await r.audio(hearBtn)) || !r.scope.active) return;
     engine.stopAll();
-    cfg.reference.forEach((m, i) => engine.playNote(m, { instrument: 'flute', when: 0.05 + i * 0.9, dur: 1.2, gain: 0.5 }));
+    waitForModel(r, hearBtn, singBtn, 1.25 + (cfg.reference.length - 1) * 0.9, () => {
+      cfg.reference.forEach((m, i) => engine.playNote(m, { instrument: 'flute', when: 0.05 + i * 0.9, dur: 1.2, gain: 0.5 }));
+    });
     hearBtn.textContent = '🔁 Hear it again';
-    singBtn.disabled = false;
   };
 
   const newStart = starts(r); // a retry must not be ended by the deadline of the try before it
@@ -147,6 +156,7 @@ function micRound(stage, r, cfg) {
     later(finish, cfg.deadlineMs);
     const poll = () => {
       if (finished || !r.scope.active) return;
+      if (!captureLive(tracker, onPitch)) { retry('Microphone capture was interrupted. Reconnect when ready.'); return; }
       const res = cfg.score(frames);
       cfg.onTick?.(res, fill, label);
       if (cfg.earlyWin?.(res)) { finish(); return; }
@@ -208,7 +218,9 @@ function slideRound(stage, r, range) {
     },
     titles: { ok: `Smooth slide to ${toName}!`, bad: 'The slide did not land' },
     detailOk: (res) => `You slid from ${esc(fromName)} to ${esc(toName)} and landed in tune.${octaveSaid(res.octaves)}`,
-    detailBad: (res) => `Start on ${esc(fromName)} and glide to ${esc(toName)} — you began on ${res.startMidi != null ? esc(midiToName(res.startMidi, 'both')) : 'another note'} and ended on ${res.endMidi != null ? esc(midiToName(res.endMidi, 'both')) : 'another note'}.`,
+    detailBad: (res) => !res.continuous || !res.directed || !res.hasIntermediate
+      ? `Hear both notes, then sing the first and glide smoothly to the second — no gap in the middle.`
+      : `Start on ${esc(fromName)} and glide to ${esc(toName)} — you began on ${res.startMidi != null ? esc(midiToName(res.startMidi - 12 * res.octaves, 'both')) : 'another note'} and ended on ${res.endMidi != null ? esc(midiToName(res.endMidi - 12 * res.octaves, 'both')) : 'another note'}.`,
   });
 }
 
@@ -224,7 +236,13 @@ function breathRound(stage, r, range) {
   micRound(stage, r, {
     reference: [target],
     probe: { answer: target, minMs },
-    score: (frames) => { const h = heard(range, frames, target); return { ...scoreBreath(h.frames, target, { minMs }), octaves: h.octaves }; },
+    score: (frames) => {
+      const h = heard(range, frames, target);
+      const result = scoreBreath(h.frames, target, { minMs });
+      // Too few matching frames is not the same as too few voiced frames.
+      if (!result.enough && frames.length >= 3) return { ...result, enough: true, frames: frames.length, steady: false, heldMs: 0 };
+      return { ...result, octaves: h.octaves };
+    },
     deadlineMs: minMs + 6000,
     earlyWin: (res) => res.ok,
     onTick: (res, fill) => { fill.style.width = `${Math.min(100, (res.heldMs / minMs) * 100)}%`; },

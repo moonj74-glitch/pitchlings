@@ -195,6 +195,7 @@ test('note identification requires a successful gesture-driven audio start befor
   await play.click();
   assert.equal(f.calls.notes.length, 1);
   assert.equal(answer.disabled, false);
+  audio.currentTime += 1.5; // A successful start must also play the queued note.
   answer.click();
   f.body.querySelector('.octave-row').children[0].click();
   f.body.querySelector('.check-btn').click();

@@ -2,7 +2,9 @@
 const button = document.querySelector('#btn-start');
 const status = document.querySelector('#start-status');
 
-import('./main.js').then(() => {
+import('./core/storage.js')
+  .then(({ withSaveLock, recoverDeparture }) => withSaveLock(recoverDeparture))
+  .then(() => import('./main.js')).then(() => {
   button.textContent = '▶ Play';
   button.disabled = false;
 }).catch((error) => {

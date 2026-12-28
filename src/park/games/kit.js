@@ -89,6 +89,32 @@ export function advanced(engine, s, seconds) {
   return engine.ctx === s.ctx && engine.ctx.state === 'running' && engine.ctx.currentTime - s.t >= Math.max(0, seconds * 0.7 - 0.1);
 }
 
+// Arm input only after the entire reference has played on the same clock.
+export function waitForModel(r, hear, sing, seconds, play) {
+  const { engine } = r;
+  const start = stamp(engine);
+  hear.disabled = sing.disabled = true;
+  play();
+  r.scope.later(() => {
+    hear.disabled = false;
+    const ok = !engine.muted && (!start.ctx ? typeof engine.start !== 'function'
+      : engine.ctx === start.ctx && start.ctx.state === 'running'
+        && start.ctx.currentTime - start.t >= seconds);
+    if (ok) sing.disabled = false;
+    else r.feedback('Audio was unavailable or interrupted. Tap Play to hear the whole note first. No round was scored.');
+  }, seconds * 1000 + 150);
+}
+
+export function captureLive(tracker, callback) {
+  return tracker && tracker.onPitch === callback && tracker.isActive?.() !== false && tracker.isHealthy?.() !== false;
+}
+
+export function releaseCapture(r, tracker, callback) {
+  if (!tracker || tracker.onPitch !== callback) return;
+  tracker.onPitch = () => {};
+  if (!r.releaseMic?.(tracker)) tracker.stop?.();
+}
+
 // A row of tuned bells (buttons) that play when tapped.
 export function bellRow(notes, { labels = [], colors = [], onTap, cls = '' } = {}) {
   const row = el('div', `bell-row ${cls}`);

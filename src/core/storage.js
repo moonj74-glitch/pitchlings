@@ -107,12 +107,12 @@ export function loadSave(backend, now = Date.now()) {
     // Accessing the localStorage property itself can throw (for example when
     // storage is disabled). Keep that access inside the same safety boundary.
     store = backend ?? globalThis.localStorage;
-    if (!store) return { state: defaultState(), status: 'unavailable' };
+    if (!store) return seenAs({ state: defaultState(), status: 'unavailable' }, null);
     raw = store.getItem(SAVE_KEY);
   } catch {
-    return { state: defaultState(), status: 'unavailable' };
+    return seenAs({ state: defaultState(), status: 'unavailable' }, null);
   }
-  if (!raw) return seenAs({ state: defaultState(), status: 'new' }, raw ?? null);
+  if (raw == null) return seenAs({ state: defaultState(), status: 'new' }, raw ?? null);
   try {
     const parsed = JSON.parse(raw);
     if (isRecord(parsed)) return seenAs({ state: migrate(parsed), status: 'ok' }, raw, parsed);
@@ -127,7 +127,7 @@ export function loadState(backend) {
   return loadSave(backend).state;
 }
 
-export function saveState(state, backend) {
+export function saveState(state, backend, verifyBaseline = false) {
   try {
     const store = backend ?? globalThis.localStorage;
     if (!store) return false;
@@ -136,18 +136,66 @@ export function saveState(state, backend) {
       if (store.getItem(SAVE_KEY) === unreadableNotSetAside.get(store)) return false;
       unreadableNotSetAside.delete(store);
     }
-    if (lastWork.has(state) && lastWork.get(state) === workOf(state)) return true; // nothing new to keep
+    const unchanged = lastWork.has(state) && lastWork.get(state) === workOf(state);
+    if (unchanged && !verifyBaseline) return true;
     if (lastSeen.has(state) && (store.getItem(SAVE_KEY) ?? null) !== lastSeen.get(state)) {
       conflicted.add(state);
       return false;
     }
+    if (unchanged) return true;
     const text = JSON.stringify(state);
     store.setItem(SAVE_KEY, text);
+    let verified;
+    try { verified = store.getItem(SAVE_KEY); }
+    catch { verified = store.getItem(SAVE_KEY); } // one transient read, never repeat the write
+    if (verified !== text) return false;
     if (lastSeen.has(state)) { lastSeen.set(state, text); lastWork.set(state, workOf(state)); }
     return true;
   } catch {
     return false;
   }
+}
+
+// A departing page may not survive an asynchronous lock grant. Keep its
+// outstanding work separately, never race the main slot from a pagehide.
+const pending = SAVE_KEY + '.pending.';
+let ticket;
+export function stageDeparture(state) {
+  if (!navigator.locks || !lastSeen.has(state) || lastWork.get(state) === workOf(state)) return;
+  try {
+    const store = globalThis.localStorage;
+    const baseline = lastSeen.get(state);
+    if (store.getItem(SAVE_KEY) !== baseline || unreadableNotSetAside.has(store)) return;
+    ticket ??= pending + crypto.randomUUID();
+    store.setItem(ticket, JSON.stringify({ baseline, text: JSON.stringify(state) }));
+  } catch { /* normal locked save still attempts the write */ }
+}
+
+export function finishDeparture() {
+  if (!ticket) return;
+  try { localStorage.removeItem(ticket); ticket = undefined; } catch { /* rechecked on launch */ }
+}
+
+// Only inside the same origin lock as all writes. Never replace an intervening
+// save. The temporary ticket is consumed only after a verified decision.
+export function recoverDeparture() {
+  try {
+    const store = globalThis.localStorage;
+    for (const key of Object.keys(store).filter(k => k.startsWith(pending))) {
+      const { baseline, text } = JSON.parse(store.getItem(key));
+      if (!isRecord(JSON.parse(text))) continue;
+      if (store.getItem(SAVE_KEY) === baseline) {
+        store.setItem(SAVE_KEY, text);
+        if (store.getItem(SAVE_KEY) !== text) continue;
+      }
+      store.removeItem(key);
+    }
+  } catch { /* inaccessible storage: loadSave still protects the primary slot */ }
+}
+
+export function withSaveLock(action) {
+  if (!globalThis.navigator?.locks) return action();
+  return navigator.locks.request(SAVE_KEY, action).catch(() => false);
 }
 
 const isRecord = (value) => value !== null && typeof value === 'object' && !Array.isArray(value);

@@ -160,10 +160,11 @@ export function createWorldView({ root, state, engine, isBefriended, onEnter, on
   const QUALITY = [
     { pixelRatio: 2, shadows: true }, { pixelRatio: 1.5, shadows: true },
     { pixelRatio: 1.25, shadows: true }, { pixelRatio: 1, shadows: false },
+    { pixelRatio: 0.65, shadows: false },
   ];
   const pinned = /[?&]quality=high\b/.test(location.search); // for screenshots and tests
   let quality = 0;
-  let slowFrames = 0, sampleFrames = 0, sampleMs = 0;
+  let stalls = 0, slowFrames = 0, sampleFrames = 0, sampleMs = 0;
   const applyQuality = () => {
     const q = QUALITY[quality];
     renderer.setPixelRatio(Math.min(q.pixelRatio, window.devicePixelRatio || 1));
@@ -176,6 +177,14 @@ export function createWorldView({ root, state, engine, isBefriended, onEnter, on
   // Called once per drawn frame while walking in the open (not under a panel).
   const watchSpeed = (ms) => {
     if (pinned || quality >= QUALITY.length - 1) return;
+    // At one frame per second, waiting for 90 samples per step can
+    // take minutes. Skip redundant DPR steps only after repeated stalls.
+    stalls = ms > 150 ? stalls + 1 : 0;
+    if (stalls >= 3) {
+      quality = QUALITY.length - 1;
+      applyQuality();
+      return;
+    }
     sampleFrames++; sampleMs += ms;
     if (sampleFrames < 45) return;
     const avg = sampleMs / sampleFrames;
@@ -249,6 +258,7 @@ export function createWorldView({ root, state, engine, isBefriended, onEnter, on
   let lastWaysKey = '';
   let lastPromptKey = null; // null forces the card to be drawn again
   let holdForRelease = false; // arrived at a station: wait until the input is let go
+  let previousDirection = null;
   let lastCoveredDraw = 0;
   let last0 = performance.now();
   let contextLost = false;
@@ -617,7 +627,8 @@ export function createWorldView({ root, state, engine, isBefriended, onEnter, on
   // ---------------- loop ----------------
   function frame(now) {
     raf = requestAnimationFrame(frame);
-    const dt = Math.min(0.1, (now - last) / 1000); // slow devices still walk at full speed
+    const elapsed = Math.max(0, (now - last) / 1000);
+    const dt = Math.min(0.1, elapsed); // animation interpolation stays bounded
     last = now;
     if (!visible || document.hidden) { audio.update(false, now); return; }
     if (contextLost) return;
@@ -626,23 +637,30 @@ export function createWorldView({ root, state, engine, isBefriended, onEnter, on
     if (!paused) watchSpeed(now - last0);
     last0 = now;
     if (paused) {
+      previousDirection = null;
       // Covered by a panel: leave the activity (often a timing game) the whole
-      // frame, and only refresh the dimmed picture behind it about once a second.
-      if (now - lastCoveredDraw < 1000) return;
+      // frame. Under repeated stalls keep the last image until resize;
+      // otherwise refresh the dimmed background about once a second.
+      if (now - lastCoveredDraw < 1000 || (stalls >= 3 && lastSize === `${root.clientWidth}x${root.clientHeight}`)) return;
       lastCoveredDraw = now;
     }
     const before = pointNow();
     if (!paused) {
       const dir = inputDir();
       const pushing = Math.hypot(dir.x, dir.z) > 0.2;
+      // Catch up only on continuing input, never on the first frame after
+      // a turn or resume. step() still stops at the first station.
+      const continuing = previousDirection && previousDirection.x === dir.x && previousDirection.z === dir.z;
+      const walkDt = continuing ? Math.min(0.5, elapsed) : dt;
+      previousDirection = dir;
       if (!pushing) holdForRelease = false;
       if (pushing && !holdForRelease) {
         autoRoute = null;
-        const r = step(pos, dir, WALK_SPEED * dt);
+        const r = step(pos, dir, WALK_SPEED * walkDt);
         pos = r.pos;
         if (r.reason === 'station') holdForRelease = true;
       } else if (!pushing) {
-        advanceAuto(dt);
+        advanceAuto(walkDt);
       }
     }
     const p = pointNow();
@@ -801,12 +819,13 @@ export function createWorldView({ root, state, engine, isBefriended, onEnter, on
   window.addEventListener('keyup', (e) => {
     const k = KEYMAP[e.key];
     if (k) {
+      previousDirection = null;
       keys.delete(k);
       releaseStationIfIdle();
     }
   });
   // Interrupted input (app switch, call, lock screen, focus loss): never keep walking.
-  const releaseAll = () => { keys.clear(); stick = null; holdForRelease = false; stickEl.classList.add('hidden'); };
+  const releaseAll = () => { previousDirection = null; keys.clear(); stick = null; holdForRelease = false; stickEl.classList.add('hidden'); };
   window.addEventListener('blur', releaseAll);
   // In the background the frame loop stops, so the world channel is shut here
   // (on the audio clock) — the breeze must not keep playing behind a locked screen.
@@ -902,7 +921,7 @@ export function createWorldView({ root, state, engine, isBefriended, onEnter, on
   return {
     show() { root.classList.remove('hidden'); visible = true; last = performance.now(); lastSize = ''; if (!raf) raf = requestAnimationFrame(frame); },
     // Stop the frame loop while hidden (the 2D garden): no 60 Hz wake-ups. show() restarts it.
-    hide() { root.classList.add('hidden'); visible = false; keys.clear(); audio.update(false, performance.now()); cancelAnimationFrame(raf); raf = 0; },
+    hide() { root.classList.add('hidden'); visible = false; previousDirection = null; keys.clear(); audio.update(false, performance.now()); cancelAnimationFrame(raf); raf = 0; },
     refresh,
     quiet: goQuiet,
     perform,

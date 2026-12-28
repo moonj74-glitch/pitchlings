@@ -33,6 +33,10 @@ const ok = (name, v) => { if (!v) bad++; console.log(`${v ? '✓' : '✗'} ${nam
     await newer.evaluate(() => { const g = window.__pitchlings; g.state.resources.shards = 300; g.ui.ctx?.save?.(); g.ui.save?.(); });
     await newer.evaluate(() => dispatchEvent(new Event('pagehide'))); // leaving the page writes the save
     const stars = (p) => p.evaluate((k) => JSON.parse(localStorage.getItem(k)).resources.shards, KEY);
+    // pagehide requests an exclusive write. Dispatching a synthetic event
+    // returns before that lock is granted. Observe the slot, not a timer.
+    await newer.waitForFunction(k => JSON.parse(localStorage.getItem(k))?.resources.shards === 300,
+      KEY, { polling: 50, timeout: 5000 });
     ok(`${which}: the newer window's 300 stars are saved`, await stars(newer) === 300);
     await older.bringToFront();
     await older.evaluate(() => { window.__pitchlings.state.resources.shards = 1; dispatchEvent(new Event('pagehide')); }); // the older window tries to write its own

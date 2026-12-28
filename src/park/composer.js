@@ -283,8 +283,11 @@ export function openComposer({ activity, ctx }) {
     song.id = clean.id;
     // PL-4 (Round 5): say "saved" only when the save really happened. With storage full it said so every time.
     const kept = ctx.persist ? ctx.persist() : (save(), true);
-    if (kept) ctx.toast?.(`🎼 “${clean.name}” saved. Your friends can play it at the 🎪 Bandstand by Tonic Plaza.`, 'good');
-    else ctx.toast?.(`“${clean.name}” is in your song list for now, but this browser could not save it. Keep this tab open, and free some space or use Backup to keep it.`, 'bad');
+    const announce = kept => {
+      if (kept) ctx.toast?.(`🎼 “${clean.name}” saved. Your friends can play it at the 🎪 Bandstand by Tonic Plaza.`, 'good');
+      else ctx.toast?.(`“${clean.name}” is in your song list for now, but this browser could not save it. Keep this tab open, and free some space or use Backup to keep it.`, 'bad');
+    };
+    if (kept?.then) kept.then(announce); else announce(kept);
     render();
   }
 

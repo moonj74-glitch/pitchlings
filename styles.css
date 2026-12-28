@@ -188,7 +188,7 @@ html, body {
   border-radius: 3px; left: 50%; box-shadow: 0 0 8px #fff; transition: left 60ms linear;
 }
 .meter-target {
-  position: absolute; top: 0; bottom: 0; width: 14%; left: 43%;
+  position: absolute; top: 0; bottom: 0; width: 50%; left: 25%;
   background: rgba(255,255,255,0.25); border-left: 2px dashed #fff; border-right: 2px dashed #fff;
 }
 .hold-bar { height: 12px; border-radius: 999px; background: rgba(255,255,255,0.15); overflow: hidden; }

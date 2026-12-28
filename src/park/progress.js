@@ -31,7 +31,7 @@ export function sanitizeGames(raw) {
   for (const [id, s] of Object.entries(raw)) {
     if (!isId(id) || !isRecord(s)) continue;
     const clean = freshModeStats();
-    for (const k of Object.keys(clean)) clean[k] = nonNeg(s[k]);
+    for (const k of Object.keys(clean)) clean[k] = k === 'best' ? nonNeg(s[k]) : Math.floor(nonNeg(s[k]));
     clean.best = Math.min(1, clean.best);
     if (typeof s.lastRunId === 'string' && s.lastRunId.length < 64) clean.lastRunId = s.lastRunId;
     out[id] = clean;

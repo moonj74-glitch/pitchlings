@@ -3,7 +3,7 @@
 // lives in src/shell + src/art; rules live in src/game, src/park, src/core and
 // src/audio — so new art cannot break the learning.
 import { AudioEngine } from './audio/engine.js';
-import { loadSave, saveState, SAVE_KEY, saveConflicted } from './core/storage.js';
+import { loadSave, saveState, SAVE_KEY, saveConflicted, withSaveLock, stageDeparture, finishDeparture } from './core/storage.js';
 import { creatureById, CREATURES } from './game/data/creatures.js';
 import { migratePlacements } from './game/settlement.js';
 import { openTheory, closeTheory } from './ui/theory/index.js';
@@ -18,7 +18,7 @@ import { playCreatureDemo as demo, playActivityDemo } from './park/demos.js';
 import { openGame, closeGame, activeGame, openJam } from './park/gameHost.js';
 import { openComposer, closeComposer, pauseComposer } from './park/composer.js';
 import { openBandstand, closeBandstand } from './park/bandstand.js';
-import { renderSettings } from './park/settings.js';
+import { cancelTiming, renderSettings } from './park/settings.js';
 import { createSpeech } from './ui/speech.js';
 import { chunkyCreature } from './art/chunky.js';
 import { owns } from './game/settlement.js';
@@ -30,7 +30,8 @@ const $ = (s) => document.querySelector(s);
 
 // ---------- state ----------
 const engine = new AudioEngine();
-const loaded = loadSave();
+const firstLoad = loadSave();
+const loaded = firstLoad.status === 'unavailable' ? loadSave() : firstLoad;
 const state = loaded.state;
 // A save that could not be read was copied aside first (storage.js). If even
 // the copy failed, never overwrite the original text this visit.
@@ -51,10 +52,14 @@ let savesFrozen = false; // set while a restored backup reloads the page
 // reload picks up the latest (GREV v2, Z.ai #4).
 let otherTabSaved = false;
 // True only when the progress really was written: the Composer says "saved" on the strength of it.
-function persist() {
+function persist(verifyBaseline = false) {
+  return withSaveLock(() => persistLocked(verifyBaseline));
+}
+function persistLocked(verifyBaseline = false) {
   if (savesFrozen || keepDamagedSave || otherTabSaved) return false;
-  const ok = saveState(state);
+  const ok = saveState(state, undefined, verifyBaseline === true);
   // This window was asleep while another one saved: nothing was written. Stop here too, and say so.
+  if (ok) finishDeparture();
   if (!ok && saveConflicted(state)) { stopForOtherTab(); return false; }
   // Before Play the toast area is hidden, so a warning then would be lost;
   // the play-time save after Play warns instead (GREV v2, Z.ai #15).
@@ -88,7 +93,8 @@ const creatureArt = (def, opts = {}) => {
 };
 
 ui = new UI({
-  engine, state, save,
+  engine, state, save, persist,
+  onSettingsClose: () => cancelTiming($('#settings-body')),
   toast: (m, c) => ui.toast(m, c),
   playCreatureDemo,
   onRewards: () => { ui.updateResources(); },
@@ -342,7 +348,7 @@ const challengeCtx = {
   ensureMic, stopMic,
   creatureArt,
   speak, speechOn: () => state.settings.readAloud === true,
-  openMicDialog: () => ui.showMicDialog(),
+  openMicDialog: (after) => ui.showMicDialog(after),
   onRewards: () => ui.updateResources(),
   onChallengeStart: (cancel) => { cancelChallenge = cancel; },
   onChallengeEnd: () => { cancelChallenge = null; afterActivity(); },
@@ -365,10 +371,15 @@ const gameCtx = {
   persist, // PL-4: a game that tells the player "saved" checks that it really was
   toast: (m, c) => ui.toast(m, c),
   stopMic,
+  releaseMic: (tracker) => {
+    if (ui.micTracker !== tracker) return false;
+    ui.stopMic();
+    return true;
+  },
   // Park games with singing modes (directive M) use the same verified mic path
   // as the Sing It Back challenge; the host stops the mic between rounds.
   ensureMic,
-  openMicDialog: () => ui.showMicDialog(),
+  openMicDialog: (after) => ui.showMicDialog(after),
   playCreatureDemo,
   isBefriended,
   creatureArt,
@@ -386,6 +397,8 @@ const settingsCtx = {
   toggleSound: () => { toggleSound(); renderSettings($('#settings-body'), settingsCtx); },
   openMic: () => { ui.setOverlayVisible('settings-overlay', false); ui.showMicDialog(); },
   // A restored backup must not be overwritten by this page's own save on unload.
+  isFrozen: () => savesFrozen,
+  replaceLocked: action => withSaveLock(() => persistLocked(true) && action()),
   freezeSaves: (frozen = true) => { savesFrozen = frozen; clearTimeout(saveTimer); },
   // Shown in Settings (GREV v3, Vibe C1, C7).
   otherTabSaved: () => otherTabSaved,
@@ -505,6 +518,7 @@ function suspendSession() {
   ui.stopMic();
   engine.stopAll();
   closeTheory();
+  if (!savesFrozen && !keepDamagedSave && !otherTabSaved) stageDeparture(state);
   persist();
 }
 window.addEventListener('pagehide', suspendSession);
@@ -560,4 +574,7 @@ if (debugHandle) {
 
 // Home-screen install and offline play (built game on https or localhost only).
 // (This module loads after the title screen, often after the page's load event.)
-if (document.readyState === 'complete') registerOffline(); else window.addEventListener('load', () => { registerOffline(); });
+async function checkOffline() {
+  document.documentElement.dataset.offlineReady = String(await registerOffline());
+}
+if (document.readyState === 'complete') checkOffline(); else window.addEventListener('load', checkOffline);

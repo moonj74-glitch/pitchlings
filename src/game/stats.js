@@ -7,8 +7,16 @@ export function getStats(state, type) {
   return state.stats[type];
 }
 
+// Keep the practice window out of the on-disk schema. Until three new
+// observations arrive, fall back to the saved totals, never invented rounds.
+const windows = new WeakMap();
+
 export function recordRound(state, type, { correct, responseMs = null, assisted = false }) {
   const s = getStats(state, type);
+  const recent = windows.get(s) ?? [];
+  recent.push({ correct: correct && !assisted, responseMs });
+  if (recent.length > 10) recent.shift();
+  windows.set(s, recent);
   s.rounds += 1;
   if (correct && assisted) {
     // A hinted (guided-practice) success is recorded separately. It is not an
@@ -43,13 +51,16 @@ export const avgResponseMs = (s) => (s.rounds > 0 && s.totalResponseMs > 0
 // Designed for a player with exceptional pitch: starts respectful, not babyish.
 export function difficultyLevel(state, type) {
   const s = getStats(state, type);
-  const recent = Math.min(s.rounds, 10);
-  if (recent < 3) return s.rounds === 0 ? 1 : 2;
+  if (s.rounds < 3) return unaidedCorrect(s) > 0 ? 2 : 1;
+  const recent = windows.get(s);
+  const rolling = recent?.length >= 3;
   // Difficulty follows unaided performance only: hints must not push a
   // learner into harder octave ranges or single-play rounds.
-  const acc = unaidedAccuracy(s);
+  const acc = rolling ? recent.filter(x => x.correct).length / recent.length : unaidedAccuracy(s);
   // Rhythm and singing rounds have no answer time: their levels rest on accuracy alone.
-  const avg = avgResponseMs(s);
+  const timed = recent?.filter(x => x.responseMs != null);
+  const avg = type !== 'noteId' ? null : !rolling ? avgResponseMs(s)
+    : timed.length ? timed.reduce((n, x) => n + x.responseMs, 0) / timed.length : null;
   const fast = (ms) => avg == null || avg < ms;
   let level = 1;
   if (acc >= 0.6) level = 2;
