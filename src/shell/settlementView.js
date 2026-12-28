@@ -157,6 +157,10 @@ export function createSettlementView({ root, state, save, toast, onRewards, onBa
   }
 
   function draw() {
+    const active = root.ownerDocument?.activeElement;
+    const target = active && root.contains(active) && active.matches('.tile,.st-item,.s-item') ? active : null;
+    const selector = target && '.' + target.classList[0];
+    const position = target ? [...root.querySelectorAll(selector)].indexOf(target) : -1;
     scene.innerHTML = sceneSvg();
     actions.classList.toggle('hidden', mode !== 'selected');
     hint.textContent = {
@@ -167,6 +171,7 @@ export function createSettlementView({ root, state, save, toast, onRewards, onBa
     }[mode];
     drawTray();
     drawStored();
+    if (position >= 0) (root.querySelectorAll(selector)[position] ?? root.querySelector('.st-back')).focus();
   }
 
   function tapCell(c, r) {
@@ -233,6 +238,7 @@ export function createSettlementView({ root, state, save, toast, onRewards, onBa
     open() {
       reset();
       root.classList.remove('hidden');
+      root.querySelector('.st-back').focus();
       // On a narrow phone the garden is wider than the screen: start centred
       // on the cottage and the middle of the plot, not at the left edge.
       scene.scrollLeft = Math.max(0, (scene.scrollWidth - scene.clientWidth) / 2);
