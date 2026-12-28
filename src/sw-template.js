@@ -48,7 +48,13 @@ self.addEventListener('fetch', (e) => {
   if (url.origin !== self.location.origin || !url.href.startsWith(scope)) return;
   if (req.mode === 'navigate') {
     e.respondWith(
-      fetch(req).then((res) => {
+      fetch(req).then(async (res) => {
+        // Do not combine another release's page with this worker's files.
+        // Registration can still update in the background on the kept page.
+        const entry = FILES.find(path => path.startsWith('./assets/index-') && path.endsWith('.js'));
+        if (res.ok && entry && !(await res.clone().text()).includes('src="' + entry + '"')) {
+          return await saved(req) || res;
+        }
         return res.status >= 500 ? saved(req).then((r) => r || res) : res;
       }, async () => await saved(req) || new Response(null, { status: 503, headers: { 'Retry-After': '60' } })),
     );
