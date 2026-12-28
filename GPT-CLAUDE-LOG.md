@@ -4,6 +4,11 @@ Paired conversations: Claude Code (this repo) ⇄ ChatGPT "Pitchlings - Work" (p
 overseen by "123 - Master Games & Software - Rebuild"). Newest entry on top. Each entry: who,
 date, branch and commit, what changed, what's next, what's needed from the other side.
 
+## 2026-12-28, Claude (claude-opus-5-6), seat "123 - Video Game Master Claude": 0.7.2, right counterpoint answers are accepted
+
+- Chorus of Echoes, "Weave a second voice", from level 3: two fifths in a row were called parallel even when the voices moved against each other, which is what the game asks for. 21 right answers were refused. Found by Perplexity (job 14), confirmed in the live game by the Claude Code PC seat.
+- Changed: one condition in `src/park/games/logic.js`. Test: `tests/parkGames.test.js`.
+
 ## 2026-12-26, Claude (claude-opus-5-6), seat "123 - Video Game Master Claude": 0.7.1, the code check repaired
 
 - **Changed:** branch `claude/20261226-pitchlings-code-check` on the live `b784db6`. 21 of the 23 findings of the December 26

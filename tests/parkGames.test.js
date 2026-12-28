@@ -147,6 +147,16 @@ test('counterpoint: sweet intervals and contrary motion pass; clashes and parall
   assert.ok(parallel.problems.some((p) => p.kind === 'parallel' || p.kind === 'no-contrary'));
 });
 
+test('counterpoint: two fifths or octaves are parallel only when both voices move the same way (0.7.2)', () => {
+  const kinds = (u, l) => L.checkWeave(u, l, 3).problems.map((p) => p.kind);
+  assert.deepEqual(kinds([79, 76], [60, 69]), [], 'theirs goes down, yours goes up: what the game asks for');
+  assert.deepEqual(kinds([76, 79], [69, 60]), []);
+  assert.ok(kinds([79, 76], [60, 57]).includes('parallel'), 'fifths moving down together');
+  assert.ok(kinds([76, 79], [57, 60]).includes('parallel'), 'fifths moving up together');
+  assert.ok(kinds([72, 74], [60, 62]).includes('parallel'), 'octaves moving up together');
+  assert.ok(!kinds([79, 79], [60, 60]).includes('parallel'), 'both stay: nothing moves');
+});
+
 test('tempo marks: allegro and adagio ranges; dial starts outside the target', () => {
   assert.equal(L.markFor(140).id, 'allegro');
   assert.equal(L.markFor(66).id, 'adagio');

@@ -132,7 +132,8 @@ export function compareEcho(call, answer) {
 }
 
 // Counterpoint for children: every pair sweet, some contrary motion, and
-// (from level 3) no parallel 5ths or octaves.
+// (from level 3) no parallel 5ths or octaves: the same interval twice with both voices
+// moving the same way. Moving against each other is what the game asks for.
 const SWEET = new Set([0, 3, 4, 7, 8, 9]);
 export function intervalClass(upper, lower) { return ((upper - lower) % 12 + 12) % 12; }
 export function checkWeave(upperMidis, lowerMidis, level = 1) {
@@ -153,7 +154,7 @@ export function checkWeave(upperMidis, lowerMidis, level = 1) {
     if (level >= 3 && lowerMidis[i] != null && lowerMidis[i - 1] != null) {
       const a = intervalClass(upperMidis[i - 1], lowerMidis[i - 1]);
       const b = intervalClass(upperMidis[i], lowerMidis[i]);
-      if (a === b && (a === 7 || a === 0) && upperMidis[i] !== upperMidis[i - 1]) problems.push({ beat: i, kind: 'parallel', ic: a });
+      if (a === b && (a === 7 || a === 0) && du && du === dl) problems.push({ beat: i, kind: 'parallel', ic: a });
     }
   }
   if (contrary === 0 && lowerMidis.every((x) => x != null)) problems.push({ beat: -1, kind: 'no-contrary' });
