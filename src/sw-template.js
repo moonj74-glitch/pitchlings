@@ -12,13 +12,18 @@
 //   and nothing is sent anywhere.
 const CACHE = 'pitchlings-__VERSION__';
 const FILES = __FILES__;
+const integrity = /* build integrity */ {};
 const scope = self.registration?.scope ?? self.location.origin + '/';
 const prefix = 'pitchlings-' + encodeURIComponent(scope) + ':';
 const owned = prefix + CACHE;
 const match = req => caches.match(req, { cacheName: owned, ignoreSearch: true });
 
 self.addEventListener('install', (e) => {
-  e.waitUntil(caches.open(owned).then((c) => c.addAll(FILES)));
+  // A successful HTTP response can still belong to a different deployment.
+  // addAll rejects the whole batch on an integrity mismatch.
+  const requests = FILES.map(path => self.Request && integrity[path]
+    ? new self.Request(new URL(path, scope), { integrity: integrity[path] }) : path);
+  e.waitUntil(caches.open(owned).then((c) => c.addAll(requests)));
 });
 
 self.addEventListener('activate', (e) => {

@@ -12,7 +12,8 @@ function offlineWorker() {
     name: 'pitchlings-offline',
     apply: 'build',
     enforce: 'post', // after Vite has made index.html, so the page counts too
-    generateBundle(_, bundle) {
+    // Hash after Vite has rewritten dynamic import preload lists.
+    generateBundle: { order: 'post', handler(_, bundle) {
       if (!bundle['index.html']) throw new Error('sw.js would leave out index.html');
       const files = Object.keys(bundle).filter((f) => !f.endsWith('.map'));
       const pub = [];
@@ -28,11 +29,19 @@ function offlineWorker() {
       for (const f of pub.sort()) { hash.update(f); hash.update(readFileSync(join('public', f))); }
       const version = hash.digest('hex').slice(0, 12);
       const list = ['./', ...[...files, ...pub].filter((f) => f !== 'sw.js').map((f) => `./${f}`)];
+      const integrity = {};
+      for (const url of list) {
+        const file = url.slice(2) || 'index.html';
+        const asset = bundle[file];
+        const bytes = asset ? (asset.type === 'chunk' ? asset.code : asset.source) : readFileSync(join('public', file));
+        integrity[url] = 'sha256-' + createHash('sha256').update(bytes).digest('base64');
+      }
       const source = readFileSync('src/sw-template.js', 'utf8')
+        .replace('/* build integrity */ {}', JSON.stringify(integrity))
         .replace('__VERSION__', version)
         .replace('__FILES__', JSON.stringify(list));
       this.emitFile({ type: 'asset', fileName: 'sw.js', source });
-    },
+    } },
   };
 }
 
