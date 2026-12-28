@@ -505,6 +505,7 @@ $('#btn-start').onclick = async () => {
            <p>To keep the damaged save as it is, <b>this visit will not be saved</b>. If you have a backup, restore it in ⚙️ <b>Settings</b>.</p>`);
   }
   if (otherTabSaved) showOtherTabNotice();
+  else persist(); // Retry a failed title-screen migration while warnings are visible.
 };
 
 // ---------- persistence ----------
