@@ -284,7 +284,7 @@ export function openGame({ activity, modeId, ctx, start }) {
         hear.onclick = () => ctx.playCreatureDemo?.(def);
         actions.prepend(hear);
       }
-      focusFresh(again, { preventScroll: true });
+      focusFresh(again);
     }
 
     nextRound();
@@ -436,7 +436,7 @@ export function openJam({ rounds, ctx }) {
     actions.append(again, back);
     body.appendChild(actions);
     ctx.speak?.(`${correct} of ${rounds.length} correct.`);
-    focusFresh(again, { preventScroll: true });
+    focusFresh(again);
   }
   nextRound();
   return closeGame;
