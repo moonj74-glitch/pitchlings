@@ -3,7 +3,11 @@ const button = document.querySelector('#btn-start');
 const status = document.querySelector('#start-status');
 document.querySelector('#boot-reload').hidden = true;
 
-import('./core/storage.js')
+// Module execution follows blocking stylesheets. Do not start an unstyled
+// game with every normally hidden overlay exposed.
+(getComputedStyle(document.documentElement).getPropertyValue('--park-bg').trim()
+  ? import('./core/storage.js')
+  : Promise.reject(new Error('Stylesheet unavailable')))
   .then(({ withSaveLock, recoverDeparture }) => withSaveLock(recoverDeparture))
   .then(() => import('./main.js')).then(() => {
   button.textContent = '▶ Play';
