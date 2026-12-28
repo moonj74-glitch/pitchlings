@@ -253,7 +253,7 @@ button, .ch-btn, .file-btn { touch-action: manipulation; }
 .kbd-row { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
 
 /* piano (fallback + playground) */
-.piano { display: flex; gap: 3px; justify-content: center; padding: 8px 0; flex-wrap: nowrap; overflow-x: auto; }
+.piano { display: flex; gap: 3px; justify-content: safe center; padding: 8px 0; flex-wrap: nowrap; overflow-x: auto; }
 .piano-key {
   flex: 1 0 34px; height: 110px; border-radius: 0 0 8px 8px; border: 2px solid #2a1b4e;
   background: linear-gradient(180deg, #fff, #dfe6ff); cursor: pointer; position: relative;
