@@ -612,6 +612,7 @@ button, .ch-btn, .file-btn { touch-action: manipulation; }
 .lat-dots i.on { background: var(--accent); }
 #set-paste { width: 100%; font: 12px ui-monospace, Menlo, monospace; border-radius: 12px; border: 2px solid rgba(255,255,255,0.3); background: rgba(0,0,0,0.2); color: var(--text); padding: 8px; user-select: text; -webkit-user-select: text; }
 .file-btn { position: relative; overflow: hidden; display: inline-flex; align-items: center; }
+.file-btn:focus-within { outline: 3px solid currentColor; outline-offset: 3px; }
 .file-btn input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
 .set-restore .bad { color: var(--bad); font-weight: 800; }
 .set-restore .good { color: var(--good); font-weight: 800; }
