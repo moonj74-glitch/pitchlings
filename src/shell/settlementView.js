@@ -54,7 +54,7 @@ export function createSettlementView({ root, state, save, toast, onRewards, onBa
       <button class="st-move" type="button">✋ Move</button><button class="st-remove" type="button">🗑️ Remove</button><button class="st-done" type="button">✖ Done</button>
     </div>
     <div class="st-stored"></div>
-    <div class="st-tray" role="list" aria-label="Decorations"></div>`;
+    <div class="st-tray" role="group" aria-label="Decorations"></div>`;
   const scene = root.querySelector('.st-scene');
   const hint = root.querySelector('.st-hint');
   const actions = root.querySelector('.st-actions');
@@ -127,7 +127,6 @@ export function createSettlementView({ root, state, save, toast, onRewards, onBa
       const status = paletteStatus(state, item);
       const b = document.createElement('button');
       b.type = 'button';
-      b.setAttribute('role', 'listitem');
       b.className = `st-item s-${status}${placingItem === item.id ? ' on' : ''}`;
       const tag = { owned: 'owned ✓', buyable: `⭐ ${item.cost}`, expensive: `⭐ ${item.cost}`, locked: '🔒 earn it' }[status];
       b.innerHTML = `<svg viewBox="-45 -95 90 105" aria-hidden="true">${itemSvg(item.id)}</svg><span>${item.name}</span><small>${tag}</small>`;
