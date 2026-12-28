@@ -109,7 +109,8 @@ export function renderSettings(body, ctx) {
       <div id="set-over-out" class="set-restore" aria-live="polite"></div>
     </section>`;
   if (refocus?.dataset.mode) body.querySelector(`[data-mode="${refocus.dataset.mode}"]`)?.focus();
-  else if (refocus?.id) body.querySelector('#' + refocus.id)?.focus();
+  else if (refocus?.id) (body.querySelector('#' + refocus.id) ??
+    (refocus.id === 'set-lat-reset' ? body.querySelector('#set-lat') : null))?.focus();
   const reload = body.querySelector('#set-reload');
   if (reload) reload.onclick = () => location.reload();
   const overText = body.querySelector('#set-over-text');
@@ -176,7 +177,10 @@ export function renderSettings(body, ctx) {
       <p>Restoring replaces the progress in this browser (a copy of the current progress is kept).</p>
       <div class="set-row"><button type="button" class="ch-btn primary" id="set-confirm">Restore this backup</button>
       <button type="button" class="ch-btn" id="set-cancel">Cancel</button></div>`;
-    out.querySelector('#set-cancel').onclick = () => { out.innerHTML = ''; };
+    out.querySelector('#set-cancel').onclick = () => {
+      out.innerHTML = '';
+      body.querySelector('#set-import')?.focus();
+    };
     out.querySelector('#set-confirm').onclick = () => {
       replaceSave(out, (store) => restoreBackup(store, res.state), result => {
         if (result === 'uncertain') return;
@@ -194,7 +198,10 @@ export function renderSettings(body, ctx) {
     out.innerHTML = `<p>Undo the last restore? This browser goes back to: ${esc(undo.summary)} (the progress you have now is kept as a copy).</p>
       <div class="set-row"><button type="button" class="ch-btn primary" id="set-undo-yes">Undo the restore</button>
       <button type="button" class="ch-btn" id="set-cancel">Cancel</button></div>`;
-    out.querySelector('#set-cancel').onclick = () => { out.innerHTML = ''; };
+    out.querySelector('#set-cancel').onclick = () => {
+      out.innerHTML = '';
+      undoBtn.focus();
+    };
     out.querySelector('#set-undo-yes').onclick = () => {
       replaceSave(out, (store) => undoRestore(store), result => {
         if (result === 'uncertain') return;
@@ -259,6 +266,8 @@ async function tapCalibration(body, ctx) {
     engine.stopAll?.();
     document.removeEventListener('visibilitychange', onHide);
     start.disabled = false;
+    if (box.contains(document.activeElement) && !document.hidden &&
+        !body.closest('.overlay')?.classList.contains('hidden')) start.focus();
     if (why) box.innerHTML = `<p>${why} Nothing was changed.</p>`;
   };
   const onHide = () => { if (document.hidden) stop('Stopped when the app went to the background.'); };
