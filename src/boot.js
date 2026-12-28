@@ -1,6 +1,7 @@
 // Keep a failed module startup from leaving a dead Play button.
 const button = document.querySelector('#btn-start');
 const status = document.querySelector('#start-status');
+document.querySelector('#boot-reload').hidden = true;
 
 import('./core/storage.js')
   .then(({ withSaveLock, recoverDeparture }) => withSaveLock(recoverDeparture))
