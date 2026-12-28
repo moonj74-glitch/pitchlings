@@ -153,7 +153,7 @@ export function checkWeave(upperMidis, lowerMidis, level = 1) {
     if (level >= 3 && lowerMidis[i] != null && lowerMidis[i - 1] != null) {
       const a = intervalClass(upperMidis[i - 1], lowerMidis[i - 1]);
       const b = intervalClass(upperMidis[i], lowerMidis[i]);
-      if (a === b && (a === 7 || a === 0) && upperMidis[i] !== upperMidis[i - 1]) problems.push({ beat: i, kind: 'parallel', ic: a });
+      if (a === b && (a === 7 || a === 0) && du !== 0 && du === dl) problems.push({ beat: i, kind: 'parallel', ic: a });
     }
   }
   if (contrary === 0 && lowerMidis.every((x) => x != null)) problems.push({ beat: -1, kind: 'no-contrary' });
