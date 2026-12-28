@@ -190,6 +190,7 @@ export function openComposer({ activity, ctx }) {
     perform.dataset.keep = 'perform';
     perform.onclick = () => { if (playing) { stop(); render(); } else performSong(); };
     const clear = button('🧽 New song', 'ch-btn');
+    clear.dataset.keep = 'new';
     clear.onclick = () => { stop(); song = blank(); render(); };
     actions.append(perform, clear);
     body.appendChild(actions);
@@ -198,6 +199,7 @@ export function openComposer({ activity, ctx }) {
     saveRow.className = 'cmp-save';
     saveRow.innerHTML = `<label>Name <input type="text" class="cmp-name" data-keep="name" maxlength="40" value="${esc(song.name)}"></label>`;
     const saveBtn = button(song.id ? '💾 Save changes' : '💾 Save song', 'ch-btn');
+    saveBtn.dataset.keep = 'save';
     const nameIn = saveRow.querySelector('.cmp-name');
     nameIn.oninput = () => { song.name = nameIn.value; keep(); save(); };
     saveBtn.onclick = () => saveSong();
@@ -213,6 +215,7 @@ export function openComposer({ activity, ctx }) {
       item.className = 'cmp-item';
       item.innerHTML = `<span>🎼 <b>${esc(s.name)}</b><small>${s.melody.filter((x) => x != null).length} notes · ${esc(s.chords.join(' '))}</small></span>`;
       const load = button('Load', 'ch-btn');
+      load.dataset.keep = 'load' + list.children.length;
       load.onclick = () => { stop(); song = { ...s, melody: [...s.melody, ...Array(STEPS).fill(null)].slice(0, STEPS), chords: [...s.chords, 'I', 'I', 'I', 'I'].slice(0, 4), voices: s.voices.length ? [...s.voices] : [performers[0], performers[0]] }; page = 0; render(); };
       const del = button('Delete', 'ch-btn');
       del.onclick = () => {
