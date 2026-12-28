@@ -120,6 +120,7 @@ export function bellRow(notes, { labels = [], colors = [], onTap, cls = '' } = {
   const row = el('div', `bell-row ${cls}`);
   notes.forEach((midi, i) => {
     const b = button(`<span class="bell-cap"></span><span class="bell-label">${labels[i] ?? ''}</span>`, 'bell');
+    if (!labels[i]) b.setAttribute('aria-label', String(i + 1));
     b.style.setProperty('--bell', colors[i % colors.length] ?? '#ffc24b');
     b.style.setProperty('--h', `${i}`);
     b.dataset.index = i;
