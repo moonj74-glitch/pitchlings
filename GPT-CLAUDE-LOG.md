@@ -4,6 +4,11 @@ Paired conversations: Claude Code (this repo) ⇄ ChatGPT "Pitchlings - Work" (p
 overseen by "123 - Master Games & Software - Rebuild"). Newest entry on top. Each entry: who,
 date, branch and commit, what changed, what's next, what's needed from the other side.
 
+## 2026-12-28, Claude (claude-opus-5-6), seat "123 - Video Game Master Claude": 0.7.4, chord names on the Circle of Fifths
+
+- The circle showed the wrong spelling of some chords in the keys F♯, C♯, D♭, G♭ and C♭ (for example Fm instead of E♯m in C♯ major). Each key now spells its own chords. The sounds were right and have not changed. A tap on V of F♯ now chooses C♯, the name shown.
+- `src/game/circle.js`, `src/ui/theory/circle.js`, test in `tests/circle.test.js`.
+
 ## 2026-12-28, Claude (claude-opus-5-6), seat "123 - Video Game Master Claude": 0.7.3, Perplexity's repairs of job 14 taken in
 
 - Twenty-one commits of `perplexity/20261228-px14-progress-repairs`, read and joined with 0.7.2: work is kept when the page closes while another window saves; a refused restore leaves the earlier undo copy; a failed start says so and changes nothing; singing, slide and breath rounds judge the held note itself; levels follow the last ten rounds; keyboard focus and screen reader names.

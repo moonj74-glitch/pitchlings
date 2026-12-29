@@ -71,3 +71,17 @@ test('visiting keys: a shard per new key; six keys unlock the Fifths Lantern onc
   assert.deepEqual(recordKeyVisit(th, 'B').unlocks, ['fifths-lantern']);
   assert.deepEqual(recordKeyVisit(th, 'F').unlocks, []);
 });
+
+test('every key spells its own chords: seven different letters in each', () => {
+  const want = {
+    'F#': ['B', 'C♯', 'G♯m', 'A♯m', 'D♯m'], 'C#': ['F♯', 'G♯', 'D♯m', 'E♯m', 'A♯m'], Db: ['G♭', 'A♭', 'E♭m', 'Fm', 'B♭m'],
+    Gb: ['C♭', 'D♭', 'A♭m', 'B♭m', 'E♭m'], Cb: ['F♭', 'G♭', 'D♭m', 'E♭m', 'A♭m'], C: ['F', 'G', 'Dm', 'Em', 'Am'],
+  };
+  for (const [key, chords] of Object.entries(want)) {
+    const L = circleLayout(key);
+    const got = [...['IV', 'V'].map((r) => L.find((p) => p.outerRole === r).major), ...['ii', 'iii', 'vi'].map((r) => L.find((p) => p.innerRole === r).minorLabel)];
+    assert.deepEqual(got, chords, key);
+    assert.equal(new Set([key[0], ...got.map((c) => c[0])]).size, 6, `${key}: no letter twice`);
+  }
+  assert.equal(circleLayout('F#').find((p) => p.outerRole === 'V').altKey, true, 'a tap on C♯ chooses C♯, not D♭');
+});

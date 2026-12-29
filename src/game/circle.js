@@ -18,6 +18,14 @@ export function keyIdAt(index, preferAlt = false) {
   return `${'CDEFGAB'[n.letter]}${n.acc > 0 ? '#' : n.acc < 0 ? 'b' : ''}`;
 }
 
+// A chord's root spelled the way the key spells it (V of C♯ major is G♯, not A♭): letters up, half steps up.
+const HALF = [0, 2, 4, 5, 7, 9, 11];
+const spelled = (tonic, letters, half) => {
+  const letter = mod(tonic.letter + letters, 7);
+  const acc = mod(HALF[tonic.letter] + tonic.acc + half - HALF[letter] + 6, 12) - 6;
+  return { letter, acc };
+};
+
 export function circleLayout(keyId) {
   const tonic = parseNote(keyId);
   const i = circleIndexOf(tonic);
@@ -26,11 +34,15 @@ export function circleLayout(keyId) {
     const r = rel(k);
     const outer = r === 0 ? 'I' : r === 1 ? 'V' : r === 11 ? 'IV' : null;
     const inner = r === 0 ? 'vi' : r === 1 ? 'iii' : r === 11 ? 'ii' : null;
+    const usual = noteName(c.tonic), other = c.alt ? noteName(c.alt) : null;
+    const major = outer === 'V' ? noteName(spelled(tonic, 4, 7)) : outer === 'IV' ? noteName(spelled(tonic, 3, 5)) : usual;
+    const minor = inner === 'vi' ? spelled(tonic, 5, 9) : inner === 'iii' ? spelled(tonic, 2, 4) : inner === 'ii' ? spelled(tonic, 1, 2) : c.relativeMinor;
     return {
       index: k,
-      major: noteName(c.tonic),
-      majorAlt: c.alt ? noteName(c.alt) : null,
-      minorLabel: `${noteName(c.relativeMinor)}m`,
+      major,
+      majorAlt: major === usual ? other : usual,
+      altKey: major !== usual && major === other, // a tap chooses the spelling that is shown
+      minorLabel: `${noteName(minor)}m`,
       steps: r <= 6 ? r : r - 12, // fifths away: + clockwise (sharper), − counter-clockwise (flatter)
       outerRole: outer,
       innerRole: inner,

@@ -65,7 +65,7 @@ export function mountCircle(body, ctx) {
       const place = (b, r) => { b.style.left = `${50 + r * Math.cos(a)}%`; b.style.top = `${50 + r * Math.sin(a)}%`; };
       const usesAlt = p.selected && th.key.length === 2 && p.majorAlt && noteName(parseNote(th.key)) === p.majorAlt;
       const label = p.majorAlt ? `${usesAlt ? p.majorAlt : p.major}<small>${usesAlt ? p.major : p.majorAlt}</small>` : p.major;
-      const outer = button(label, () => select(keyIdAt(p.index, p.selected ? !usesAlt : false)), `cof-key outer${p.selected ? ' sel' : ''}${p.outerRole ? ` role-${p.outerRole}` : ''}`);
+      const outer = button(label, () => select(keyIdAt(p.index, p.selected ? !usesAlt : p.altKey)), `cof-key outer${p.selected ? ' sel' : ''}${p.outerRole ? ` role-${p.outerRole}` : ''}`);
       outer.setAttribute('aria-label', `${p.major} major${p.majorAlt ? ` (or ${p.majorAlt} major)` : ''}${p.outerRole ? `, ${p.outerRole} of ${keyName()}` : ''}`);
       if (p.outerRole) outer.dataset.role = p.outerRole;
       place(outer, 40);
