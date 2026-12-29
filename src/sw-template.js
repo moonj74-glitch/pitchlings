@@ -16,6 +16,8 @@ const integrity = /* build integrity */ {};
 const scope = self.registration?.scope ?? self.location.origin + '/';
 const prefix = 'pitchlings-' + encodeURIComponent(scope) + ':';
 const owned = prefix + CACHE;
+// Up to 0.7.2 the names had no scope, only the build. They are cleared once, on the game's own address.
+const EARLIER = new URL(scope).pathname === '/' ? /^pitchlings-[0-9a-f]{6,}$/ : /^$/;
 const match = req => caches.match(req, { cacheName: owned, ignoreSearch: true });
 
 self.addEventListener('install', (e) => {
@@ -27,7 +29,7 @@ self.addEventListener('install', (e) => {
 });
 
 self.addEventListener('activate', (e) => {
-  e.waitUntil(caches.keys().then((keys) => Promise.all(keys.filter((k) => (k.startsWith(prefix) || /^pitchlings-[^:]*$/.test(k)) && k !== owned).map((k) => caches.delete(k)))).then(() => self.clients.claim()));
+  e.waitUntil(caches.keys().then((keys) => Promise.all(keys.filter((k) => (k.startsWith(prefix) || EARLIER.test(k)) && k !== owned).map((k) => caches.delete(k)))).then(() => self.clients.claim()));
 });
 
 const saved = async req => {
