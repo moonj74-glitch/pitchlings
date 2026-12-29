@@ -9,12 +9,28 @@
 //   scored (games call r.audio() and offer a retry instead).
 // - A challenge run is recorded once, when the player opens the results.
 import { createChallengeScope } from '../game/challenges.js';
+import { comfortRange, sameComfort, ANY_OCTAVE_NOTE } from '../core/comfort.js';
+
 import { focusFresh } from '../core/heldKey.js';
 import { creatureById } from '../game/data/creatures.js';
 import { chunkyCreature, propSvg } from '../art/chunky.js';
 import { recordRun, recordPractice, modeStats, newRunId, isBefriended, modeStars, starText, MAX_STARS, recordJam } from './progress.js';
 import { zoneById } from './catalog.js';
 import { GAMES } from './games/index.js';
+
+function speakRound(ctx, stage) {
+  const instruction = stage.querySelector('.game-instr')?.textContent ?? '';
+  const starter = stage.querySelector('.game-note')?.textContent.includes(ANY_OCTAVE_NOTE);
+  ctx.speak?.(starter ? instruction + ' ' + ANY_OCTAVE_NOTE : instruction);
+}
+
+function rangeDialog(ctx, scope, restart) {
+  const before = comfortRange(ctx.state.settings);
+  ctx.openMicDialog?.(() => {
+    if (scope.active && !sameComfort(before, comfortRange(ctx.state.settings))) restart();
+  });
+}
+
 
 const $ = (s) => document.querySelector(s);
 function el(tag, cls, html) {
@@ -158,7 +174,8 @@ export function openGame({ activity, modeId, ctx, start }) {
         // Singing modes (directive M) request the mic through the same verified
         // path as the Sing It Back challenge; stopEverything() releases it.
         ensureMic: () => ctx.ensureMic?.(),
-        openMicDialog: () => ctx.openMicDialog?.(),
+        releaseMic: (tracker) => ctx.releaseMic?.(tracker),
+        openMicDialog: () => rangeDialog(ctx, scope, nextRound),
         rng: ctx.rng ?? Math.random,
         settings: state.settings,
         feedback(text, cls = '') { fb.textContent = text; fb.className = `ch-feedback ${cls}`; if (text) fb.scrollIntoView?.({ block: 'nearest', behavior: 'smooth' }); },
@@ -220,7 +237,7 @@ export function openGame({ activity, modeId, ctx, start }) {
       };
       try {
         game.round(stage, r);
-        ctx.speak?.(stage.querySelector('.game-instr')?.textContent ?? '');
+        speakRound(ctx, stage);
       } catch (err) {
         console.error(err);
         r.feedback('Something went wrong in this round. It was not scored.', 'bad');
@@ -267,7 +284,7 @@ export function openGame({ activity, modeId, ctx, start }) {
         hear.onclick = () => ctx.playCreatureDemo?.(def);
         actions.prepend(hear);
       }
-      focusFresh(again, { preventScroll: true });
+      focusFresh(again);
     }
 
     nextRound();
@@ -345,7 +362,8 @@ export function openJam({ rounds, ctx }) {
       engine, state, level, practice: false, variant: mode.variant, index, total: rounds.length, shared, scope,
       firstTime: false, say: (text) => ctx.speak?.(text),
       ensureMic: () => ctx.ensureMic?.(),
-      openMicDialog: () => ctx.openMicDialog?.(),
+      releaseMic: (tracker) => ctx.releaseMic?.(tracker),
+      openMicDialog: () => rangeDialog(ctx, scope, nextRound),
       rng: ctx.rng ?? Math.random,
       settings: state.settings,
       feedback(text, cls = '') { fb.textContent = text; fb.className = `ch-feedback ${cls}`; if (text) fb.scrollIntoView?.({ block: 'nearest', behavior: 'smooth' }); },
@@ -390,7 +408,7 @@ export function openJam({ rounds, ctx }) {
     };
     try {
       game.round(stage, r);
-      ctx.speak?.(stage.querySelector('.game-instr')?.textContent ?? '');
+      speakRound(ctx, stage);
     } catch (err) {
       console.error(err);
       r.feedback('Something went wrong in this round. It was not scored.', 'bad');
@@ -418,7 +436,7 @@ export function openJam({ rounds, ctx }) {
     actions.append(again, back);
     body.appendChild(actions);
     ctx.speak?.(`${correct} of ${rounds.length} correct.`);
-    focusFresh(again, { preventScroll: true });
+    focusFresh(again);
   }
   nextRound();
   return closeGame;

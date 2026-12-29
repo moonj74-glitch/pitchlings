@@ -2,6 +2,7 @@
 // mic denial, theory creatures, garden, composer, wrong answers, duplicate
 // awards, cancel and background, restart, backup/restore, legacy save,
 // keyboard, reduced motion and touch-target sizes.
+const assert = require('node:assert/strict');
 const { chromium } = require('playwright');
 const GL = { args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] };
 const fs = require('fs');
@@ -14,9 +15,9 @@ const log = (k, v) => { report[k] = v; console.log(k, JSON.stringify(v)); };
 async function start(p) {
   await p.goto(URL);
   await p.waitForSelector('#btn-start:not([disabled])');
-  await p.click('#btn-start');
+  await p.click('#btn-start', { timeout: 90000 });
   await p.waitForFunction(() => window.__pitchlings?.world, null, { timeout: 20000 });
-  await p.waitForSelector('.w-prompt .wp-skip', { timeout: 8000 }).then((h) => h.click()).catch(() => {});
+  if (await p.evaluate(() => !!__pitchlings.world.tutorial)) await p.click('.w-prompt .wp-skip');
 }
 const st = (p) => p.evaluate(() => JSON.parse(JSON.stringify(__pitchlings.state)));
 const tapAt = (p, sel, times, hold = 40) => p.evaluate(({ sel, times, hold }) => {
@@ -205,17 +206,22 @@ const tapAt = (p, sel, times, hold = 40) => p.evaluate(({ sel, times, hold }) =>
     await p.click('#game-body .play-btn');
     await p.waitForSelector('.sf-rung:not([disabled])', { timeout: 6000 });
     const wrong1 = await p.$$eval('.sf-stairs > .sf-rung', (els, a) => els.map((e, i) => ({ rung: i, on: !e.disabled })).filter((x) => x.on && x.rung !== a).map((x) => x.rung), answer);
-    await p.click(`.sf-stairs > .sf-rung:nth-child(${wrong1[0] + 1})`);
+    // If home is correct, guessing the next rung leaves ONLY home. Start
+    // at the far end instead so a second genuinely wrong choice survives.
+    const firstMiss = wrong1[0] > answer ? wrong1.at(-1) : wrong1[0];
+    assert.notEqual(firstMiss, answer);
+    await p.click(`.sf-stairs > .sf-rung:nth-child(${firstMiss + 1})`);
     if (r === 0) firstHint = await p.textContent('#game-body .ch-feedback');
     const wrong2 = await p.$$eval('.sf-stairs > .sf-rung', (els, a) => els.map((e, i) => ({ rung: i, on: !e.disabled })).filter((x) => x.on && x.rung !== a).map((x) => x.rung), answer);
-    if (wrong2.length) await p.click(`.sf-stairs > .sf-rung:nth-child(${wrong2[0] + 1})`);
-    else await p.click(`.sf-stairs > .sf-rung:nth-child(${answer + 1})`);
+    assert.ok(wrong2.length > 0, 'a second miss must be possible');
+    await p.click(`.sf-stairs > .sf-rung:nth-child(${wrong2[0] + 1})`);
     await p.waitForSelector('#game-body .verdict');
     if (r === 0) await p.screenshot({ path: `${OUT}wrong-verdict.png` });
     await p.evaluate(() => { window.__probe = null; });
     await p.click('#game-body .verdict-next');
   }
   await p.waitForSelector('#game-body .results');
+  assert.match(await p.textContent('#game-body .results.retry .results-line'), /^0\/5 correct/);
   const after = await st(p);
   log('lost-run', { hint: firstHint, result: await p.$eval('#game-body .results', (r) => r.className), stars: after.resources.shards - before.resources.shards, coins: after.resources.notes - before.resources.notes, newCreatures: after.collection.length - before.collection.length });
   await p.click('#game-close');
@@ -293,6 +299,12 @@ const tapAt = (p, sel, times, hold = 40) => p.evaluate(({ sel, times, hold }) =>
   const file = `${OUT}${dl.suggestedFilename()}`;
   await dl.saveAs(file);
   fs.writeFileSync(`${OUT}bad.json`, '{"app":"something-else","save":{}}');
+  // The download precedes markBackedUp's locked write. Compare the complete
+  // saved bytes after export, never a snapshot part-way through it.
+  await p.waitForFunction(() => {
+    const stamp = __pitchlings.state.settings.lastBackupAt;
+    return stamp > 0 && JSON.parse(localStorage.getItem('pitchlings.save.v1')).settings.lastBackupAt === stamp;
+  });
   const preImport = await p.evaluate(() => localStorage.getItem('pitchlings.save.v1'));
   await p.setInputFiles('#set-file', `${OUT}bad.json`);
   await p.waitForTimeout(300);
@@ -300,6 +312,7 @@ const tapAt = (p, sel, times, hold = 40) => p.evaluate(({ sel, times, hold }) =>
   const postImport = await p.evaluate(() => localStorage.getItem('pitchlings.save.v1'));
   await p.screenshot({ path: `${OUT}settings-invalid.png` });
   log('backup-export', { file: dl.suggestedFilename(), invalidMessage: badMsg.trim(), saveUnchanged: preImport === postImport });
+  await ctx.close(); // the export is already copied; no more interaction with this profile
   const ctx2 = await b.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true });
   const p2 = await ctx2.newPage();
   p2.on('pageerror', (e) => errors.push('fresh: ' + e.message));
@@ -339,28 +352,40 @@ const tapAt = (p, sel, times, hold = 40) => p.evaluate(({ sel, times, hold }) =>
   // ---------- Keyboard in the world + reduced motion ----------
   const ctx4 = await b.newContext({ viewport: { width: 1280, height: 800 }, reducedMotion: 'reduce' });
   const p4 = await ctx4.newPage();
+  p4.on('pageerror', e => errors.push('keyboard: ' + e.message));
   await start(p4);
   await p4.focus('body');
-  await p4.keyboard.down('ArrowDown');
-  for (let i = 0; i < 120; i++) { await p4.waitForTimeout(250); const w = await p4.evaluate(() => ({ s: __pitchlings.world.station, m: __pitchlings.world.moving })); if (w.s === 'garden' && !w.m) break; if (!w.m && w.s) { await p4.keyboard.up('ArrowDown'); await p4.keyboard.down('ArrowDown'); await p4.waitForFunction(() => __pitchlings.world.moving, null, { timeout: 10000 }).catch(() => {}); } } // the Bandstand stops the walk on the way
-  await p4.keyboard.up('ArrowDown');
+  const arrived = station => p4.waitForFunction(id => {
+    const w = __pitchlings.world;
+    return w.station === id && !w.moving;
+  }, station, { polling: 200, timeout: 120000 });
+  for (const station of ['bandstand', 'garden']) {
+    await p4.keyboard.down('ArrowDown');
+    try { await arrived(station); } finally { await p4.keyboard.up('ArrowDown'); }
+  }
   const kStation = await p4.evaluate(() => __pitchlings.world.station);
   await p4.keyboard.press('Enter');
   await p4.waitForTimeout(500);
+  await p4.waitForSelector('#settlement-view:not(.hidden)');
   const kGarden = await p4.isVisible('#settlement-view');
   await p4.click('.st-back');
   await p4.waitForTimeout(600);
-  await p4.evaluate(() => __pitchlings.world.walkTo('note-names'));
-  for (let i = 0; i < 200; i++) { await p4.waitForTimeout(300); if (!(await p4.evaluate(() => __pitchlings.world.moving))) break; }
+  assert.equal(await p4.evaluate(() => __pitchlings.world.walkTo('note-names')), true);
+  await arrived('note-names');
   await p4.focus('body');
   await p4.keyboard.press('Enter');
   await p4.waitForTimeout(500);
+  await p4.waitForSelector('#challenge-overlay:not(.hidden)');
   const kOverlay = await p4.evaluate(() => [...document.querySelectorAll('.overlay:not(.hidden)')].map((o) => o.id));
   const kFocusInside = await p4.evaluate(() => !!document.activeElement.closest('.overlay'));
   await p4.keyboard.press('Escape');
   await p4.waitForTimeout(500);
   log('keyboard-world', { walkedDownTo: kStation, enterOpensGarden: kGarden, enterOpens: kOverlay, focusInside: kFocusInside,
     escapeClosed: await p4.evaluate(() => !document.querySelector('.overlay:not(.hidden)')), stillAt: await p4.evaluate(() => __pitchlings.world.station) });
+  assert.equal(kStation, 'garden');
+  assert.ok(kGarden && kOverlay.includes('challenge-overlay') && kFocusInside);
+  assert.ok(report['keyboard-world'].escapeClosed);
+  assert.equal(report['keyboard-world'].stillAt, 'note-names');
   await ctx4.close();
 
   // ---------- Touch targets + overflow in the world HUD at four sizes ----------
@@ -376,7 +401,7 @@ const tapAt = (p, sel, times, hold = 40) => p.evaluate(({ sel, times, hold }) =>
     };
     await check('world-start');
     await q.evaluate(() => __pitchlings.world.walkTo('polyrhythm'));
-    for (let i = 0; i < 200; i++) { await q.waitForTimeout(300); if (!(await q.evaluate(() => __pitchlings.world.moving))) break; }
+    await q.waitForFunction(() => __pitchlings.world.station === 'polyrhythm' && !__pitchlings.world.moving, null, { timeout: 120000 });
     await q.waitForTimeout(800);
     await check('world-station');
     await q.screenshot({ path: `${OUT}world-${w}x${h}.png` });
@@ -410,4 +435,5 @@ const tapAt = (p, sel, times, hold = 40) => p.evaluate(({ sel, times, hold }) =>
   const failed = Object.entries(checks).filter(([, ok]) => !ok).map(([k]) => k);
   console.log(failed.length ? `FAILED ${failed.join(' | ')}` : `ALL PASSED (${Object.keys(checks).length} checks)`);
   await b.close();
+  if (failed.length) process.exitCode = 1;
 })();

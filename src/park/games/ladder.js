@@ -16,7 +16,7 @@
 //   covered by in-game browser tests (the e2e suite is not run for this
 //   build); every scoring rule is unit-tested in tests/practice.test.js, and
 //   microphone/device failure is never scored (retry instead, as in runSing).
-import { el, button, esc, starts, instruct, stamp, advanced } from './kit.js';
+import { waitForModel, captureLive, releaseCapture, el, button, esc, starts, instruct, stamp, advanced } from './kit.js';
 import { midiToName } from '../../core/notes.js';
 import {
   LADDER_RUNGS, rungBySemitones, ladderPool, ladderChoices, fitHome,
@@ -49,7 +49,14 @@ const PLAY_FALLBACK = STARTER_RANGE;
 function offerStarter(stage, r, title, start) {
   instruct(stage, `<b>${title}</b>`, 'You can play this round with the starter notes, in whichever octave feels easy. Your own range stays as you set it.');
   const go = button('🎵 Use the starter notes', 'ch-btn primary');
-  go.onclick = () => { if (!r.scope.active) return; r.feedback(''); stage.replaceChildren(); start({ ...STARTER_RANGE, personal: false }); };
+  go.onclick = () => {
+    if (!r.scope.active) return;
+    r.feedback('');
+    stage.replaceChildren();
+    start({ ...STARTER_RANGE, personal: false });
+    stage.querySelector('.play-btn')?.focus?.();
+    r.say?.(stage.querySelector('.game-instr')?.textContent + ' ' + ANY_OCTAVE_NOTE);
+  };
   const settings = button('🎙️ Change my range (optional)', 'ch-btn');
   settings.onclick = () => r.openMicDialog?.();
   stage.append(go, settings);
@@ -180,7 +187,7 @@ function singRound(stage, r, range = comfortRange(r.settings)) {
       label.textContent = '♪ sing…';
     }
   };
-  const detach = () => { if (tracker && tracker.onPitch === onPitch) tracker.onPitch = () => {}; };
+  const detach = () => releaseCapture(r, tracker, onPitch);
 
   const retry = (message) => {
     if (!r.scope.active) return;
@@ -195,6 +202,7 @@ function singRound(stage, r, range = comfortRange(r.settings)) {
 
   const finish = () => {
     if (finished || !r.scope.active) return;
+    if (!captureLive(tracker, onPitch)) { retry('Microphone capture was interrupted. Reconnect when ready.'); return; }
     const take = range.personal ? { frames, octaves: 0 } : foldToTarget(frames, target);
     const res = judgeSungNote(take.frames, target);
     if (!res.enough) { retry('No clear sung note was measured. Check the microphone and try again.'); return; }
@@ -205,7 +213,9 @@ function singRound(stage, r, range = comfortRange(r.settings)) {
       title: res.ok ? `Yes — ${targetName}!` : 'Not quite yet',
       detail: res.ok
         ? `You sang ${esc(targetName)} — a ${esc(name)} above ${esc(homeName)} — and held it steady.${octaveSaid(take.octaves)}`
-        : `You sang ${res.heardMidi != null ? esc(midiToName(res.heardMidi, 'both')) : 'another note'} most often. Aim for ${esc(targetName)}, a ${esc(name)} above ${esc(homeName)}.`,
+        : res.mostFrequent == null
+          ? `Aim for ${esc(targetName)}, a ${esc(name)} above ${esc(homeName)}.`
+          : `You sang ${esc(midiToName(res.mostFrequent - 12 * take.octaves, 'both'))} most often. Aim for ${esc(targetName)}, a ${esc(name)} above ${esc(homeName)}.`,
       listen: [{
         label: '🔊 Hear the target',
         play: () => { engine.stopAll(); engine.playNote(target, { instrument: 'flute', dur: 1.4, gain: 0.5 }); },
@@ -214,11 +224,12 @@ function singRound(stage, r, range = comfortRange(r.settings)) {
   };
 
   hearBtn.onclick = async () => {
-    if (!(await r.audio(hearBtn))) return;
+    if (hearBtn.disabled || !(await r.audio(hearBtn)) || !r.scope.active) return;
     engine.stopAll();
-    engine.playNote(home, { instrument: 'flute', dur: 1.4, gain: 0.5 });
+    waitForModel(r, hearBtn, singBtn, 1.4, () => {
+      engine.playNote(home, { instrument: 'flute', dur: 1.4, gain: 0.5 });
+    });
     hearBtn.textContent = '🔁 Hear it again';
-    singBtn.disabled = false;
   };
 
   const newStart = starts(r); // a retry must not be ended by the deadline of the try before it
@@ -240,8 +251,9 @@ function singRound(stage, r, range = comfortRange(r.settings)) {
     later(finish, 9000);
     const poll = () => {
       if (finished || !r.scope.active) return;
+      if (!captureLive(tracker, onPitch)) { retry('Microphone capture was interrupted. Reconnect when ready.'); return; }
       const take = range.personal ? { frames, octaves: 0 } : foldToTarget(frames, target);
-    const res = judgeSungNote(take.frames, target);
+      const res = judgeSungNote(take.frames, target);
       if (res.enough && res.ok && res.frames >= 8) { finish(); return; }
       later(poll, 400);
     };

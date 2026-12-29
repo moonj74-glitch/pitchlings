@@ -9,8 +9,33 @@ const esc = (s) => String(s).replace(/[&<>"]/g, (ch) => ({ '&': '&amp;', '<': '&
 
 const browserStore = () => { try { return globalThis.localStorage ?? null; } catch { return null; } };
 
+const trials = new WeakMap();
+export function cancelTiming(body) { trials.get(body)?.(); }
+
 export function renderSettings(body, ctx) {
+  const previous = body.ownerDocument?.activeElement;
+  const refocus = previous && body.contains(previous) ? previous : null;
+  cancelTiming(body);
   const { state } = ctx;
+  const replaceSave = (output, action, done) => {
+    if (ctx.replaceLocked) {
+      Promise.resolve(ctx.replaceLocked(() => applyReplacement(output, action))).then(done);
+      return;
+    }
+    done(applyReplacement(output, action));
+  };
+  const applyReplacement = (output, action) => {
+    if (ctx.isFrozen?.()) return 'uncertain';
+    const store = browserStore();
+    if (!store || (!ctx.replaceLocked && ctx.persist?.(true) === false)) return false;
+    ctx.freezeSaves?.(true);
+    const result = action(store);
+    if (result === false) ctx.freezeSaves?.(false);
+    if (result === 'uncertain') {
+      output.innerHTML = '<p class="bad">Saving is unavailable in this browser. Keep this tab open; progress may not survive reload.</p>';
+    }
+    return result;
+  };
   const due = backupDue(state);
   const homeTip = homeScreenTipNeeded();
   const undo = readBeforeRestore(browserStore());
@@ -83,6 +108,9 @@ export function renderSettings(body, ctx) {
       </div>
       <div id="set-over-out" class="set-restore" aria-live="polite"></div>
     </section>`;
+  if (refocus?.dataset.mode) body.querySelector(`[data-mode="${refocus.dataset.mode}"]`)?.focus();
+  else if (refocus?.id) (body.querySelector('#' + refocus.id) ??
+    (refocus.id === 'set-lat-reset' ? body.querySelector('#set-lat') : null))?.focus();
   const reload = body.querySelector('#set-reload');
   if (reload) reload.onclick = () => location.reload();
   const overText = body.querySelector('#set-over-text');
@@ -92,16 +120,15 @@ export function renderSettings(body, ctx) {
   overText.oninput = () => { overBtn.disabled = !startOverConfirmed(overText.value); };
   overBtn.onclick = () => {
     if (!startOverConfirmed(overText.value)) return;
-    ctx.persist?.(); // the copy kept aside is the latest progress
-    const store = browserStore();
-    ctx.freezeSaves?.(true);
-    if (!store || !startOver(store, state)) {
-      ctx.freezeSaves?.(false);
-      overOut.innerHTML = '<p class="bad">❌ This browser would not save. Your current progress is unchanged.</p>';
-      return;
-    }
-    overOut.innerHTML = '<p class="good">✅ A new game is ready. Reloading…</p>';
-    setTimeout(() => location.reload(), 400);
+    replaceSave(overOut, (store) => startOver(store, state), result => {
+      if (result === 'uncertain') return;
+      if (!result) {
+        overOut.innerHTML = '<p class="bad">❌ This browser would not save. Your current progress is unchanged.</p>';
+        return;
+      }
+      overOut.innerHTML = '<p class="good">✅ A new game is ready. Reloading…</p>';
+      setTimeout(() => location.reload(), 400);
+    });
   };
   body.querySelector('#set-sound').onclick = () => ctx.toggleSound();
   body.querySelector('#set-lat').onclick = () => tapCalibration(body, ctx);
@@ -150,17 +177,20 @@ export function renderSettings(body, ctx) {
       <p>Restoring replaces the progress in this browser (a copy of the current progress is kept).</p>
       <div class="set-row"><button type="button" class="ch-btn primary" id="set-confirm">Restore this backup</button>
       <button type="button" class="ch-btn" id="set-cancel">Cancel</button></div>`;
-    out.querySelector('#set-cancel').onclick = () => { out.innerHTML = ''; };
+    out.querySelector('#set-cancel').onclick = () => {
+      out.innerHTML = '';
+      body.querySelector('#set-import')?.focus();
+    };
     out.querySelector('#set-confirm').onclick = () => {
-      const store = browserStore();
-      ctx.freezeSaves?.(true);
-      if (!store || !restoreBackup(store, res.state)) {
-        ctx.freezeSaves?.(false);
-        out.innerHTML = '<p class="bad">❌ This browser would not save the backup. Your current progress is unchanged.</p>';
-        return;
-      }
-      out.innerHTML = '<p class="good">✅ Restored. Reloading…</p>';
-      setTimeout(() => location.reload(), 400);
+      replaceSave(out, (store) => restoreBackup(store, res.state), result => {
+        if (result === 'uncertain') return;
+        if (!result) {
+          out.innerHTML = '<p class="bad">❌ This browser would not save the backup. Your current progress is unchanged.</p>';
+          return;
+        }
+        out.innerHTML = '<p class="good">✅ Restored. Reloading…</p>';
+        setTimeout(() => location.reload(), 400);
+      });
     };
   };
   const undoBtn = body.querySelector('#set-undo');
@@ -168,17 +198,20 @@ export function renderSettings(body, ctx) {
     out.innerHTML = `<p>Undo the last restore? This browser goes back to: ${esc(undo.summary)} (the progress you have now is kept as a copy).</p>
       <div class="set-row"><button type="button" class="ch-btn primary" id="set-undo-yes">Undo the restore</button>
       <button type="button" class="ch-btn" id="set-cancel">Cancel</button></div>`;
-    out.querySelector('#set-cancel').onclick = () => { out.innerHTML = ''; };
+    out.querySelector('#set-cancel').onclick = () => {
+      out.innerHTML = '';
+      undoBtn.focus();
+    };
     out.querySelector('#set-undo-yes').onclick = () => {
-      const store = browserStore();
-      ctx.freezeSaves?.(true);
-      if (!store || !undoRestore(store)) {
-        ctx.freezeSaves?.(false);
-        out.innerHTML = '<p class="bad">❌ This browser would not save it. Your current progress is unchanged.</p>';
-        return;
-      }
-      out.innerHTML = '<p class="good">✅ Done. Reloading…</p>';
-      setTimeout(() => location.reload(), 400);
+      replaceSave(out, (store) => undoRestore(store), result => {
+        if (result === 'uncertain') return;
+        if (!result) {
+          out.innerHTML = '<p class="bad">❌ This browser would not save it. Your current progress is unchanged.</p>';
+          return;
+        }
+        out.innerHTML = '<p class="good">✅ Done. Reloading…</p>';
+        setTimeout(() => location.reload(), 400);
+      });
     };
   };
   body.querySelector('#set-import').onclick = () => offer(body.querySelector('#set-paste').value);
@@ -214,14 +247,36 @@ function latencyText(ms) {
 // Leaving Settings, closing it or switching apps stops it and changes nothing.
 const BPM = 100, COUNT_IN = 4, BEATS = 16;
 async function tapCalibration(body, ctx) {
+  cancelTiming(body);
   const { engine, state } = ctx;
   const box = body.querySelector('#set-lat-box');
   const start = body.querySelector('#set-lat');
   box.classList.remove('hidden');
   start.disabled = true;
+  const current = () => trials.get(body) === stop && box.isConnected &&
+    !body.closest('.overlay')?.classList.contains('hidden') && !document.hidden;
   let ok = false;
-  try { ok = await engine.start(); } catch { ok = false; }
-  if (!ok || engine.ctx?.state !== 'running') {
+  const timers = [];
+  let live = true;
+  const stop = (why) => {
+    if (!live) return;
+    live = false;
+    if (trials.get(body) === stop) trials.delete(body);
+    timers.forEach((t) => { clearTimeout(t); clearInterval(t); });
+    engine.stopAll?.();
+    document.removeEventListener('visibilitychange', onHide);
+    start.disabled = false;
+    if (box.contains(document.activeElement) && !document.hidden &&
+        !body.closest('.overlay')?.classList.contains('hidden')) start.focus();
+    if (why) box.innerHTML = `<p>${why} Nothing was changed.</p>`;
+  };
+  const onHide = () => { if (document.hidden) stop('Stopped when the app went to the background.'); };
+  trials.set(body, stop);
+  document.addEventListener('visibilitychange', onHide);
+  try { ok = !engine.muted && await engine.start(); } catch { ok = false; }
+  if (!current()) { stop(); return; }
+  if (!ok || engine.muted || engine.ctx?.state !== 'running') {
+    stop();
     box.innerHTML = '<p class="bad">Sound could not start, so nothing was measured. Turn the sound on and try again.</p>';
     start.disabled = false;
     return;
@@ -230,18 +285,6 @@ async function tapCalibration(body, ctx) {
   const beat = 60 / BPM;
   const heard = [];
   const taps = [];
-  let live = true;
-  const timers = [];
-  const stop = (why) => {
-    if (!live) return;
-    live = false;
-    timers.forEach((t) => { clearTimeout(t); clearInterval(t); });
-    engine.stopAll?.();
-    document.removeEventListener('visibilitychange', onHide);
-    if (why) { box.innerHTML = `<p>${why} Nothing was changed.</p>`; start.disabled = false; }
-  };
-  const onHide = () => { if (document.hidden) stop('Stopped when the app went to the background.'); };
-  document.addEventListener('visibilitychange', onHide);
   box.innerHTML = '<p class="lat-say">Listen to four clicks, then <b>tap the pad with every click</b>.</p>';
   const pad = tapPad('🥁 Tap with the click', { latencyMs: 0, onDown: (t) => { if (live) taps.push(t); } });
   pad.classList.add('lat-pad');
@@ -255,8 +298,7 @@ async function tapCalibration(body, ctx) {
   pad.focus({ preventScroll: true });
   // Closing Settings (or leaving it) stops the clicks at once.
   const watch = setInterval(() => {
-    const overlay = body.closest('.overlay');
-    if (!body.isConnected || overlay?.classList.contains('hidden')) stop();
+    if (!current() || !pad.isConnected || engine.muted || engine.ctx?.state !== 'running') stop('Stopped.');
   }, 150);
   timers.push(watch);
   for (let i = 0; i < COUNT_IN + BEATS; i++) {
@@ -271,10 +313,8 @@ async function tapCalibration(body, ctx) {
   const end = heard[heard.length - 1] + beat * 1000;
   timers.push(setTimeout(() => {
     if (!live) return;
-    if (!body.isConnected) { stop(); return; }
-    live = false;
-    clearInterval(watch);
-    document.removeEventListener('visibilitychange', onHide);
+    if (!current() || !pad.isConnected || engine.muted || engine.ctx?.state !== 'running') { stop('Stopped.'); return; }
+    stop();
     const res = calibrateLatency(heard, taps, beat * 1000);
     start.disabled = false;
     if (!res.ok) {
@@ -282,11 +322,19 @@ async function tapCalibration(body, ctx) {
       return;
     }
     state.settings.inputLatencyMs = res.latencyMs;
-    ctx.save();
-    ctx.toast(`Tap timing saved: ${latencyText(res.latencyMs)}.`, 'good');
-    renderSettings(body, ctx);
-    const again = body.querySelector('#set-lat-box');
-    again.classList.remove('hidden');
-    again.innerHTML = `<p class="good">✅ Done. Your taps came about <b>${Math.abs(res.latencyMs)} ms ${res.latencyMs >= 0 ? 'after' : 'before'}</b> each click (steady to within ${res.spread} ms). Rhythm games now allow for that.</p>`;
+    const saved = (ctx.persist ?? ctx.save)();
+    const finish = ok => {
+      if (!box.isConnected || trials.has(body) || body.closest('.overlay')?.classList.contains('hidden')) return;
+      if (ok === false) {
+        box.textContent = 'Saving is unavailable in this browser. Keep this tab open; progress may not survive reload.';
+        return;
+      }
+      ctx.toast(`Tap timing saved: ${latencyText(res.latencyMs)}.`, 'good');
+      renderSettings(body, ctx);
+      const again = body.querySelector('#set-lat-box');
+      again.classList.remove('hidden');
+      again.innerHTML = `<p class="good">✅ Done. Your taps came about <b>${Math.abs(res.latencyMs)} ms ${res.latencyMs >= 0 ? 'after' : 'before'}</b> each click (steady to within ${res.spread} ms). Rhythm games now allow for that.</p>`;
+    };
+    if (saved?.then) saved.then(finish); else finish(saved);
   }, Math.max(0, end - performance.now())));
 }

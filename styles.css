@@ -188,7 +188,7 @@ html, body {
   border-radius: 3px; left: 50%; box-shadow: 0 0 8px #fff; transition: left 60ms linear;
 }
 .meter-target {
-  position: absolute; top: 0; bottom: 0; width: 14%; left: 43%;
+  position: absolute; top: 0; bottom: 0; width: 50%; left: 25%;
   background: rgba(255,255,255,0.25); border-left: 2px dashed #fff; border-right: 2px dashed #fff;
 }
 .hold-bar { height: 12px; border-radius: 999px; background: rgba(255,255,255,0.15); overflow: hidden; }
@@ -253,7 +253,7 @@ button, .ch-btn, .file-btn { touch-action: manipulation; }
 .kbd-row { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
 
 /* piano (fallback + playground) */
-.piano { display: flex; gap: 3px; justify-content: center; padding: 8px 0; flex-wrap: nowrap; overflow-x: auto; }
+.piano { display: flex; gap: 3px; justify-content: safe center; padding: 8px 0; flex-wrap: nowrap; overflow-x: auto; }
 .piano-key {
   flex: 1 0 34px; height: 110px; border-radius: 0 0 8px 8px; border: 2px solid #2a1b4e;
   background: linear-gradient(180deg, #fff, #dfe6ff); cursor: pointer; position: relative;
@@ -612,6 +612,7 @@ button, .ch-btn, .file-btn { touch-action: manipulation; }
 .lat-dots i.on { background: var(--accent); }
 #set-paste { width: 100%; font: 12px ui-monospace, Menlo, monospace; border-radius: 12px; border: 2px solid rgba(255,255,255,0.3); background: rgba(0,0,0,0.2); color: var(--text); padding: 8px; user-select: text; -webkit-user-select: text; }
 .file-btn { position: relative; overflow: hidden; display: inline-flex; align-items: center; }
+.file-btn:focus-within { outline: 3px solid currentColor; outline-offset: 3px; }
 .file-btn input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
 .set-restore .bad { color: var(--bad); font-weight: 800; }
 .set-restore .good { color: var(--good); font-weight: 800; }

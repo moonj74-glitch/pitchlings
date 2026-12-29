@@ -2,7 +2,7 @@
 // overlays over the music park. Every round records stats; success earns a creature
 // (rarity rolled from performance) plus resources.
 import { BOTH_NAMES, SHARP_NAMES, FLAT_NAMES, midiToName, midiToFreq, analyzeFreq, centsBetween, clampMidi } from '../core/notes.js';
-import { comfortRange, centsAnyOctave, ANY_OCTAVE_NOTE } from '../core/comfort.js';
+import { sameComfort, comfortRange, centsAnyOctave, ANY_OCTAVE_NOTE } from '../core/comfort.js';
 import { tapTime } from '../core/tapTime.js';
 import { focusFresh } from '../core/heldKey.js';
 import { INSTRUMENTS } from '../audio/engine.js';
@@ -153,6 +153,7 @@ export function startChallenge(creature, ctx) {
   function outputAdvanced(stamp, seconds = 0) {
     if (!stamp.context) return outputIsRunning();
     return engine.ctx === stamp.context && outputIsRunning()
+      && stamp.context.currentTime > stamp.audioTime
       && stamp.context.currentTime - stamp.audioTime >= Math.max(0, seconds - 0.05);
   }
 
@@ -424,7 +425,7 @@ export function startChallenge(creature, ctx) {
     };
     const canAnswer = () => {
       if (!noteQueued) return false;
-      if (!outputAdvanced(output)) { retryPlayback(); return false; }
+      if (!outputAdvanced(output)) { playedAt = null; retryPlayback(); return false; }
       return true;
     };
     playBtn.onclick = () => play();
@@ -482,7 +483,7 @@ export function startChallenge(creature, ctx) {
         <div class="verdict-detail">${v.detail} <span class="verdict-time">(${(resp / 1000).toFixed(1)}s)</span></div>
         ${v.relation && !res.correct ? `<div class="verdict-detail">${v.relation}</div>` : ''}
         ${res.correct && assisted ? '<div class="verdict-badge">🧭 with hints — recorded separately</div>' : ''}`;
-      ctx.speak?.(`${res.correct ? 'Correct' : 'Incorrect'}. ${v.title}`);
+      ctx.speak?.(`${res.correct ? 'Correct' : 'Incorrect'}. ${v.title} ${v.detail} ${res.correct ? '' : v.relation}`);
       const listen = el('div', 'verdict-listen');
       const pickedMidi = midiFor(pickedPc, pickedOct);
       listenButton(`🔊 Hear ${res.targetName}`, [midi], listen);
@@ -572,6 +573,7 @@ export function startChallenge(creature, ctx) {
       fb.textContent = `❌ Incorrect: ${BOTH_NAMES[pickedPc]}${pickedOct}. ${v.title} ${v.detail}`;
       fb.className = 'ch-feedback hint';
       renderStatus(`❌ ${BOTH_NAMES[pickedPc]}${pickedOct} was incorrect.`);
+      ctx.speak?.(fb.textContent);
       checking = false;
     }
     checkBtn.onclick = () => check();
@@ -772,21 +774,38 @@ export function startChallenge(creature, ctx) {
          <small>No note is played first. Hold it steady.${range.personal ? '' : ` ${ANY_OCTAVE_NOTE}`}</small>`
       : `<small class="ch-round">Round ${roundIdx + 1}/${rounds} · Level ${level}</small>
          <b class="ch-do">Listen, then sing it back.</b><small>Hold the note steady.${range.personal ? '' : ` ${ANY_OCTAVE_NOTE}`}</small>`;
-    say(instr, fromMemory ? `Sing ${midiToName(target, 'both')} from memory. Hold it steady.` : 'Listen, then sing it back. Hold the note steady.');
+    const prompt = fromMemory ? `Sing ${midiToName(target, 'both')} from memory. Hold it steady.` : 'Listen, then sing it back. Hold the note steady.';
+    say(instr, range.personal ? prompt : prompt + ' ' + ANY_OCTAVE_NOTE);
+    const rangeChanged = () => !sameComfort(range, comfortRange(state.settings));
+    const refreshRange = () => {
+      if (!lifetime.active || !rangeChanged()) return false;
+      nextRound();
+      return true;
+    };
 
     const hearBtn = el('button', 'play-btn', '▶ Hear the note');
     const singBtn = el('button', 'ch-btn primary hidden', '🎙️ Sing it now');
     const helpBtn = el('button', 'ch-btn hidden', '🎹 Microphone settings / piano');
-    helpBtn.onclick = () => { if (lifetime.active) ctx.openMicDialog?.(); };
+    helpBtn.onclick = () => { if (lifetime.active) ctx.openMicDialog?.(refreshRange); };
     const meterWrap = el('div', 'meter-wrap hidden');
     const label = el('div', 'meter-label', '—');
     const meter = el('div', 'meter');
     const targetZone = el('div', 'meter-target');
+    targetZone.style.width = SING_TOL_CENTS + '%';
+    targetZone.style.left = (50 - SING_TOL_CENTS / 2) + '%';
     const needle = el('div', 'meter-needle');
     meter.append(targetZone, needle);
     const holdBar = el('div', 'hold-bar');
     const holdFill = el('div', 'hold-fill');
     holdBar.appendChild(holdFill);
+    holdBar.setAttribute?.('role', 'progressbar');
+    holdBar.setAttribute?.('aria-label', 'Hold it steady.');
+    const updateHold = (ms) => {
+      const percent = Math.min(100, ms / levelHold * 100);
+      holdFill.style.width = percent + '%';
+      holdBar.setAttribute?.('aria-valuenow', String(Math.round(percent)));
+    };
+    updateHold(0);
     const centsNote = el('div', 'meter-note', '¢ = cents. 100 cents is one piano key; within 50 cents of the target counts as in tune. Sharp = a little high, flat = a little low.');
     meterWrap.append(label, meter, holdBar, centsNote);
     body.append(hearBtn, singBtn, meterWrap, helpBtn);
@@ -833,7 +852,8 @@ export function startChallenge(creature, ctx) {
     }
 
     singBtn.onclick = async () => {
-      if (!lifetime.active || singBtn.disabled || !referenceReady) return;
+      if (!lifetime.active || singBtn.disabled || !referenceReady || refreshRange()) return;
+      updateHold(0);
       singBtn.disabled = true;
       hearBtn.disabled = true;
       helpBtn.classList.add('hidden');
@@ -871,8 +891,15 @@ export function startChallenge(creature, ctx) {
       let voicedFrames = 0;
       const startedAt = performance.now();
 
+      const validCapture = () => {
+        if (!attempt.active || !lifetime.active || refreshRange()) return false;
+        if (tracker.onPitch === onPitch && tracker.isActive?.() !== false && tracker.isHealthy?.() !== false) return true;
+        attempt.cancel();
+        retry('Microphone capture was interrupted. Reconnect when ready.');
+        return false;
+      };
       const onPitch = (p) => {
-        if (!attempt.active || !lifetime.active) return;
+        if (!validCapture()) return;
         const now = performance.now();
         const gap = lastT == null ? 0 : now - lastT;
         // A stalled callback stream is not a sustained note. Never count startup
@@ -884,7 +911,7 @@ export function startChallenge(creature, ctx) {
           label.textContent = '🎙️ sing…';
           needle.style.left = '50%';
           holdMs = Math.max(0, holdMs - dt * 0.5);
-          holdFill.style.width = `${(holdMs / levelHold) * 100}%`;
+          updateHold(holdMs);
           return;
         }
         voicedFrames++;
@@ -900,6 +927,7 @@ export function startChallenge(creature, ctx) {
         if (inTune) {
           holdMs += dt;
           if (holdMs >= levelHold) {
+            updateHold(holdMs);
             fb.textContent = `✨ Beautiful ${midiToName(target)} — held steady! (${((now - startedAt) / 1000).toFixed(1)}s)`;
             fb.className = 'ch-feedback good';
             attempt.cancel();
@@ -909,7 +937,7 @@ export function startChallenge(creature, ctx) {
         } else {
           holdMs = Math.max(0, holdMs - dt * 1.5);
         }
-        holdFill.style.width = `${Math.min(100, (holdMs / levelHold) * 100)}%`;
+        updateHold(holdMs);
       };
       tracker.onPitch = onPitch;
       attempt.onCleanup(() => {
@@ -917,16 +945,12 @@ export function startChallenge(creature, ctx) {
         ctx.stopMic?.();
       });
       const checkCapture = () => {
-        if ((tracker.isActive && !tracker.isActive()) || (tracker.isHealthy && !tracker.isHealthy())) {
-          attempt.cancel();
-          retry('Microphone capture was interrupted. Reconnect when ready.');
-          return;
-        }
-        attempt.later(checkCapture, 500);
+        if (validCapture()) attempt.later(checkCapture, 500);
       };
       attempt.later(checkCapture, 500);
       // A real deadline, independent of pitch callbacks (including total silence).
       attempt.later(() => {
+        if (!validCapture()) return;
         attempt.cancel();
         if (voicedFrames < 3 || voicedMs < 150) {
           retry('No clear sung note was measured. Check the microphone and try again.');
@@ -934,7 +958,12 @@ export function startChallenge(creature, ctx) {
         }
         fb.textContent = `Aim for ${midiToName(target, 'both')} — try again when you are ready.`;
         fb.className = 'ch-feedback bad';
-        finishRound(false, performance.now() - startedAt);
+        finishRound(false, performance.now() - startedAt, { manualAdvance: true });
+        ctx.speak?.(fb.textContent);
+        const next = el('button', 'ch-btn primary verdict-next', roundIdx >= rounds ? 'See results 🎉' : 'Next round ▶');
+        next.onclick = advanceNow;
+        body.appendChild(next);
+        focusFresh(next);
       }, 12000);
     };
   }

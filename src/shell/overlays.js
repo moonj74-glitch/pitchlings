@@ -44,6 +44,8 @@ export function installOverlayFocus({ overlays, background }) {
   let returnTo = null;
   let returnKey = null;
   let wasOpen = false;
+  let previous = null;
+  const nested = new WeakMap();
   const sync = () => {
     const top = topOverlay(overlays);
     for (const el of background) {
@@ -51,13 +53,20 @@ export function installOverlayFocus({ overlays, background }) {
     }
     if (top && !top.contains(document.activeElement)) {
       if (!wasOpen) { returnTo = document.activeElement; returnKey = restoreKey(returnTo); }
-      const target = top.querySelector('.close-btn') ?? top.querySelector(FOCUSABLE);
+      if (previous && previous !== top && previous.contains(document.activeElement)) {
+        nested.set(previous, document.activeElement);
+      }
+      const prior = nested.get(top);
+      nested.delete(top);
+      const target = prior && top.contains(prior) && !prior.disabled && shown(prior)
+        ? prior : top.querySelector('.close-btn') ?? top.querySelector(FOCUSABLE);
       target?.focus?.({ preventScroll: true });
     }
     if (!top && wasOpen) {
       const target = returnTo?.isConnected ? returnTo : (returnKey && document.querySelector(returnKey));
       target?.focus?.({ preventScroll: true });
     }
+    previous = top;
     wasOpen = !!top;
   };
   const mo = new MutationObserver(sync);

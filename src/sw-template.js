@@ -12,29 +12,53 @@
 //   and nothing is sent anywhere.
 const CACHE = 'pitchlings-__VERSION__';
 const FILES = __FILES__;
+const integrity = /* build integrity */ {};
+const scope = self.registration?.scope ?? self.location.origin + '/';
+const prefix = 'pitchlings-' + encodeURIComponent(scope) + ':';
+const owned = prefix + CACHE;
+const match = req => caches.match(req, { cacheName: owned, ignoreSearch: true });
 
 self.addEventListener('install', (e) => {
-  e.waitUntil(caches.open(CACHE).then((c) => c.addAll(FILES)));
+  // A successful HTTP response can still belong to a different deployment.
+  // addAll rejects the whole batch on an integrity mismatch.
+  const requests = FILES.map(path => self.Request && integrity[path]
+    ? new self.Request(new URL(path, scope), { integrity: integrity[path] }) : path);
+  e.waitUntil(caches.open(owned).then((c) => c.addAll(requests)));
 });
 
 self.addEventListener('activate', (e) => {
-  e.waitUntil(caches.keys().then((keys) => Promise.all(keys.filter((k) => k.startsWith('pitchlings-') && k !== CACHE).map((k) => caches.delete(k)))).then(() => self.clients.claim()));
+  e.waitUntil(caches.keys().then((keys) => Promise.all(keys.filter((k) => k.startsWith(prefix) && k !== owned).map((k) => caches.delete(k)))).then(() => self.clients.claim()));
 });
 
-const saved = (req) => caches.match('./', { ignoreSearch: true }).then((r) => r || caches.match(req, { ignoreSearch: true }));
+const saved = async req => {
+  try { return await match('./') || await match(req); } catch { return undefined; }
+};
+
+// The page can distinguish registration from a complete, controlled install.
+self.addEventListener('message', e => {
+  if (e.data !== 'offline-ready' || !e.ports?.[0]) return;
+  e.waitUntil(Promise.all(FILES.map(match)).then(files => e.ports[0].postMessage(files.every(Boolean)),
+    () => e.ports[0].postMessage(false)));
+});
 
 self.addEventListener('fetch', (e) => {
   const req = e.request;
   if (req.method !== 'GET') return;
   const url = new URL(req.url);
-  if (url.origin !== self.location.origin) return;
+  if (url.origin !== self.location.origin || !url.href.startsWith(scope)) return;
   if (req.mode === 'navigate') {
     e.respondWith(
-      fetch(req).then((res) => {
+      fetch(req).then(async (res) => {
+        // Do not combine another release's page with this worker's files.
+        // Registration can still update in the background on the kept page.
+        const entry = FILES.find(path => path.startsWith('./assets/index-') && path.endsWith('.js'));
+        if (res.ok && entry && !(await res.clone().text()).includes('src="' + entry + '"')) {
+          return await saved(req) || res;
+        }
         return res.status >= 500 ? saved(req).then((r) => r || res) : res;
-      }, () => saved(req)),
+      }, async () => await saved(req) || new Response(null, { status: 503, headers: { 'Retry-After': '60' } })),
     );
     return;
   }
-  e.respondWith(caches.match(req, { ignoreSearch: true }).then((hit) => hit || fetch(req)));
+  e.respondWith(match(req).then((hit) => hit || fetch(req)));
 });

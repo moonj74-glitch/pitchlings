@@ -101,8 +101,20 @@ export function judgeSungNote(frames, targetMidi, { tolCents = 50, minFrames = 3
   const on = voiced.filter((f) => f.midi === targetMidi && Math.abs(f.cents) <= tolCents);
   const midis = voiced.map((f) => f.midi).sort((a, b) => a - b);
   const matchRate = on.length / voiced.length;
+  let run = 0, longest = 0, prior = null;
+  for (const f of voiced) {
+    if (prior != null && (f.t <= prior || f.t - prior > 250)) run = 0;
+    run = f.midi === targetMidi && Math.abs(f.cents) <= tolCents ? run + 1 : 0;
+    longest = Math.max(longest, run);
+    prior = f.t;
+  }
+  const counts = new Map();
+  for (const midi of midis) counts.set(midi, (counts.get(midi) ?? 0) + 1);
+  const top = Math.max(...counts.values());
+  const modes = [...counts.keys()].filter(midi => counts.get(midi) === top);
   return {
-    ok: matchRate >= 0.6,
+    ok: matchRate >= 0.6 && longest >= minFrames,
+    mostFrequent: modes.length === 1 ? modes[0] : null,
     enough: true,
     frames: voiced.length,
     heardMidi: midis[Math.floor(midis.length / 2)],
@@ -154,8 +166,17 @@ export function scoreSlide(frames, fromMidi, toMidi, { tolCents = 50, minFrames 
     const progress = dir * (f.midi + f.cents / 100 - fromMidi);
     return progress >= margin && progress <= span - margin;
   });
+  // Allow small pitch fluctuations, but not a detour outside the slide
+  // or a reversal of more than one semitone from the furthest point.
+  let furthest = 0;
+  const directed = voiced.every(f => {
+    const progress = dir * (f.midi + f.cents / 100 - fromMidi);
+    furthest = Math.max(furthest, progress);
+    return progress >= furthest - 1 && progress <= span + 1;
+  });
   return {
-    ok: startOk && endOk && moved && continuous && hasIntermediate,
+    ok: startOk && endOk && moved && continuous && hasIntermediate && directed,
+    continuous, hasIntermediate, directed,
     enough: true,
     frames: voiced.length,
     startMidi: first.midi,
@@ -184,7 +205,10 @@ export function scoreBreath(frames, targetMidi, { tolCents = 50, minMs = 1500, m
   }
   const cents = on.map((f) => f.cents);
   const spread = Math.max(...cents) - Math.min(...cents);
-  const steady = worstGap <= maxGapMs && spread <= steadyCents;
+  const first = voiced.indexOf(on[0]);
+  const unbroken = voiced.indexOf(on[on.length - 1]) - first + 1 === on.length;
+  const steady = unbroken && worstGap <= maxGapMs && spread <= steadyCents;
+  if (!unbroken) held = 0;
   return {
     ok: held >= minMs && steady,
     enough: true,

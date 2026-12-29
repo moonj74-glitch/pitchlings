@@ -42,16 +42,33 @@ export function summarize(state) {
     + `${state.placed.length} garden decoration${state.placed.length === 1 ? '' : 's'}, ${state.compositions?.length ?? 0} saved song${state.compositions?.length === 1 ? '' : 's'}`;
 }
 
-// Write a validated backup. Keeps a copy of the current save first. Returns
-// true only if the new save was really written; on failure the old save stays.
+// false: no replacement; true: verified; 'uncertain': write returned but
+// verification failed. Never retry or overwrite a concurrent writer here.
 export function restoreBackup(store, newState) {
+  let written = false;
+  let prior, staged;
   try {
+    const text = JSON.stringify(newState);
     const current = store.getItem(SAVE_KEY);
-    if (current) store.setItem(BEFORE_RESTORE_KEY, current);
-    store.setItem(SAVE_KEY, JSON.stringify(newState));
-    return store.getItem(SAVE_KEY) !== null;
+    if (current != null) {
+      prior = store.getItem(BEFORE_RESTORE_KEY);
+      store.setItem(BEFORE_RESTORE_KEY, current);
+      staged = current;
+      if (store.getItem(BEFORE_RESTORE_KEY) !== current) return false;
+    }
+    if (store.getItem(SAVE_KEY) !== current) return false;
+    store.setItem(SAVE_KEY, text);
+    written = true;
+    return store.getItem(SAVE_KEY) === text ? true : 'uncertain';
   } catch {
-    return false;
+    return written ? 'uncertain' : false;
+  } finally {
+    // A refused replacement must not turn Undo into a copy of the current game.
+    if (!written && staged != null && prior != null && prior !== staged) {
+      try {
+        if (store.getItem(BEFORE_RESTORE_KEY) === staged) store.setItem(BEFORE_RESTORE_KEY, prior);
+      } catch { /* the store can also refuse rollback; leave the primary alone */ }
+    }
   }
 }
 
@@ -71,7 +88,7 @@ export function readBeforeRestore(store) {
 }
 
 // Undo the last restore: put the kept copy back. The progress it replaces is
-// kept in its place (so an undo can itself be undone). True only if written.
+// kept in its place (so an undo can itself be undone). Propagates the restore outcome.
 export function undoRestore(store) {
   const prev = readBeforeRestore(store);
   if (!prev.ok) return false;
@@ -98,7 +115,7 @@ export function freshStartState(current, fresh = defaultState()) {
 
 // Write the fresh game the same way a restore does: the progress it replaces
 // is kept as the before-restore copy, so "Undo last restore" brings it back.
-// True only if the new save was really written; on failure nothing changes.
+// Propagates the restore outcome, including an uncertain write.
 export function startOver(store, current) {
   return restoreBackup(store, freshStartState(current));
 }

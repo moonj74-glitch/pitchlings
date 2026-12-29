@@ -17,6 +17,10 @@ export function comfortRange(settings) {
   return own ? { ...own, personal: true } : { ...STARTER_RANGE, personal: false };
 }
 
+export function sameComfort(a, b) {
+  return a.personal === b.personal && a.low === b.low && a.high === b.high;
+}
+
 // Cents from the target, ignoring which octave was sung (always within +/-600).
 export const centsAnyOctave = (cents) => cents - 1200 * Math.round(cents / 1200);
 

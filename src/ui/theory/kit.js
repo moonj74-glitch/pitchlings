@@ -11,7 +11,21 @@ export function el(tag, cls, html) {
 export function button(label, onClick, cls = 'ch-btn') {
   const b = el('button', cls, label);
   b.type = 'button';
-  b.onclick = onClick;
+  b.onclick = function (event) {
+    // These controls are rebuilt synchronously. Keep the same control within
+    // its own group; never steal focus from another activity or a new dialog.
+    const panel = b.closest?.('#theory-body');
+    const group = panel && b === document.activeElement
+      ? b.closest('.hall-head,.hall-seven,.hall-section,.ws-quests,.cof,.ws-tiles') : null;
+    const index = group ? [...group.querySelectorAll('button')].indexOf(b) : -1;
+    const result = onClick.call(this, event);
+    if (group?.isConnected && !b.isConnected && document.activeElement === document.body) {
+      const target = group.querySelectorAll('button')[index];
+      if (target?.classList.contains(b.classList[0]) && !target.disabled) target.focus();
+      else document.getElementById('theory-close')?.focus();
+    }
+    return result;
+  };
   return b;
 }
 

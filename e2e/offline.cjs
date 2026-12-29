@@ -39,8 +39,9 @@ const log = (k, v) => console.log(k, JSON.stringify(v));
   await p.waitForSelector('#btn-start:not([disabled])');
   await p.click('#btn-start');
   await p.waitForFunction(() => window.__pitchlings?.world, null, { timeout: 30000 });
-  await p.waitForSelector('.w-prompt .wp-skip', { timeout: 8000 }).then((h) => h.click()).catch(() => {});
-  await p.waitForTimeout(800);
+  await p.click('.w-prompt .wp-skip');
+  await p.waitForFunction(() => __pitchlings.state.world.greeted &&
+    JSON.parse(localStorage.getItem('pitchlings.save.v1'))?.world?.greeted === true);
   const before = await p.evaluate(() => ({ greeted: __pitchlings.state.world.greeted, controlled: !!navigator.serviceWorker.controller }));
   log('online', before);
   expect('worker controls the page', before.controlled);
@@ -55,8 +56,8 @@ const log = (k, v) => console.log(k, JSON.stringify(v));
   log('offline-start', off);
   expect('the game and the 3D world start offline, with progress kept', off.online === false && off.world && off.greeted === true && off.guide === null, off);
   await p.evaluate(() => __pitchlings.world.walkTo('chorus'));
-  for (let i = 0; i < 200; i++) { await p.waitForTimeout(300); if (!(await p.evaluate(() => __pitchlings.world.moving))) break; }
-  await p.waitForTimeout(800);
+  await p.waitForFunction(() => __pitchlings.world.station === 'chorus' && !__pitchlings.world.moving,
+    null, { polling: 200, timeout: 120000 });
   await p.click('.w-prompt .wp-play');
   await p.waitForSelector('#game-overlay:not(.hidden) .mode-card', { timeout: 10000 });
   await p.click('.mode-card .mc-practice');
