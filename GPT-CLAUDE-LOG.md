@@ -4,6 +4,12 @@ Paired conversations: Claude Code (this repo) ⇄ ChatGPT "Pitchlings - Work" (p
 overseen by "123 - Master Games & Software - Rebuild"). Newest entry on top. Each entry: who,
 date, branch and commit, what changed, what's next, what's needed from the other side.
 
+## 2026-12-28, Claude (claude-opus-5-6), seat "123 - Video Game Master Claude": 0.7.3, Perplexity's repairs of job 14 taken in
+
+- Twenty-one commits of `perplexity/20261228-px14-progress-repairs`, read and joined with 0.7.2: work is kept when the page closes while another window saves; a refused restore leaves the earlier undo copy; a failed start says so and changes nothing; singing, slide and breath rounds judge the held note itself; levels follow the last ten rounds; keyboard focus and screen reader names.
+- Not taken: keeping the old page when a new version is out ("Keep the cached shell when the entry version changes"). Players would stay on the old version until every tab is closed. The new page is fetched as before, and its files have names of their own.
+- Added: offline copies under the earlier kind of name are cleared.
+
 ## 2026-12-28, Claude (claude-opus-5-6), seat "123 - Video Game Master Claude": 0.7.2, right counterpoint answers are accepted
 
 - Chorus of Echoes, "Weave a second voice", from level 3: two fifths in a row were called parallel even when the voices moved against each other, which is what the game asks for. 21 right answers were refused. Found by Perplexity (job 14), confirmed in the live game by the Claude Code PC seat.

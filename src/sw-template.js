@@ -27,7 +27,7 @@ self.addEventListener('install', (e) => {
 });
 
 self.addEventListener('activate', (e) => {
-  e.waitUntil(caches.keys().then((keys) => Promise.all(keys.filter((k) => k.startsWith(prefix) && k !== owned).map((k) => caches.delete(k)))).then(() => self.clients.claim()));
+  e.waitUntil(caches.keys().then((keys) => Promise.all(keys.filter((k) => (k.startsWith(prefix) || /^pitchlings-[^:]*$/.test(k)) && k !== owned).map((k) => caches.delete(k)))).then(() => self.clients.claim()));
 });
 
 const saved = async req => {
